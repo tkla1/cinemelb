@@ -239,10 +239,10 @@ brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v3 build) | 1,653,439 | 205.1 KB | 260 KB | 21% |
-| `app.js` | 135,686 | 42.4 KB | 100 KB | 58% |
-| `app.css` (with generated tokens) | 38,650 | 8.5 KB | 12 KB | 29% |
-| `index.html` | 5,025 | 1.9 KB | 6 KB | 68% |
+| `data/bundle.json` (current v4 build) | 1,635,059 | 203.6 KB | 260 KB | 22% |
+| `app.js` | 143,414 | 48.3 KB | 100 KB | 52% |
+| `app.css` (with generated tokens) | 40,361 | 9.0 KB | 12 KB | 25% |
+| `index.html` | 5,025 | 1.9 KB | 6 KB | 69% |
 | Font files | 0 | 0 | 0 | system stack only |
 
 - JS <= 100 KB gz (D-031), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
@@ -286,7 +286,7 @@ Nominatim, on an explicit typed address.
 AC-006 [must] Every components.json id resolves to an existing window.CINEMELB.render
 function and a live gallery example; missing ids fail the check.
   check: manifest: uv run python scripts/check_manifest.py
-  status: passing (22 components)
+  status: passing (23 components)
 
 AC-007 [must] Every token named in components.json exists in the generated block.
   check: manifest: uv run python scripts/check_manifest.py --tokens
@@ -573,13 +573,15 @@ route gets its own `document.title`, and the page never lists a past session.
 AC-050 [must] Each chain that publishes a mark shows **that mark**: Village, Hoyts,
 Reading and ACMI inline their own SVG path data in `app.js`, and Palace's own
 white-on-alpha PNG is used as a CSS mask, so all five are drawn in `currentColor` and
-follow the theme. Each is `aria-hidden`, with the chain name beside it in `.sr-only`.
-Chains with no usable mark (IMAX Melbourne is a Cloudflare-gated Event Cinemas
+follow the theme. Each is `aria-hidden`, with the chain name beside it in `.sr-only`,
+and each draws its ink on the shared 15 px baseline — a mask's source is cropped to
+its ink (Palace 459x62 → 111x15), so padding cannot shrink the letters. Chains with no
+usable mark (IMAX Melbourne is a Cloudflare-gated Event Cinemas
 white-label, Metro's logo is full-colour raster, United is a single venue) show their
 name as text rather than an invented badge. No third-party logo file is fetched at
 runtime, bundled into `dist/assets` as a separate file, or linked from another origin.
   check: dom: uv run python tests/ui/layout.py  (chain-badge case)
-  status: passing (2026-12-05; 5 wordmarks, theme ink, zero logo requests)
+  status: passing (2026-12-05; 5 wordmarks, theme ink, 15px baseline, Palace cropped, zero logo requests)
 
 AC-051 [must] A film that is in the build's trending top five shows a **Trending #N**
 pill beside its title on the day cards, the poster grid and the film page, where N is
@@ -1346,9 +1348,10 @@ Decision:
   is why the eight `--brand-*` tokens from D-026 were **deleted**: tinting a real wordmark
   with a guessed colour is a worse misrepresentation than the monogram was.
 - **Palace and ACMI were added in a second pass.** Palace publishes only a 460x84 palette
-  **PNG**, but it is white-on-alpha: that is exactly a CSS mask, so the downscaled 164x30
-  asset (3.1 KB gz, base64) becomes a `CHAIN_MASKS` entry whose ink is `currentColor` — no
-  invented colour, no raster recolouring, and it works in both themes. ACMI's 248x56
+  **PNG**, but it is white-on-alpha: that is exactly a CSS mask, so the asset becomes a
+  `CHAIN_MASKS` entry whose ink is `currentColor` — no invented colour, no raster
+  recolouring, and it works in both themes. (Its canvas was mostly padding, so D-034 crops
+  it to the ink.) ACMI's 248x56
   single-path mark is inlined for 553 B gz. IMAX Melbourne and United are behind Cloudflare
   bot protection and publish no vector mark; Metro's mark is full-colour (182 palette hues),
   so a mask is impossible and a bitmap would be 11 KB for one venue. Those three, plus the
@@ -1374,10 +1377,11 @@ Rejected:
 
 Consequences: `app.js` grows by `CHAIN_LOGOS` (~15.6 KB raw / ~7.3 KB gz) plus the revised
 `chainBadge`; measured build is 135,686 raw / 42.4 KB gz (three marks 38.1 KB, Palace's mask and
-ACMI's paths the rest), which is why D-031 raises the cap.
+ACMI's paths the rest), which is why D-031 raises the cap. D-034 later crops Palace's mask,
+taking the build to 48.3 KB gz.
 Tokens drop 33 -> 25 (the eight `--brand-*` pairs go), so the manifest and gallery lose the
-per-chain colour story and AC-050 now asserts five wordmarks rather than eight tints.
-`tests/ui/layout.py` expects exactly three badges, matching `{Village, Hoyts, Reading}`.
+per-chain colour story and AC-050 now asserts five wordmarks. `tests/ui/layout.py` expects
+exactly five badges, matching `{Village, Hoyts, Reading, Palace, Acmi}`.
 
 Revisit if: IMAX Melbourne, Metro or United publish a vector wordmark we can inline, or a
 chain objects to the inlining; then that chain's entry changes or is removed and its group
@@ -1534,6 +1538,39 @@ Revisit if: a branch is abbreviated in the name ("M-City" for Clayton) or a futu
 name becomes a prefix of another ("Hoyts" vs "Hoyts IMAX") — the startsWith plus
 word-character check would need a longest-brand match.
 
+### D-034 Palace's mask is cropped to its ink, and the badge box is now measured (2026-12-05)
+
+Context: D-030's Palace entry used the chain's full 460x84 canvas as a mask. That canvas is
+mostly empty: measured with an alpha profile (`scratch/measure_palace_alpha.py`), the ink
+occupies rows 7..64 and columns 3..458, so at a 15 px badge the letterspaced serif caps were
+drawn at roughly half the height of the surrounding wordmarks and read as a grey smudge beside
+Village. Village/Hoyts/Reading/ACMI all carry tight viewBoxes, which is why only Palace looked
+wrong. The layout test could not catch it: it asserted `getBoundingClientRect().width`, and the
+box was correctly 82 px wide while the *ink inside it* was too small.
+
+Decision: crop the PNG to the measured ink span plus a 2 px margin (459x62, aspect 7.403;
+7,279 B png / 9,708 B b64 / 7,330 B gz) and set `.chain-badge.is-mask` width to `111px`. The
+mask still draws from `currentColor`, so both themes are unchanged in principle. The test now
+asserts the *drawn box*: every mark is 15 px tall and Palace's mask is 111x15 at aspect 7.4,
+so a future reintroduction of padding fails the check instead of shipping quietly.
+
+Rejected:
+- Raising the badge height to 18–21 px so the uncropped canvas reads: the comparison sheet
+  (`scratch/logos/palace-final.png`) shows the crop at 15 px is sharper than the full canvas
+  at 21 px, and a taller badge breaks the shared 15 px baseline with the other four marks.
+- Boosting alpha/contrast on the full canvas: the padding is the problem, not the ink level;
+  a boost would thicken the serifs into a different mark.
+- Shipping a hand-redrawn Palace wordmark: someone else's trademark, and a lossy redraw is
+  the same error D-030 already rejected.
+
+Consequences: `app.js` grows by 5,585 b64 chars (~2.3 KB gz), measured build 48.3 KB gz against
+the 100 KB cap. Palace's heading now reads "PALACE CINEMAS" at 15 px like the other marks.
+AC-050 gains the drawn-box clause; `tests/ui/layout.py` checks baseline height and the Palace
+aspect at both widths.
+
+Revisit if: Palace republishes a vector wordmark (drop the mask for an inline path), or the
+heading size changes so the crop's margin no longer suits.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -1555,6 +1592,7 @@ word-character check would need a longest-brand match.
 | 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027, superseded by D-030/D-031): `#/cinemas` route with per-chain groups and independents last, `chainBadge` showing each chain's own inlined wordmark, header link, JS cap to 100 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 22 components / 25 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_LOGOS`, the `#/cinemas` route branch, the header link and the badge/index CSS; D-027 stays with the revert note |
 | 16 (complete 2026-12-05) | Travel estimates link to Maps (D-029): each of the car/PT figures becomes an anchor to `/maps/dir/?api=1` in its own mode, coordinate destination, no origin, venue threaded through `nearestOf` and every `travelBits` call site | AC-048 green via `tests/ui/layout.py` (link target/mode/destination/name); `travel-line` manifest updated; budgets hold | Revert `travelBit`'s link branch and the `a.travel` CSS; the pair returns to spans with no route or data change |
 | 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts, Reading and ACMI inlined as SVG path data in `CHAIN_LOGOS`, Palace's white-on-alpha PNG used as a CSS mask (`CHAIN_MASKS`), all drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to the chain name; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (5 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 42.4/100 KB gz | Revert `CHAIN_LOGOS`/`CHAIN_MASKS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
+| 18 (complete 2026-12-05) | Palace's mask cropped to its ink (D-034): 460x84 canvas → 459x62 at aspect 7.403, `.chain-badge.is-mask` width 82 → 111 px, so the serif caps draw at the same 15 px as the four vector wordmarks; `tests/ui/layout.py` now measures the drawn box (baseline height + Palace aspect), not just width | AC-050 green via `tests/ui/layout.py` (15px baseline for all five, Palace 111x15 at 7.4, both widths); manifest 23 components / 25 tokens; budgets hold at 48.3/100 KB gz | Restore the uncropped base64 in `CHAIN_MASKS` and `width: 82px`; D-034's test clause would then fail, which is the intended guard |
 | 18 (complete 2026-12-05) | Popularity badges (D-032): `cinemelb/buzz.py` blends Flicks' Melbourne 10 with seven-day local demand into `trending`, and Flicks' new-week collection plus chain release dates into `new`; `release_date` persists through four adapters; bundle v4; `Trending #N` / `New` pills on day card, poster tile and film hero; `cinemelb buzz` and a redefined `cinemelb trending`; gallery + manifest entry | AC-051 green via `tests/ui/layout.py` (popularity-badges case); `tests/test_buzz.py` 16 tests; bundle v4 validates; budgets hold at 205.3/260 KB gz, 42.7/100, 8.7/12 | Revert `buzz.py`, the two bundle keys, the badge renderer and CSS, and the `release_date` column (the migration can stay — it is additive); `cinemelb trending` returns to `film_leaderboard` |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
@@ -1700,9 +1738,9 @@ current `render` paths, so the manifest never lags the code.
 | T0 | `uv run python -c "import json;json.load(open('dist/data/bundle.json'))"` | bundle parses | green |
 | T1 | `uv run python scripts/check_tokens.py` (`--coverage`, `--literals`, `--motion`) | token drift, orphan tokens, raw literals | green |
 | T1 | `uv run python scripts/check_contrast.py` | WCAG ratios from tokens.json | green (text 4.5:1; borders warning D-010) |
-| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (22 components / 33 tokens) |
+| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (23 components / 25 tokens) |
 | T1 | `uv run python scripts/check_bundle.py dist/data/bundle.json` (`--titles`, `--against-db`) | arity, indices, counts, prefixes, DB parity | green |
-| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (205.1 / 29.8 / 8.5 / 1.9 KB gz, 2026-12-05) |
+| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (203.6 / 48.3 / 9.0 / 1.9 KB gz, 2026-12-05) |
 | T1 | `uv run python scripts/security_gate.py` | secrets in worktree + every commit, ruff S-rules, JS sinks, invariants, lock, bundle | green (~1.2s, 2026-11-26) |
 | T1 | `uv run python scripts/check_security.py` | output-context invariants, SRI, export guard, Host allowlist, 500 text (also run by the gate) | green (2026-11-26) |
 | T2 | `uv run python tests/ui/layout.py` | aria snapshots, geometry, focus, target size, Starting soon window, granted-permission auto-locate and Clear opt-out at 320/390/1280 | green |

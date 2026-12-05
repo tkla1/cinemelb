@@ -809,7 +809,9 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
   color: var(--text);
 }
 .chain-badge.is-mask {
-  width: 82px;
+  /* 459x62 of ink inside Palace's 460x84 canvas: crop, or the
+     letterspaced serif caps lose half their height to padding. */
+  width: 111px;
   background: currentColor;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;

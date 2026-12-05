@@ -213,7 +213,9 @@ describe sessions, not venues.
 Each group heading shows the chain's own wordmark, drawn in `currentColor` so
 one asset serves both themes. Village, Hoyts, Reading and ACMI publish vector
 marks, inlined as path data in `app.js`; Palace's white-on-alpha PNG is used as
-a CSS mask, which tints it the same way. IMAX Melbourne and United sit behind
+a CSS mask, which tints it the same way — cropped to its ink first, since the
+published canvas is mostly padding and the uncropped mask drew the serif caps at
+half height. IMAX Melbourne and United sit behind
 Cloudflare bot protection with no vector mark, and Metro's logo is full-colour
 raster, so those three show their name as text instead of an invented badge.
 No logo file is requested, bundled or hotlinked.

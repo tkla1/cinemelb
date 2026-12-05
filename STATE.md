@@ -279,15 +279,18 @@ in the group heading, `aria-hidden` with the chain name in `.sr-only` text
 beside it. Four are inlined SVG path data (`CHAIN_LOGOS`): Village (196x18,
 one path), Hoyts (133x40, ten paths), Reading (111x31, two paths) and ACMI
 (248x56, one path). Palace publishes only a 460x84 white-on-alpha PNG, which
-is used as a CSS **mask** (`CHAIN_MASKS`, downscaled to 164x30, 3.1 KB gz) so
-its ink is `currentColor` too. IMAX Melbourne and United sit behind Cloudflare
+is used as a CSS **mask** (`CHAIN_MASKS`) so its ink is `currentColor` too; its
+canvas is mostly padding, so it is cropped to the ink (459x62, aspect 7.403,
+7.3 KB gz) and drawn 111x15 rather than 82x15 — the uncropped version halved
+the letter height and read as a smudge (D-034). IMAX Melbourne and United sit
+behind Cloudflare
 bot protection with no vector mark, and Metro's logo is full-colour raster, so
 those three show their name as text; the independents never had a mark. No
 request, no logo file in `dist/assets`, no export change. The eight
 `--brand-*` tokens from the first pass were deleted (tinting a real wordmark
 with a guessed hue misrepresents the brand), so the token set is back to 25.
-The marks took `app.js` to 42.4 KB gz, so the JS cap is now **100 KB gz**
-(D-031, at the user's direction); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
+The marks took `app.js` to 48.3 KB gz, so the JS cap is now **100 KB gz**
+(D-031, at the user's direction); CSS is 9.0 of 12 KB and HTML 1.9 of 6 KB.
 
 **Venue names read once (phase 19, D-033).** Four surfaces printed the stored
 name and then the suburb beside it, so "Hoyts Frankston" became "Hoyts

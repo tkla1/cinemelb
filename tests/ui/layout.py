@@ -423,7 +423,9 @@ def main() -> int:
                     " badges: [...document.querySelectorAll('.chain-badge')].map("
                     "   b => ({chain: b.dataset.chain, hidden: b.getAttribute('aria-hidden'),"
                     "     color: getComputedStyle(b).color,"
-                    "     box: Math.round(b.getBoundingClientRect().width)})),"
+                    "     box: Math.round(b.getBoundingClientRect().width),"
+                    "     tall: Math.round(b.getBoundingClientRect().height),"
+                    "     mask: b.classList.contains('is-mask')})),"
                     " filters: document.getElementById('filters').hidden,"
                     " near: document.getElementById('nearbar').hidden,"
                     " scroll: document.documentElement.scrollWidth"
@@ -451,6 +453,18 @@ def main() -> int:
                       {"Village", "Hoyts", "Reading", "Palace", "Acmi"},
                       f"{label} the wordmark chains are inked "
                       f"({sorted({b['chain'] for b in cine['badges']})})")
+                # A mask whose source PNG is mostly padding renders the letters
+                # at half size and still passes every width check, so assert the
+                # drawn box too: all marks sit on one 15px baseline, and Palace's
+                # cropped 459x62 ink must not be squashed back to its 460x84 canvas.
+                check(all(b["tall"] == cine["badges"][0]["tall"] == 15
+                          for b in cine["badges"]),
+                      f"{label} every mark draws on one 15px baseline "
+                      f"({[b['tall'] for b in cine['badges']]})")
+                palace = next(b for b in cine["badges"] if b["chain"] == "Palace")
+                check(palace["mask"] and round(palace["box"] / 15, 1) == 7.4,
+                      f"{label} Palace's mask is cropped to its ink "
+                      f"({palace['box']}x15, aspect {round(palace['box'] / 15, 2)})")
                 check(all(v["found"] for v in cine["labels"]),
                       f"{label} every venue name is the stored name")
                 check(all(v["branch"] == v["rest"] for v in cine["labels"]),
