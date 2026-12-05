@@ -27,7 +27,7 @@ npx wrangler pages deploy dist --project-name cinemelb --branch main
 
 `refresh` also warms `data/buzz.json` (the Flicks Melbourne chart and this
 week's openings) when the network allows; without it the build still ranks
-films on local demand and tags `New` from chain release dates alone.
+films on local demand and falls back to chain release dates for `New`.
 
 For a release, commit first and run the deterministic gate instead:
 
@@ -99,7 +99,9 @@ pill beside its title; one that opened this week carries **New**. Both are
 precomputed at export (bundle v4) from `cinemelb/buzz.py`: the rank is 75%
 Melbourne demand — venue breadth and session density over the next seven days,
 at three or more venues — and 25% the Flicks Melbourne top ten; *New* is Flicks'
-weekly new collection plus chain release dates within a week of the build. The
+hand-curated weekly new collection. Chain release dates fill in only when that
+page yields no collection: a chain's booking date is when a season opens, so it
+would otherwise tag Christmas revivals as new. The
 pills appear on day cards, poster tiles and the film page, and a film with
 neither shows no gap. With no cached Flicks data the rank falls back to local
 demand alone.

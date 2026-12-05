@@ -14,7 +14,8 @@ signals are combined:
 
 Both are optional. When Flicks is unreachable the ranking degrades to local
 demand alone, and the "new" flag falls back to chain release dates within a
-week either side of today.
+week either side of today (a fallback of last resort: a chain date is when a
+booking item opens, so it also dates revivals and anniversary screenings).
 
 The page is fetched once per refresh and cached in ``data/buzz.json``; it is
 robots-allowed (``/now-playing/`` is not in any disallow rule) and carries the
@@ -248,11 +249,15 @@ def new_keys(
     today: date,
     window_days: int = 7,
 ) -> set[str]:
-    """Film keys that opened within a week either side of ``today``.
+    """Film keys for this week's openings.
 
-    Flicks' weekly collection is the primary signal; a chain release date adds
-    titles Flicks does not cover. A release date far in the past is a
-    re-release, and one far in the future is a pre-sale, so both are excluded.
+    Flicks' weekly collection is the signal. A chain's ``releaseDate`` is not a
+    film's release: it is the date that booking item opens, so a Christmas
+    revival or an anniversary screening carries this week's date too. On
+    2026-12-05 that marked "Home Alone (1990)" and "The Polar Express 3D" as
+    new, while Flicks — which curates the collection by hand — excluded both.
+    Chain dates are therefore only a fallback for when the page yields no
+    collection at all, and the badge would otherwise vanish.
     """
     films = list(films)
     index = _by_title(films)
@@ -261,6 +266,8 @@ def new_keys(
         key = match_slug(slug, index)
         if key:
             keys.add(key)
+    if keys:
+        return keys
 
     start = today - timedelta(days=window_days)
     end = today + timedelta(days=window_days)

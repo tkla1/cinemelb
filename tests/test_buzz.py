@@ -118,6 +118,17 @@ class TestNew(unittest.TestCase):
                  film("b", "B", (TODAY - timedelta(days=40)).isoformat())]
         self.assertEqual(buzz.new_keys(films, {}, today=TODAY), {"a"})
 
+    def test_a_chain_date_never_overrides_flicks(self):
+        """A booking date is not a release: revivals carry this week's date.
+
+        On 2026-12-05 chain dates marked "Home Alone (1990)" new, while the
+        curated Flicks collection excluded it. Flicks wins whenever it answers.
+        """
+        films = [film("alpha", "Alpha"),
+                 film("revival", "Home Alone (1990)", TODAY.isoformat())]
+        keys = buzz.new_keys(films, {"new": ["alpha"]}, today=TODAY)
+        self.assertEqual(keys, {"alpha"})
+
     def test_pre_sale_beyond_the_window_is_not_new(self):
         films = [film("a", "A", (TODAY + timedelta(days=60)).isoformat())]
         self.assertEqual(buzz.new_keys(films, {}, today=TODAY), set())
