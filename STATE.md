@@ -200,8 +200,8 @@ actions, Time/Distance cinema sort). The structural gate is four Playwright
 scripts (`layout`, `states`, `search`, `film`) plus `alias`, all under
 `tests/ui/` and run with plain `uv run python` (Playwright is a dev dependency).
 They measure geometry, computed style, focus and ARIA at 320/390/1280 and never
-screenshot. Current build: bundle 205.1 KB gz, JS 29.9 KB gz, CSS 8.7 KB gz,
-HTML 1.9 KB gz; 165 unit tests; text contrast 4.5:1 in both themes. Border
+screenshot. Current build: bundle 203.3 KB gz, JS 48.3 KB gz, CSS 9.0 KB gz,
+HTML 1.9 KB gz; 186 unit tests; text contrast 4.5:1 in both themes. Border
 contrast is a recorded phase-3 warning (D-010). `components.json` is the
 agent's index; screenshots are reserved for appearance questions.
 
