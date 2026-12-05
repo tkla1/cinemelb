@@ -18,9 +18,13 @@
   var SOON_LIMIT = 5;         // five is a decision screen, not another list
   var RAIL_DAYS = 14;         // days shown in the day rail
   var TZ = 'Australia/Melbourne';
-  // Planning speed for drive estimates, matching cinemelb.geo.SPEED_KMH.drive,
-  // so the page and the CLI quote the same figure for the same venue.
+  // Planning speeds for travel estimates. Car matches cinemelb.geo.SPEED_KMH.drive
+  // and public transport matches .transit, so the page and the CLI quote the same
+  // figure for the same venue. Transit also carries a wait/egress allowance:
+  // a tram is slower than a car and you stand at the stop before you move.
   var DRIVE_KMH = 22;
+  var TRANSIT_KMH = 18;
+  var TRANSIT_WAIT = 5;
 
   // Sessions starting before this many minutes past midnight belong to the
   // previous listing day (a 00:31 session is Friday's late night). Cinemas run
@@ -60,9 +64,12 @@
   ];
   // Ordering of the day's film cards. "Soonest" is the schedule reading;
   // "Top rated" is the one that needs scores, so those are a first-class part
-  // of the card rather than something hidden in the expanded body.
+  // of the card rather than something hidden in the expanded body. The two
+  // travel modes order by leave-by time and only exist once a place is set.
   var SORTS = [
     ['soonest', 'Soonest'],
+    ['car', 'Soonest by car'],
+    ['pt', 'Soonest by PT'],
     ['rating', 'Top rated'],
     ['title', 'Title A–Z'],
     ['near', 'Nearest']
@@ -90,7 +97,7 @@
     filters: { accessible: false, kind: '', chain: '', later: false, after: 0, within: 0 },
     group: 'film',       // day view: 'film' | 'cinema' | 'time'
     filmGroup: 'day',    // film view: 'day' | 'cinema' | 'time'
-    sort: 'soonest',    // day view: 'soonest' | 'rating' | 'title' | 'near'
+    sort: 'soonest',    // day view: 'soonest' | 'car' | 'pt' | 'rating' | 'title' | 'near'
     sortSaved: false,   // has the user chosen a sort explicitly?
     cinemaSort: 'time', // film view venues: 'time' | 'distance'
     layout: 'list',    // day view: 'list' | 'grid' (grid = poster tiles)
@@ -242,12 +249,41 @@
     return Math.round(km) + ' km';
   }
 
+  /* Both estimates are planning figures, not schedules: distance over a flat
+     speed, rounded up to a whole minute. PT adds the wait/egress allowance so a
+     short hop does not read as "1 min". */
   function driveMinutes(km) {
     return Math.max(1, Math.round(km / DRIVE_KMH * 60));
   }
 
-  function fmtDrive(km) {
-    return km == null ? '' : '~' + driveMinutes(km) + ' min drive';
+  function transitMinutes(km) {
+    return Math.max(1, Math.round(km / TRANSIT_KMH * 60) + TRANSIT_WAIT);
+  }
+
+  /* A travel bit is a nowrap unit: icon, figure and mode word. Two bits make
+     the pair that every surface shows, car first then PT. The icon is
+     decorative (the word carries the mode), so the accessible name is the
+     text alone. */
+  function travelBit(mode, km) {
+    if (km == null) return '';
+    var min = mode === 'pt' ? transitMinutes(km) : driveMinutes(km);
+    return '<span class="travel travel-' + mode + '">' +
+      travelIcon(mode) + '~' + min + ' min ' + (mode === 'pt' ? 'PT' : 'drive') +
+      '</span>';
+  }
+
+  function travelBits(km) {
+    if (km == null) return '';
+    // The space is the line-break opportunity: the two units stay whole, but
+    // on a narrow card the PT figure may drop under the car figure.
+    return travelBit('car', km) + ' ' + travelBit('pt', km);
+  }
+
+  /* Plain-text twin for places that escape the whole string (title/aria
+     labels and any surface that joins facts with a separator). */
+  function travelText(km) {
+    return km == null ? '' : '~' + driveMinutes(km) + ' min drive, ~' +
+      transitMinutes(km) + ' min PT';
   }
 
   function titleCase(text) {
@@ -368,7 +404,7 @@
     var near = S.bundle ? nearestCinemaOverall() : null;
     var bits = ['Near <strong>' + esc(S.place.name) + '</strong>'];
     if (near) {
-      bits.push('nearest cinema ' + fmtKm(near.km) + ' (' + fmtDrive(near.km) + ')');
+      bits.push('nearest cinema ' + fmtKm(near.km) + ' ' + travelBits(near.km));
     }
     setNearStatus(bits.join(' · ') +
       ' <button type="button" class="near-clear" data-near-clear>Clear</button>', 'is-on');
@@ -395,7 +431,7 @@
 
   function clearPlace() {
     S.place = null;
-    if (!S.sortSaved && S.sort === 'near') S.sort = 'soonest';
+    if (!S.sortSaved && sortNeedsPlace(S.sort)) S.sort = 'soonest';
     // Distance ordering and the drive-time filter are meaningless without a
     // place, and leaving either set would keep hiding or reordering sessions
     // behind a control that is no longer visible.
@@ -610,6 +646,20 @@
     return tags && tags.indexOf('independent') >= 0 ? 'indie' : 'chain';
   }
 
+  /* Chain marks are drawn, not fetched: a logo file would be a new request, a
+     trademark question and an export change. */
+  var CHAIN_MARKS = {
+    Village: 'V', Hoyts: 'H', Palace: 'P', Reading: 'R',
+    IMAX: 'IMAX', Acmi: 'ACMI', Metro: 'M', United: 'U'
+  };
+
+  function chainBadge(chain, fallback) {
+    var mark = CHAIN_MARKS[chain] || fallback || '';
+    if (!mark) return '';
+    return '<span class="chain-badge" data-chain="' + esc(chain || '') +
+      '" aria-hidden="true">' + esc(mark) + '</span>';
+  }
+
   function chainsFor(kind) {
     var out = [], seen = Object.create(null);
     for (var c = 0; c < S.cinemas.length; c++) {
@@ -793,8 +843,8 @@
   function render() {
     var main = document.getElementById('main');
     if (!S.bundle) return;
-    // A persisted "Nearest" outlives the place it was chosen for.
-    if (!S.place && S.sort === 'near') S.sort = 'soonest';
+    // A persisted travel sort outlives the place it was chosen for.
+    if (!S.place && sortNeedsPlace(S.sort)) S.sort = 'soonest';
     // Route first: the rail highlights whichever day the route names, so
     // reading S.route before it is refreshed left the highlight one click behind.
     var route = parseRoute();
@@ -808,11 +858,12 @@
     // the location bar would imply they narrow the results.
     var onSearch = route.name === 'search';
     var filters = document.getElementById('filters');
-    if (filters) filters.hidden = onSearch;
+    if (filters) filters.hidden = onSearch || route.name === 'cinemas';
     var nearbar = document.getElementById('nearbar');
-    if (nearbar) nearbar.hidden = onSearch;
+    if (nearbar) nearbar.hidden = onSearch || route.name === 'cinemas';
     if (route.name === 'film') renderFilm(main, route.film, route.time);
     else if (route.name === 'search') renderSearch(main, route.q);
+    else if (route.name === 'cinemas') renderCinemas(main);
     else renderDay(main, route.date);
 
     S.routeKey = routeKey;
@@ -855,6 +906,9 @@
     }
     if (h.indexOf('/day/') === 0) {
       return { name: 'day', date: h.slice(5), film: null, q: null };
+    }
+    if (h.indexOf('/cinemas') === 0) {
+      return { name: 'cinemas', film: null, date: null, q: null };
     }
     return { name: 'day', date: null, film: null, q: null };
   }
@@ -1028,8 +1082,8 @@
       '<select id="sort" class="select select-sort" aria-label="Sort films">';
     for (var i = 0; i < SORTS.length; i++) {
       var value = SORTS[i][0];
-      // "Nearest" is only meaningful once there is a point to measure from.
-      if (value === 'near' && !S.place) continue;
+      // The travel sorts and "Nearest" all need a point to measure from.
+      if (sortNeedsPlace(value) && !S.place) continue;
       html += '<option value="' + value + '"' +
         (value === S.sort ? ' selected' : '') + '>' + esc(SORTS[i][1]) + '</option>';
     }
@@ -1154,6 +1208,79 @@
     document.title = 'Search: ' + q + ' — cinemelb';
   }
 
+  /* The venue index answers "what is in this build", not "what is on": one
+     card per room, grouped by chain, with only its next session. */
+  function renderCinemas(main) {
+    var next = new Map(), when = new Map(), counts = new Map(), c, i;
+    for (i = 0; i < S.rowFilm.length; i++) {
+      if (isPast(i)) continue;
+      c = S.rowCinema[i];
+      counts.set(c, (counts.get(c) || 0) + 1);
+      var k = S.rowDate[i] * 1440 + S.rowMinute[i];
+      if (!(when.get(c) <= k)) { when.set(c, k); next.set(c, i); }
+    }
+    var groups = {}, rank = Object.keys(CHAIN_MARKS);
+    for (i = 0; i < S.cinemas.length; i++) {
+      var name = S.cinemas[i][1] || 'Independent';
+      (groups[name] = groups[name] || []).push(i);
+    }
+    var html = '<div class="day-head"><h1>Cinemas</h1>' +
+      '<span class="badge">' + S.cinemas.length + ' venues</span>' +
+      '<span class="count">' + S.rowFilm.length.toLocaleString('en-AU') +
+      ' sessions, through ' +
+      esc(coverDay(S.bundle.dates[S.bundle.dates.length - 1])) + '</span></div>' +
+      '<p class="lede">Every venue in this build, with directions, contact ' +
+      'details and the next session it is selling.</p>';
+    var order = Object.keys(groups).sort(function (a, b) {
+      var ra = a === 'Independent' ? 99 : rank.indexOf(a),
+          rb = b === 'Independent' ? 99 : rank.indexOf(b);
+      return (ra < 0 ? 50 : ra) - (rb < 0 ? 50 : rb) || a.localeCompare(b);
+    });
+    for (var g = 0; g < order.length; g++) {
+      name = order[g];
+      var venues = groups[name].sort(function (x, y) {
+        return S.cinemas[x][0].localeCompare(S.cinemas[y][0]);
+      });
+      var slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      html += '<section class="cine-group" aria-labelledby="cg-' + slug + '">' +
+        '<h2 class="cine-group-head" id="cg-' + slug + '">' +
+        chainBadge(name, name.charAt(0)) + esc(name) +
+        '<span class="cine-group-count">' + venues.length + ' venue' +
+        (venues.length === 1 ? '' : 's') + '</span></h2><ul class="cine-list">';
+      for (var v = 0; v < venues.length; v++) {
+        html += cinemaRow(venues[v], next.get(venues[v]), counts.get(venues[v]));
+      }
+      html += '</ul></section>';
+    }
+    main.innerHTML = html;
+    document.title = 'Cinemas — cinemelb';
+  }
+
+  function cinemaRow(cinemaIdx, nextRow, sessionCount) {
+    var c = S.cinemas[cinemaIdx], tags = c[5] || [], tagHtml = '';
+    for (var t = 0; t < tags.length && t < 4; t++) {
+      if (tags[t] !== 'independent') {
+        tagHtml += '<span class="tag">' + esc(tags[t]) + '</span>';
+      }
+    }
+    var when = 'No sessions in this build';
+    if (nextRow != null) {
+      var iso = S.bundle.dates[S.rowDate[nextRow]], rel = relative(iso);
+      when = 'Next ' + clock(S.rowMinute[nextRow]) + ' ' +
+        (rel ? rel.toLowerCase() : coverDay(iso)) + ' \u00b7 ' +
+        sessionCount.toLocaleString('en-AU') + ' session' +
+        (sessionCount === 1 ? '' : 's') + ' ahead';
+    }
+    return '<li class="cine"><div class="cine-head">' +
+      chainBadge(c[1], c[0].charAt(0)) +
+      '<h3 class="cine-name">' + esc(c[0]) + '</h3>' +
+      (c[2] ? '<span class="cine-sub">' + esc(c[2]) + '</span>' : '') +
+      venueActions(cinemaIdx) + '</div>' +
+      (c[3] ? '<p class="cine-addr">' + esc(c[3]) + '</p>' : '') +
+      (tagHtml ? '<div class="cine-tags">' + tagHtml + '</div>' : '') +
+      '<p class="cine-next">' + esc(when) + '</p></li>';
+  }
+
   function groupByFilm(rows) {
     var groups = new Map();
     for (var i = 0; i < rows.length; i++) {
@@ -1199,13 +1326,47 @@
     return first;
   }
 
+  /* Travel-aware ordering: the leave-by minute for the best session in the
+     group under one mode, so "Soonest by PT" can prefer a better-connected
+     venue over an earlier one. Without a place, callers fall back to start
+     time; past sessions never win a slot. */
+  function travelLead(km, mode) {
+    return mode === 'pt' ? transitMinutes(km) : driveMinutes(km);
+  }
+
+  function bestLeaveOf(rows, mode) {
+    var best = Infinity;
+    for (var i = 0; i < rows.length; i++) {
+      if (isPast(rows[i])) continue;
+      var km = kmTo(S.rowCinema[rows[i]]);
+      if (km == null) continue;
+      var leave = minutesUntil(rows[i]) - travelLead(km, mode);
+      if (leave < best) best = leave;
+    }
+    return best;
+  }
+
+  function sortNeedsPlace(value) {
+    return value === 'near' || value === 'car' || value === 'pt';
+  }
+
+  /* Ascending leave-by order for one travel mode, then the passed tiebreak.
+     Shared by film-card and cinema-card grouping so the two pivots agree. */
+  function byLeave(rowsA, rowsB, mode, tie) {
+    var la = bestLeaveOf(rowsA, mode);
+    var lb = bestLeaveOf(rowsB, mode);
+    if (!isFinite(la)) la = Infinity;
+    if (!isFinite(lb)) lb = Infinity;
+    return la - lb || tie();
+  }
+
   /* Order film cards by the chosen sort. Distance was the implicit order once
-     a location was set; it is now one option among four, so "Soonest" means
+     a location was set; it is now one option among six, so "Soonest" means
      soonest even for someone who has typed a suburb. */
   function orderFilms(groups) {
     var order = Array.from(groups.keys());
     var mode = S.sort;
-    if (mode === 'near' && !S.place) mode = 'soonest';
+    if (sortNeedsPlace(mode) && !S.place) mode = 'soonest';
 
     if (mode === 'title') {
       order.sort(function (a, b) {
@@ -1220,6 +1381,13 @@
         return rb - ra ||
           nextTime(groups.get(a)) - nextTime(groups.get(b)) ||
           S.films[a][1].localeCompare(S.films[b][1]);
+      });
+    } else if (mode === 'car' || mode === 'pt') {
+      order.sort(function (a, b) {
+        return byLeave(groups.get(a), groups.get(b), mode, function () {
+          return nextTime(groups.get(a)) - nextTime(groups.get(b)) ||
+            S.films[a][1].localeCompare(S.films[b][1]);
+        });
       });
     } else if (mode === 'near') {
       order.sort(function (a, b) {
@@ -1291,10 +1459,14 @@
         time + '</a>'
       : '<span class="soon-time">' + time + '</span>';
     var meta = [];
-    if (cinema[0]) meta.push(cinema[0]);
-    if (cinema[2]) meta.push(cinema[2]);
+    if (cinema[0]) meta.push(esc(cinema[0]));
+    if (cinema[2]) meta.push(esc(cinema[2]));
+    var sep = ' <span class="msep">\u00b7</span> ';
     var km = S.place ? kmTo(S.rowCinema[row]) : null;
-    if (km != null) { meta.push(fmtKm(km)); meta.push(fmtDrive(km)); }
+    if (km != null) {
+      meta.push('<span class="mrest">' + esc(fmtKm(km)) + ' ' + travelBits(km) +
+        '</span>');
+    }
     var mins = minutesUntil(row);
     return '<li class="soon-row">' +
       '<span class="soon-when">' + when +
@@ -1303,7 +1475,7 @@
       '<span class="soon-body">' +
         '<a class="soon-title" href="#/film/' + encodeURIComponent(film[0]) + '">' +
         esc(film[1]) + '</a>' +
-        '<span class="soon-meta">' + esc(meta.join(' \u00b7 ')) + '</span>' +
+        '<span class="soon-meta">' + meta.join(sep) + '</span>' +
       '</span></li>';
   }
 
@@ -1409,7 +1581,7 @@
     }
     var order = Array.from(byCinema.keys());
     var mode = S.sort;
-    if (mode === 'near' && !S.place) mode = 'soonest';
+    if (sortNeedsPlace(mode) && !S.place) mode = 'soonest';
     order.sort(function (a, b) {
       var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
       if (mode === 'near') {
@@ -1418,6 +1590,11 @@
           return (da == null ? Infinity : da) - (db == null ? Infinity : db) || byName;
         }
         return byName;
+      }
+      if (mode === 'car' || mode === 'pt') {
+        return byLeave(byCinema.get(a), byCinema.get(b), mode, function () {
+          return firstMinuteOf(byCinema.get(a)) - firstMinuteOf(byCinema.get(b)) || byName;
+        });
       }
       if (mode === 'rating') {
         var ra = bestRatingOf(byCinema.get(a));
@@ -1448,10 +1625,6 @@
     var nearKm = S.place ? kmTo(cinemaIdx) : null;
     var meta = byFilm.size + ' film' + (byFilm.size === 1 ? '' : 's') +
       ' · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's');
-    if (nearKm != null) {
-      meta = fmtKm(nearKm) + ' · ~' + driveMinutes(nearKm) + ' min · ' + meta;
-    }
-
     var body = venueMeta(cinemaIdx, true);
     for (var k = 0; k < order.length; k++) {
       var film = S.films[order[k]];
@@ -1468,7 +1641,7 @@
     return '<details class="film cinema-card">' +
       '<summary><div class="film-main">' +
         '<h2 class="film-title">' + esc(cinema[0]) + '</h2>' +
-        '<p class="film-meta">' + esc(meta) + '</p>' +
+        metaLine(null, meta, nearKm) +
       '</div>' +
       '<div class="film-times"><span class="time">from ' + clock(first) + '</span></div>' +
       '</summary>' +
@@ -1566,11 +1739,6 @@
       : 'No upcoming sessions';
     if (film[3]) meta += ' · ' + film[3];
     if (film[4]) meta += ' · ' + film[4] + ' min';
-    if (nearKm != null) {
-      // Distance leads the meta line: it is the sort key here, and on a
-      // narrow screen the tail of this line is what gets clipped.
-      meta = fmtKm(nearKm) + ' · ~' + driveMinutes(nearKm) + ' min · ' + meta;
-    }
 
     var poster = posterTile(film, '');
     // A card inside a time section links to the film page already scoped to
@@ -1584,7 +1752,7 @@
       '<summary>' + poster +
       '<div class="film-main">' +
         '<h2 class="film-title">' + esc(film[1]) + '</h2>' +
-        metaLine(film, meta) +
+        metaLine(film, meta, nearKm) +
         (times ? '<div class="film-times">' + times + '</div>' : '') +
       '</div>' +
       // The film page was only reachable by searching. A card-level arrow is the
@@ -1647,10 +1815,18 @@
     return bits;
   }
 
-  function metaLine(film, meta) {
-    var bits = scoreBits(film);
+  /* The meta line: score chips, then the place block (distance followed by the
+     car/PT pair), then the escaped text. Travel is HTML because it carries the
+     mode icons; the words after each icon are the accessible name. A null film
+     (a cinema card) simply has no score chips. */
+  function metaLine(film, meta, km) {
+    var bits = film ? scoreBits(film) : [];
     var sep = ' <span class="msep">\u00b7</span> ';
     var html = bits.join(sep);
+    if (km != null) {
+      html += (html ? sep : '') + '<span class="mrest">' +
+        esc(fmtKm(km)) + ' ' + travelBits(km) + '</span>';
+    }
     if (meta) html += (html ? sep : '') + '<span class="mrest">' + esc(meta) + '</span>';
     return '<p class="film-meta">' + html + '</p>';
   }
@@ -1710,6 +1886,32 @@
   function venueIcon(name) {
     return '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' +
       VENUE_ICONS[name] + '</svg>';
+  }
+
+  /* Mode icons for travel estimates: a car profile and a tram front. Both are
+     decorative — the words "drive" and "PT" follow immediately — so they are
+     20x20 like the venue icons and inherit currentColor. */
+  var TRAVEL_ICONS = {
+    car: '<path d="M4.4 13.2V11l1.7-4.2a1.8 1.8 0 0 1 1.7-1.2h4.4a1.8 1.8 0 0 1 1.7 1.2L15.6 11v2.2"' +
+      ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<path d="M4.5 11.1h11" stroke="currentColor" stroke-width="1.5"' +
+      ' stroke-linecap="round"/>' +
+      '<circle cx="7" cy="14.4" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+      '<circle cx="13" cy="14.4" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+    pt: '<rect x="5.2" y="3.6" width="9.6" height="10.4" rx="2" fill="none"' +
+      ' stroke="currentColor" stroke-width="1.5"/>' +
+      '<path d="M8 3.6V2M12 3.6V2" stroke="currentColor" stroke-width="1.5"' +
+      ' stroke-linecap="round"/>' +
+      '<path d="M8.1 6.3h3.8v2.5H8.1z" fill="currentColor"/>' +
+      '<circle cx="8.2" cy="11.4" r=".9" fill="currentColor"/>' +
+      '<circle cx="11.8" cy="11.4" r=".9" fill="currentColor"/>' +
+      '<path d="M6.8 16l1.2-2M13.2 16l-1.2-2" stroke="currentColor"' +
+      ' stroke-width="1.5" stroke-linecap="round"/>'
+  };
+
+  function travelIcon(mode) {
+    return '<svg class="travel-icon" viewBox="0 0 20 20" aria-hidden="true"' +
+      ' focusable="false">' + TRAVEL_ICONS[mode] + '</svg>';
   }
 
   function venueLink(href, label, iconName, external) {
@@ -1821,7 +2023,8 @@
         (cinema[2] ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
         (nearKm != null
-          ? '<span class="venue-dist">' + fmtKm(nearKm) + ' · ' + fmtDrive(nearKm) + '</span>'
+          ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
+            travelBits(nearKm) + '</span>'
           : '') +
         '</div>' +
         '<div class="sessions">' + sessions(times) + '</div></div>';
@@ -1949,21 +2152,28 @@
     }
     var dayOrder = Array.from(byDate.keys()).sort(function (a, b) { return a - b; });
 
+    // Hero facts. The travel chunk is HTML (it carries the two mode icons), so
+    // the parts are assembled as HTML and the plain facts are escaped one by
+    // one rather than escaping the joined string.
     var facts = [];
     if (S.place) {
       var nearKm = nearestKmOf(rows);
-      if (nearKm != null) facts.push(fmtKm(nearKm) + ' away · ' + fmtDrive(nearKm));
+      if (nearKm != null) {
+        facts.push('<span class="mrest">' + esc(fmtKm(nearKm)) + ' away ' +
+          travelBits(nearKm) + '</span>');
+      }
     }
-    if (film[2]) facts.push(film[2]);
-    if (film[3]) facts.push(film[3]);
-    if (film[4]) facts.push(film[4] + ' min');
-    if (film[5] && film[5].length) facts.push(film[5].join(', '));
+    if (film[2]) facts.push(esc(film[2]));
+    if (film[3]) facts.push(esc(film[3]));
+    if (film[4]) facts.push(esc(film[4] + ' min'));
+    if (film[5] && film[5].length) facts.push(esc(film[5].join(', ')));
 
     var poster = posterTile(film, 'poster-lg');
 
     var html = '<div class="film-hero">' + poster +
       '<div class="hero-main"><h1>' + esc(film[1]) + '</h1>' +
-      (facts.length ? '<p class="film-meta">' + esc(facts.join(' · ')) + '</p>' : '') +
+      (facts.length ? '<p class="film-meta">' +
+        facts.join(' <span class="msep">\u00b7</span> ') + '</p>' : '') +
       scoreChips(film) +
       (film[7] ? '<p class="synopsis">' + esc(film[7]) + '</p>' : '') +
       (film[8] ? '<p><a class="trailer" href="' + esc(safeHref(film[8])) +
@@ -2061,8 +2271,8 @@
         '<span class="venue-name">' + esc(cinema[0]) + '</span>' +
         (cinema[2] ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
-        (nearKm != null ? '<span class="venue-dist">' + fmtKm(nearKm) + ' · ' +
-          fmtDrive(nearKm) + '</span>' : '') +
+        (nearKm != null ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
+          travelBits(nearKm) + '</span>' : '') +
         '</div>';
       for (var dd = 0; dd < days.length; dd++) {
         var iso = S.bundle.dates[days[dd]];
@@ -2421,7 +2631,11 @@
         if (savedView.searchSort) S.searchSort = savedView.searchSort;
       }
       var savedSort = localStorage.getItem('cinemelb-sort');
-      if (savedSort) { S.sort = savedSort; S.sortSaved = true; }
+      // A stored sort can name a mode this build dropped, or a travel mode
+      // whose place is gone; only a known key is restored.
+      for (var si = 0; si < SORTS.length; si++) {
+        if (SORTS[si][0] === savedSort) { S.sort = savedSort; S.sortSaved = true; }
+      }
     } catch (e) { /* private mode */ }
     if (!S.sortSaved && S.place) S.sort = 'near';
     if (!S.place && S.cinemaSort === 'distance') S.cinemaSort = 'time';
@@ -2531,7 +2745,9 @@
         suggest: renderSuggest,
         film: renderFilm,
         search: renderSearch,
-        day: renderDay
+        day: renderDay,
+        cinemas: renderCinemas,
+        chainBadge: chainBadge
       })
     });
   }

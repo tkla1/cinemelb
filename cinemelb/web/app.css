@@ -20,6 +20,14 @@
   --score-imdb: #d99a2b;  /* IMDb score text */
   --score-rt: #d84a3f;  /* Tomato score text */
   --score-mc: #5f9e36;  /* Metascore text */
+  --brand-village: #f3922b;  /* Village mark */
+  --brand-hoyts: #ff6470;  /* Hoyts mark */
+  --brand-palace: #e4c06a;  /* Palace mark */
+  --brand-reading: #8fb4ff;  /* Reading mark */
+  --brand-imax: #6aa6ff;  /* IMAX mark */
+  --brand-acmi: #d9d9e6;  /* ACMI mark */
+  --brand-metro: #6ee7d5;  /* Metro mark */
+  --brand-united: #c9b8ff;  /* United mark */
   --shadow: 0 1px 2px rgba(0,0,0,.35), 0 10px 30px -18px rgba(0,0,0,.9);
   --wrap: 980px;  /* content max width */
   --header-h: 65px;  /* sticky header height */
@@ -48,6 +56,14 @@ html[data-theme="light"] {
   --score-imdb: #9a6200;
   --score-rt: #b3261e;
   --score-mc: #3f701e;
+  --brand-village: #a85a00;
+  --brand-hoyts: #b3122b;
+  --brand-palace: #7a5a12;
+  --brand-reading: #2d558f;
+  --brand-imax: #1d4ed8;
+  --brand-acmi: #3a3a4a;
+  --brand-metro: #0f6f63;
+  --brand-united: #4a3aa8;
   --shadow: 0 1px 2px rgba(60,50,20,.08), 0 10px 30px -20px rgba(60,50,20,.35);
 }
 /* tokens:end */
@@ -145,6 +161,11 @@ a:hover { color: var(--accent); }
 }
 
 .top-meta { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.nav-link {
+  font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  text-decoration: none; white-space: nowrap;
+}
+.nav-link:hover { color: var(--text); }
 .clock {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px; color: var(--text-3);
@@ -488,7 +509,8 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .soon-title:hover { color: var(--accent-2); }
 .soon-meta {
   font-size: 11.5px; color: var(--text-3);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Two lines: venue and suburb lead, the travel pair may drop below them. */
+  max-height: 2.7em; overflow: hidden;
 }
 
 /* ------------------------------------------------------------- film cards */
@@ -581,7 +603,9 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
   margin: 1px 0 0;
   font-size: 11.5px; line-height: 1.35; color: var(--text-3);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Two lines on a card: enough for the score chips plus the car/PT pair, and
+     no more. The pair may break between its two estimates, never inside one. */
+  max-height: 2.7em; overflow: hidden;
 }
 /* Scores in the collapsed card. They lead the meta line so "Top rated" is
    legible without opening every film. */
@@ -648,7 +672,21 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 }
 .score-val { font-weight: 620; }
 
-/* ------------------------------------------------------- expanded sessions */
+/* ------------------------------------------------------------ travel pair */
+
+/* One estimate is one nowrap unit: icon, figure, mode word. Two units sit side
+   by side car-first; the space between them is a legal break point, so on a
+   narrow card the PT figure drops to the next line instead of being clipped. */
+.travel {
+  display: inline-flex; align-items: center; gap: 3px;
+  white-space: nowrap;
+}
+.travel-icon {
+  width: 11px; height: 11px; flex: 0 0 auto;
+  opacity: .9;
+}
+.travel + .travel { margin-left: 7px; }
+
 
 .film-body {
   border-top: 1px solid var(--line);
@@ -670,7 +708,7 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .venue-dist {
   margin-left: auto;
   font-size: 11.5px; color: var(--text-3);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .venue-meta {
   display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap;
@@ -692,6 +730,63 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
   color: var(--accent); border-color: var(--accent); background: var(--accent-dim);
 }
 .venue-link svg { width: 16px; height: 16px; }
+
+/* ----------------------------------------------------------- cinema index */
+/* The venue list is an information page, not a schedule: one card per room,
+   grouped by chain, with the next session as the only time on it. */
+.lede {
+  margin: 0 0 16px; max-width: 62ch;
+  font-size: 13.5px; line-height: 1.5; color: var(--text-2);
+}
+.cine-group { margin: 0 0 18px; }
+.cine-group-head {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 8px; font-size: 14px; font-weight: 650;
+}
+.cine-group-count {
+  margin-left: auto; font-size: 11.5px; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.cine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cine {
+  padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card);
+}
+.cine-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.cine-name { margin: 0; font-size: 13.5px; font-weight: 620; }
+.cine-sub { font-size: 12px; color: var(--text-3); }
+.cine-addr { margin: 2px 0 0; font-size: 11.5px; color: var(--text-3); }
+.cine-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
+.tag {
+  font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-3); border: 1px solid var(--line);
+  border-radius: 999px; padding: 1px 7px;
+}
+.cine-next {
+  margin: 6px 0 0; font-size: 11.5px; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chain marks are drawn as wordmark tiles rather than fetched logo files:
+   no third-party request, no trademark asset in the repo (D-025). The hue is
+   a token so both themes keep their contrast. */
+.chain-badge {
+  flex: 0 0 auto;
+  min-width: 22px; height: 22px; padding: 0 5px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--line-2); border-radius: 6px;
+  background: var(--bg-2); color: var(--text-2);
+  font-size: 10px; font-weight: 750; letter-spacing: .02em; line-height: 1;
+}
+.chain-badge[data-chain="Village"] { color: var(--brand-village); border-color: currentColor; }
+.chain-badge[data-chain="Hoyts"] { color: var(--brand-hoyts); border-color: currentColor; }
+.chain-badge[data-chain="Palace"] { color: var(--brand-palace); border-color: currentColor; }
+.chain-badge[data-chain="Reading"] { color: var(--brand-reading); border-color: currentColor; }
+.chain-badge[data-chain="IMAX"] { color: var(--brand-imax); border-color: currentColor; }
+.chain-badge[data-chain="Acmi"] { color: var(--brand-acmi); border-color: currentColor; }
+.chain-badge[data-chain="Metro"] { color: var(--brand-metro); border-color: currentColor; }
+.chain-badge[data-chain="United"] { color: var(--brand-united); border-color: currentColor; }
 
 /* One row per session: a timetable rather than a pile of pills. The time cell
    is the ticket link and says so; sold-out and no-URL rows are static. */
@@ -768,7 +863,7 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   margin: 0 0 6px; font-size: 24px; font-weight: 700;
   letter-spacing: -.025em; line-height: 1.2;
 }
-.film-hero .film-meta { font-size: 13px; white-space: normal; }
+.film-hero .film-meta { font-size: 13px; max-height: none; }
 .film-hero .synopsis { margin: 8px 0 0; }
 .trailer {
   display: inline-block; margin: 10px 0 0;

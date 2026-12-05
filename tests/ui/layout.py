@@ -323,6 +323,54 @@ def main() -> int:
                   f"390px card shows its times ({card_times})")
             soon_page.close()
 
+            # AC-049/AC-050: the venue index groups every venue by chain, keeps
+            # the independents last, and marks each chain with a drawn badge.
+            for width, height, label in ((390, 844, "390px"), (1280, 800, "desktop")):
+                cine_page = browser.new_page(viewport={"width": width, "height": height})
+                cine_page.clock.install(time=fixed)
+                cine_page.goto(base + "#/cinemas", wait_until="networkidle")
+                cine_page.wait_for_selector(".cine")
+                cine = cine_page.evaluate(
+                    "() => ({title: document.title,"
+                    " groups: [...document.querySelectorAll('.cine-group')].map("
+                    "   s => s.querySelector('.cine-group-head').textContent.trim()),"
+                    " venues: document.querySelectorAll('.cine').length,"
+                    " heads: [...document.querySelectorAll('.cine-name')]"
+                    "   .map(h => h.textContent.trim()).length,"
+                    " addresses: document.querySelectorAll('.cine-addr').length,"
+                    " next: [...document.querySelectorAll('.cine-next')]"
+                    "   .map(p => p.textContent.trim()),"
+                    " badges: [...document.querySelectorAll('.chain-badge')].map("
+                    "   b => ({chain: b.dataset.chain, hidden: b.getAttribute('aria-hidden'),"
+                    "     color: getComputedStyle(b).color,"
+                    "     box: Math.round(b.getBoundingClientRect().width)})),"
+                    " filters: document.getElementById('filters').hidden,"
+                    " near: document.getElementById('nearbar').hidden,"
+                    " scroll: document.documentElement.scrollWidth"
+                    "   <= document.documentElement.clientWidth + 1})")
+                check(cine["title"].startswith("Cinemas"),
+                      f"{label} #/cinemas sets its own title ({cine['title']!r})")
+                check(cine["venues"] == cine["heads"] > 0,
+                      f"{label} one card and one h3 per venue ({cine['venues']})")
+                check(len(cine["groups"]) >= 5 and "Independent" in cine["groups"][-1],
+                      f"{label} chains group the index, independents last "
+                      f"({cine['groups']})")
+                check(cine["filters"] and cine["near"],
+                      f"{label} the day controls are hidden on the index")
+                check(cine["scroll"], f"{label} the index has no horizontal scroll")
+                check(all("sessions ahead" in n or "No sessions" in n
+                          for n in cine["next"]),
+                      f"{label} every venue names the sessions ahead ({len(cine['next'])})")
+                check(len(cine["badges"]) >= cine["venues"],
+                      f"{label} every venue row is marked ({len(cine['badges'])} badges)")
+                check(all(b["hidden"] == "true" and b["box"] >= 20
+                          for b in cine["badges"]),
+                      f"{label} badges are decorative and drawn ({cine['badges'][:2]})")
+                check({b["chain"] for b in cine["badges"]} >=
+                      {"Village", "Hoyts", "Palace", "Reading"},
+                      f"{label} the big chains are inked ({sorted({b['chain'] for b in cine['badges']})})")
+                cine_page.close()
+
             # AC-047: a granted permission is used silently; a first-time
             # visitor (permission still "prompt") is not asked on load.
             geo_ctx = browser.new_context(
@@ -340,10 +388,10 @@ def main() -> int:
                 "() => ({source: window.CINEMELB.state.place.source,"
                 " name: window.CINEMELB.state.place.name,"
                 " stored: localStorage.getItem('cinemelb-place'),"
-                " dist: /(km|m) · ~\\d+ min/.test("
+                " dist: /(km|m) ~\\d+ min drive ~\\d+ min PT/.test("
                 "   document.querySelector('.film-meta')?.textContent || ''),"
                 " soonDist: [...document.querySelectorAll('.soon-meta')]"
-                "   .every(e => /(km|m) · ~\\d+ min/.test(e.textContent)),"
+                "   .every(e => /(km|m) ~\\d+ min drive ~\\d+ min PT/.test(e.textContent)),"
                 " pressed: document.getElementById('near-me')"
                 "   ?.getAttribute('aria-pressed')})")
             check(geo["source"] == "geolocation" and geo["name"] == "your location",

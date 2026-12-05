@@ -17,7 +17,7 @@ for each, and expose a tool that answers:
 |---|---|
 | Registry | 63 rows in `data/cinemas.json` (58 active) |
 | Venues with live data | **58 of 58 active** |
-| Screenings | 19,057 |
+| Screenings | 16,397 (2026-12-05 refresh; 366 films, 131 dates) |
 | Coverage window | 25 Nov 2026 – 31 Jul 2027 |
 | Working adapters | hoyts, village, palace, reading, movingstory, nova, sun, acmi, imax, indy, lumos, waverley, generic_html |
 | Missing adapters | none |
@@ -31,8 +31,8 @@ for each, and expose a tool that answers:
 
 `cinemelb export --out dist` writes a self-contained SPA: `index.html`, two
 content-hashed assets, `_headers`, `robots.txt`, and `data/bundle.json`
-(19,057 sessions · 390 films · 58 cinemas · through 31 Jul 2027; 1.9 MB raw,
-~238 KB gzipped). Deployed to the Cloudflare Pages project `cinemelb`:
+(16,397 sessions · 366 films · 58 cinemas · through 31 Jul 2027; 1.6 MB raw,
+~205 KB gzipped). Deployed to the Cloudflare Pages project `cinemelb`:
 
 ```bash
 python -m cinemelb refresh
@@ -244,6 +244,32 @@ security, unit and all five Playwright suites) is green. The Cloudflare deploy
 step stopped because this shell has no `CLOUDFLARE_API_TOKEN`, so the live alias
 may still serve the previous build. Rerun `uv run python scripts/release.py`
 with the token exported, or deploy `dist` with the pinned wrangler command.
+
+**Venue index and chain marks (phase 15, D-026/D-027).** `#/cinemas` is a real
+route now, linked as **Cinemas** in the header: every venue in the build, grouped
+by chain (Village, Hoyts, Palace, Reading, IMAX, ACMI, Metro, United) with the
+fourteen independents in a final **Independent** group. Each card carries the
+suburb, street address, up to four tags, the four icon actions and the next
+session it sells ("Next 7:30pm today · 412 sessions ahead", or "No sessions in
+this build"); the head reports the venue count and the sessions ahead through
+the last covered date. The day filters and near bar hide on that route.
+
+Chain marks are **drawn monograms**, not logo files: a 22px rounded square inked
+by a per-chain `--brand-*` token (`V`, `H`, `P`, `R`, `IMAX`, `ACMI`, `M`, `U`),
+`aria-hidden` with the chain name always in adjacent text. No new request, no
+third-party trademark shipped, no export change. Eight brand tokens were added
+to both themes and contrast-checked against `--card` (worst pair Village
+7.58:1 dark / 6.67:1 light). Because the two renderers and the badge helper took
+`app.js` to 29.8 KB gz, the JS cap moved to **30 KB gz** (D-027, the same
+precedent as D-024); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
+
+**Village ticket links (2026-12-05).** Every Village session used to link to
+`/order/tickets`, which is a mid-flow step: opened cold it answers "Invalid Order
+State — This page was not accessed correctly. Please follow the correct order
+process." The adapter now builds `/order/seats?cinemaId=<id>&sessionId=<sid>`,
+verified in a browser on an allocated-seating venue (Southland, full seat map)
+and a drive-in (Coburg, "Drive-in sessions do not require seat selection"). All
+6,316 Village ticket URLs in the current bundle use the new path.
 
 iOS was handled explicitly after it "did nothing" in testing: the top-left brand
 mark was a circle with crosshair ticks, which read as a second locate button and

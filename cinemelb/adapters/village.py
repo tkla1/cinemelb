@@ -206,8 +206,11 @@ class VillageAdapter(Adapter):
                     # The index carries no auditorium number, only the format.
                     fmt=_format(hit),
                     attributes=_attributes(hit),
+                    # The order flow starts at /order/seats: /order/tickets is a
+                    # later step that needs an order already in session and
+                    # answers "Invalid Order State" to a cold deep link.
                     ticket_url=(
-                        f"{BASE}/order/tickets"
+                        f"{BASE}/order/seats"
                         f"?cinemaId={cinema_id}&sessionId={hit.get('sessionId')}"
                     ),
                     film_key_override=key,

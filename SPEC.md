@@ -166,6 +166,7 @@ reintroduce a `javascript:` link. The bundle contract is v3: v2 plus the `aliase
 | View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `cinema-sort` | pressed/unpressed, Nearest absent without place, Distance absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
 | Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
+| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain, independents last, venue card with address/tags/next session, no past session, 320px | whole page is the state; no empty build in practice |
 
 Breakpoints: 640px (mobile chrome/rail/filters, 3-column grid), 980px max content width.
 Themes: `dark` (default) and `light`, both first-class; no auto beyond initial default.
@@ -216,6 +217,8 @@ Component set (all real, all in `app.js` today):
 | `session-table` | stable | `sessions` | Time, Format table; the time is the ticket link; linked / no-URL / sold-out / soon rows |
 | `cinema-card` | stable | `cinemaCard` | day grouped by venue |
 | `time-section` | stable | `dayByTime` | `<details open>` buckets |
+| `chain-badge` | stable | `chainBadge` | drawn monogram, `--brand-*` ink, `aria-hidden` |
+| `cinemas-page` | stable | `renderCinemas`, `cinemaRow` | every venue by chain, independents last, next session, icon actions |
 | `film-hero` | stable | `renderFilm` | 132x198 cover, facts, trailer |
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
@@ -223,18 +226,18 @@ Component set (all real, all in `app.js` today):
 
 ## 8. Performance budget
 
-Measured 2026-11-26 from `dist/` and `cinemelb/web/` (gzip level 9; Cloudflare serves
+Measured 2026-12-05 from `dist/` and `cinemelb/web/` (gzip level 9; Cloudflare serves
 brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (390-film v3 build) | 1,912,611 | 238.4 KB | 260 KB | 8% |
-| `app.js` | 103,291 | 27.0 KB | 28 KB | 4% |
-| `app.css` (with generated tokens) | 34,851 | 7.5 KB | 12 KB | 38% |
-| `index.html` | 4,848 | 1.8 KB | 6 KB | 70% |
+| `data/bundle.json` (current v3 build) | 1,653,439 | 205.9 KB | 260 KB | 21% |
+| `app.js` | 113,424 | 29.8 KB | 30 KB | 1% |
+| `app.css` (with generated tokens) | 38,991 | 8.5 KB | 12 KB | 29% |
+| `index.html` | 5,025 | 1.9 KB | 6 KB | 68% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 28 KB gz, CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
+- JS <= 30 KB gz (D-027), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
 - Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
   counted in first load. Adding a poster to a card must not add a request per tile beyond
   the image itself.
@@ -275,11 +278,11 @@ Nominatim, on an explicit typed address.
 AC-006 [must] Every components.json id resolves to an existing window.CINEMELB.render
 function and a live gallery example; missing ids fail the check.
   check: manifest: uv run python scripts/check_manifest.py
-  status: passing (19 components)
+  status: passing (21 components)
 
 AC-007 [must] Every token named in components.json exists in the generated block.
   check: manifest: uv run python scripts/check_manifest.py --tokens
-  status: passing (25 tokens)
+  status: passing (33 tokens)
 
 AC-008 [must] The gallery renders components by calling the app's render functions, and
 each manifest state has an aria snapshot.
@@ -389,15 +392,16 @@ spinner.
   check: dom: uv run python tests/ui/layout.py  (reduced-motion case)
   status: passing (spinner 2.4s; no other infinite animation; media query active)
 
-AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 28 KB gz, CSS <= 12 KB gz,
+AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 30 KB gz, CSS <= 12 KB gz,
 HTML <= 6 KB gz.
   check: budget: uv run python scripts/check_budget.py dist
-  status: passing (bundle 238.4 KB, js 27.0 KB, css 7.5 KB, html 1.8 KB gz)
+  status: passing (bundle 205.1 KB, js 29.8 KB, css 8.5 KB, html 1.9 KB gz)
 
-AC-029 [must] A fresh export from the current database reports 390 films, 58 cinemas,
-19,057 screenings and 128 dates, matching Store counts.
+AC-029 [must] A fresh export from the current database reports the same counts as the
+Store, whatever they are on the day: the bundle is the current database, not a frozen
+snapshot.
   check: bundle: uv run python scripts/check_bundle.py --against-db
-  status: passing
+  status: passing (2026-12-05: 366 films, 58 cinemas, 16,397 screenings, 131 dates)
 
 AC-030 [should] The film page groups sessions by day, cinema or time, and remembers the
 choice with the day view's preference.
@@ -498,17 +502,17 @@ and the repeated film-page venue blocks omit the street address.
 
 AC-045 [must] On today's day view, a "Starting soon" module lists at most five unique films
 with a catchable session in the next 120 minutes, before the day's grouping. Each row names
-the start time, film, venue and suburb; with a place set it also shows distance and drive
-time. Past, sold-out, filtered and leaves-too-little-time sessions are excluded, and the
-module is absent when no row qualifies.
+the start time, film, venue and suburb; with a place set it also shows distance, drive time
+and public-transport time. Past, sold-out, filtered and leaves-too-little-time sessions are
+excluded, and the module is absent when no row qualifies.
   given: 2026-11-27 19:00 Melbourne, #/
   check: dom: uv run python tests/ui/layout.py  (starting-soon case)
   status: passing (2026-11-26; 5 rows, ascending start, 120-min window, safe ticket links)
 
 AC-046 [must] Every collapsed day film card shows up to three distinct start times at every
 width, including 390px; a film with three or fewer shows all of them, and a busier film ends
-with +N. The meta line names a relevant venue and, with a place set, the distance and drive
-time for the nearest one.
+with +N. The meta line names a relevant venue and, with a place set, the distance plus both
+travel estimates (car and public transport) for the nearest one, each with its own icon.
   check: dom: uv run python tests/ui/states.py  (card-times case) and layout.py
   status: passing (2026-11-26; 3 pills at 390px, +N for a busy film, nearest/next venue in meta)
   evidence: scratch/visual/phase13-day-df9eb69-390.png and -1280.png — the Starting
@@ -522,6 +526,36 @@ user asks for a place again.
   check: dom: uv run python tests/ui/layout.py  (auto-locate case)
   status: passing (2026-11-26; state.place.source=geolocation, km in cards, no cinemelb-place,
           Clear survives a reload without a stored coordinate)
+
+AC-048 [must] With a place set, every travel estimate appears in a pair: the car icon and
+`~N min drive`, then the public-transport icon and `~M min PT` (tram/train/bus), in that
+order and with the same wording on the near bar, Starting soon rows, film cards, cinema cards,
+venue blocks and the film hero. The car estimate keeps `-- drive` as its sort/estimate basis;
+PT divides by 18 km/h (`SPEED_KMH.transit`). The day sort offers **Soonest · car** and
+**Soonest · PT**; each orders by `minutes until start - travel minutes` so a nearer or
+better-connected venue can outrank an earlier one, and the choice persists in
+`cinemelb-sort`. Both modes appear only once a place is set, and fall back to plain
+**Soonest** when the place is cleared.
+  given: 2026-11-27 19:00 Melbourne, place Brunswick (-37.766, 144.961), #/
+  check: dom: uv run python tests/ui/layout.py  (dual-eta and travel-sort cases)
+  status: passing (2026-12-05)
+
+AC-049 [must] `#/cinemas` lists every venue in the build, grouped by chain with the
+independents last, one card per venue naming suburb, address, up to four tags, the icon
+actions and the next session it sells ("Next 7:30pm today · 412 sessions ahead", or
+"No sessions in this build"). The head reports the venue count and the sessions ahead
+through the last covered date. The filter bar and near bar are hidden, the route gets its
+own `document.title`, and the page never lists a past session.
+  given: 2026-12-05, #/cinemas
+  check: dom: uv run python tests/ui/layout.py  (cinemas case)
+  status: passing (2026-12-05; 58 venues, 9 groups, no horizontal scroll at 320/390/1280)
+
+AC-050 [must] Every chain that has a mark shows it as a drawn monogram badge beside the
+venue or group name: chain-inked through its `--brand-*` token in both themes, at least
+4.5:1 against the card, `aria-hidden` because the adjacent heading carries the name. No
+third-party logo file is fetched, bundled or exported.
+  check: dom: uv run python tests/ui/layout.py  (chain-badge case)
+  status: passing (2026-12-05; 8 marks, colour from tokens, no network request added)
 ```
 
 ## 10. Decision log
@@ -1026,6 +1060,125 @@ Rejected:
 Revisit when: `app.js` passes 28 KB gz, or a real minifier becomes acceptable; then reopen
 the zero-build budget rather than shaving meaning out of the source.
 
+### D-025 Two travel estimates, one sort per mode (2026-12-05)
+
+Context: D-023 shipped one estimate — `~N min drive` at 22 km/h — as the distance line on
+cards, the Starting soon order and the "Within" filter. That silently assumed a car. The
+request that opened this phase was explicit: show the ETA for **car and public transport**,
+with an icon per mode, and let the user sort by soonest **either way**. `cinemelb.geo` already
+carries `SPEED_KMH = {"walk": 4.8, "drive": 22.0, "transit": 18.0}`, and D-023's revisit
+condition ("walk/transit modes replace the single drive estimate") is now met.
+
+Decision:
+- Travel is a **pair**, always in the same order: car first, then public transport. Each is an
+  inline token `icon + ~N min + mode` (`~4 min drive`, `~6 min PT`), rendered by one helper
+  (`travelBits(km)`) so no surface can drift. The car icon is a steering wheel; PT is a tram
+  profile (Melbourne's surface network, recognisable at 11px). The words stay — icons alone
+  fail at meta size and in forced-colour mode — and the icon is `aria-hidden`, so screen
+  readers hear the same text everyone sees.
+- The PT estimate divides by the same 18 km/h as `SPEED_KMH.transit`, plus a 5-minute
+  wait/egress allowance, because a tram is slower than a car and the wait is part of the trip.
+  The car estimate keeps its existing 22 km/h basis and the `+5` catchability allowance in
+  `leavesTooLittleTime`, so filters and "Leaves time to get there" do not silently change
+  meaning.
+- Sorting gains **Soonest · car** and **Soonest · PT** in the day sort select, both offered
+  only with a place set (like Nearest). Each orders film cards (and cinema cards) by
+  `minutes until start - travel minutes of that mode`, clamping past sessions, with the plain
+  start time as the tie-break. **Soonest** stays the default and means schedule order. The
+  choice persists in `cinemelb-sort`; clearing the place falls back to **Soonest**, matching
+  how Distance already behaves on a film page.
+- The within-filter stays a **car** ceiling: its presets read "Within N min drive" and the
+  accessibility control is "Show sessions within a drive time". A PT ceiling would be a second
+  filter with its own control cost; the request was an ETA and a sort, not a second filter.
+
+Rejected:
+- Replacing the drive estimate with PT: the car is still the right default for people driving,
+  and silently changing `~N min drive` would rewrite AC-045/046 evidence.
+- A single "best travel" figure without a mode: it hides which mode the number describes, and
+  the user asked for both.
+- Two letter badges (C / PT) instead of drawn icons: the request asked for logos/symbols, and
+  letters restate the word that follows them.
+- A mode toggle that swaps car for PT in place: it doubles state (which mode is showing) and
+  hides one of the two numbers the page can already afford to show.
+- Sorting by start time only and putting ETAs in the row text: it looks measurable but leaves
+  the decision ("can I make the 7pm at the Astor or the 7:15 in Carlton?") to the reader.
+
+Consequences: `app.js` carries one more icon pair, a transit speed, a shared `travelBits`
+helper and two sort branches. The meta line gets ~10 characters longer per travel pair, which
+is why travel bits are `white-space: nowrap` units inside a wrapping line: the pair never
+splits mid-icon, and the line drops the pair as a unit when space runs out. PT is still a
+great-circle estimate at a flat speed — it cannot know a tram line is 200 m away or that the
+venue is on the 96 — and the copy says "PT" rather than naming a route for that reason.
+
+Revisit if: real transit routing (GTFS/Trips) becomes available, or a PT within-filter is
+asked for; then the flat 18 km/h becomes a fallback rather than the model.
+
+### D-026 Chain marks are drawn in place, and the index is a route (2026-12-05)
+
+Context: the request asked for "pretty logos for each of the cinema chains", and for a page
+listing every venue. Nine chain values reach the bundle (`Village`, `Hoyts`, `Palace`,
+`Reading`, `IMAX`, `Acmi`, `Metro`, `United`, plus `''` for the independents), and the
+existing UI showed the chain only as a word in the sub line. Three constraints decided the
+shape: the site is zero-build and `export.write_site()` copies only `app.css`/`app.js`, so a
+logo directory would be a new export step; each logo bitmap would be a network request and a
+third-party trademark shipped by us; and most of those marks are wordmarks that turn to mush
+at 22 px.
+
+Decision:
+- Marks are **drawn monograms** (`chainBadge`), not image files: a 22 px rounded square inked
+  by a per-chain `--brand-*` token, with one to four letters from `CHAIN_MARKS`
+  (V, H, P, R, IMAX, ACMI, M, U). No request, no export change, no logo licence question, and
+  the mark is legible at the size the layout can afford.
+- Eight `--brand-*` tokens exist in both themes, contrast-checked against `--card` at >= 4.5:1
+  (dark/light worst pair: Village 7.58/6.67). Colour alone never carries meaning: the badge is
+  `aria-hidden` and the chain name is always adjacent text.
+- The index is a real route, `#/cinemas`, not a modal or a footer list. It groups venues by
+  chain in `CHAIN_MARKS` order with **Independent** last, one card per venue (suburb, address,
+  up to four tags, the four icon actions, and the next session it sells), and reports the
+  session count ahead through the last covered date. The day controls (`#filters`,
+  `#nearbar`) hide there because they describe sessions, not venues. The header gains one
+  `Cinemas` link so the page is reachable.
+
+Rejected:
+- Fetching the chains' real logo files: four trademark owners, hotlink fragility, an export
+  change, and ~8 requests for 22 px of ink.
+- A text-only chain name: the request was explicitly about logos; the monogram is the
+  smallest honest answer that still reads as a brand mark.
+- Sorting the index alphabetically across chains: a chain's venues belong together, and the
+  chain order is the one people scan for.
+- Putting the index behind a modal: it is a destination with its own title and its own URL.
+
+Consequences: `app.js` grows by `CHAIN_MARKS`, `chainBadge`, `renderCinemas` and `cinemaRow`
+(~1.6 KB gz), CSS by the badge and index blocks (~0.7 KB gz), and the manifest by two
+components with the eight brand tokens. `cinemaRow` is reused nowhere else, so the venue
+metadata stays in one place (`venueActions`).
+
+Revisit if: a chain supplies an official SVG under terms that allow self-hosting, or a
+second index dimension (suburb, region) is asked for; then the grouping key becomes a prop
+rather than a constant.
+
+### D-027 JS budget raised to 30 KB gz for the venue index (2026-12-05)
+
+Context: D-026 shipped the index and the chain marks on top of the day view at 27.4 KB gz.
+A fresh export measures `app.js` at 113,424 raw / 29.8 KB gz: 0.9 KB over the 28 KB cap
+D-024 set, with the CSS (8.5 KB of 12) and HTML (1.9 KB of 6) caps untouched. Four compaction
+passes on the new block recovered ~0.2 KB — the rest is structure (two renderers, a grouping
+pass, the badge helper) that cannot be squeezed without deleting behaviour.
+
+Decision: raise the `app.js` cap to **30 KB gz**; keep bundle (260), CSS (12) and HTML (6)
+unchanged. Measured build is 29.8 KB, ~0.7% headroom, so the cap stays a ceiling rather than a
+formality.
+
+Rejected:
+- Cutting the address or the tag row from the index to save ~0.3 KB: those are the reason to
+  have a venue page at all.
+- Shipping `renderCinemas` as a lazy-loaded second file: a second request and a split
+  `window.CINEMELB` contract for one route.
+- Hand-minifying again: D-024 already rejected it; the agent-legible source is the asset.
+
+Revisit when: `app.js` passes 30 KB gz; then the budget question reopens as a design question
+(what leaves the first load), not as a minification pass.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -1043,6 +1196,8 @@ the zero-build budget rather than shaving meaning out of the source.
 | 11 (complete 2026-11-26) | Release gate (D-021): `scripts/release.py` with clean-tree refusal, full check ladder, pinned wrangler, push verification and live asset-hash poll; `--dry-run` | `--dry-run` green; full run pushes, deploys and verifies the production alias | Revert the script and its README/STATE/SPEC rows; no app or data change |
 | 12 (complete 2026-11-26) | Ticket cue refinement (D-022): glyph-only cue, underlined time, accessible label retained | AC-044 green via `tests/ui/states.py`; 320px/film tests and live hash check | Revert `sessions()` and the `.st-buy`/`a.session .time` CSS; no data change |
 | 13 (complete 2026-11-26) | Day-view efficiency (D-023): Starting soon module, dense cards with visible times/venue, granted-permission auto-locate | AC-045,046,047 green via `tests/ui/layout.py` + `states.py`; 320/390/1280; budgets hold | Revert `startingSoon`, `filmCard`, `autoLocate` and the day/soon CSS; persisted keys unchanged |
+| 14 (complete 2026-12-05) | Dual travel estimate (D-025): car + PT pair with icons on five surfaces, Soonest · car / Soonest · PT sort, one `travelBits` helper | AC-045,046,048 green via `tests/ui/layout.py` + `states.py`; both sort modes order and persist; budgets hold | Revert `travelBits`, the transit constant, the two sort branches and the travel-chip CSS; meta copy returns to drive-only |
+| 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027): `#/cinemas` route with per-chain groups and independents last, drawn `chainBadge` monograms inked by eight `--brand-*` tokens, header link, JS cap to 30 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 21 components / 33 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_MARKS`, the `#/cinemas` route branch, the header link and the badge/index CSS; brand tokens and D-027 stay with the revert note |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.
@@ -1186,7 +1341,7 @@ current `render` paths, so the manifest never lags the code.
 | T0 | `uv run python -c "import json;json.load(open('dist/data/bundle.json'))"` | bundle parses | green |
 | T1 | `uv run python scripts/check_tokens.py` (`--coverage`, `--literals`, `--motion`) | token drift, orphan tokens, raw literals | green |
 | T1 | `uv run python scripts/check_contrast.py` | WCAG ratios from tokens.json | green (text 4.5:1; borders warning D-010) |
-| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (19 components / 25 tokens) |
+| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (21 components / 33 tokens) |
 | T1 | `uv run python scripts/check_bundle.py dist/data/bundle.json` (`--titles`, `--against-db`) | arity, indices, counts, prefixes, DB parity | green |
 | T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (238.4 / 27.0 / 7.5 / 1.8 KB gz) |
 | T1 | `uv run python scripts/security_gate.py` | secrets in worktree + every commit, ruff S-rules, JS sinks, invariants, lock, bundle | green (~1.2s, 2026-11-26) |

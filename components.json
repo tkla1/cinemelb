@@ -1,7 +1,7 @@
 {
   "$schema": "./components.schema.json",
   "version": 1,
-  "updated": "2026-11-26",
+  "updated": "2026-12-05",
   "components": [
     {
       "id": "film-card",
@@ -303,6 +303,42 @@
       "a11y": {"banner": true, "search": "combobox", "theme": "button"},
       "examples": [],
       "since": "2026-11-26"
+    },
+    {
+      "id": "cinemas-page",
+      "name": "Cinemas page",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.cinemas",
+      "gallery": "cinemelb/web/gallery.html#cinemas-page",
+      "props": [{"name": "main", "type": "HTMLElement", "required": true}],
+      "states": ["grouped-by-chain", "independent-last", "empty"],
+      "tokens": ["--card", "--line", "--text", "--text-2", "--text-3",
+                 "--accent", "--radius"],
+      "a11y": {"route": "#/cinemas", "heading": "h1 Cinemas, h2 per chain, h3 per venue",
+               "labelledby": "cg-<chain>"},
+      "examples": ["gallery/cinemas-page--all"],
+      "since": "2026-12-05"
+    },
+    {
+      "id": "chain-badge",
+      "name": "Chain badge",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.chainBadge",
+      "gallery": "cinemelb/web/gallery.html#chain-badge",
+      "props": [
+        {"name": "chain", "type": "string", "required": true},
+        {"name": "fallback", "type": "string", "required": false}
+      ],
+      "states": ["known-chain", "initial-fallback", "empty"],
+      "tokens": ["--bg-2", "--line-2", "--text-2",
+                 "--brand-village", "--brand-hoyts", "--brand-palace",
+                 "--brand-reading", "--brand-imax", "--brand-acmi",
+                 "--brand-metro", "--brand-united"],
+      "a11y": {"aria": "aria-hidden, the adjacent heading carries the name"},
+      "examples": ["gallery/chain-badge--all"],
+      "since": "2026-12-05"
     }
   ]
 }
