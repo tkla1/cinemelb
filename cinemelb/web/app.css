@@ -728,6 +728,14 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 }
 .venue-name { font-size: 13.5px; font-weight: 620; }
 .venue-sub { font-size: 12px; color: var(--text-3); }
+/* The branch of a chain venue ("Frankston" in "Hoyts Frankston") is part of
+   the name, so it sits on the same line at body weight instead of becoming a
+   second, quieter word in the row. On the dense soon/meta lines, where the
+   whole line is already meta ink, the brand lifts a step and the branch keeps
+   the line's own colour. */
+.vn-branch { font-weight: 450; color: var(--text-2); }
+.soon-meta .vn-brand { font-weight: 520; color: var(--text-2); }
+.soon-meta .vn-branch { color: inherit; }
 .venue-dist {
   margin-left: auto;
   font-size: 11.5px; color: var(--text-3);

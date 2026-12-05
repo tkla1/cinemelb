@@ -302,6 +302,20 @@ def main() -> int:
             before = venues()
             check(len(before) >= 2,
                   f"fixture: a film day with several venues ({len(before)})")
+
+            # AC-052: the same venue block on the day/film surface reads the
+            # chain's branch once — never the branch and then its suburb again.
+            day_labels = sort_page.evaluate(
+                "() => { const vs = [...document.querySelectorAll('.venue')];"
+                " const br = vs.filter(v => v.querySelector('.venue-name .vn-branch'));"
+                " const dupes = br.filter(v => {"
+                "   const b = v.querySelector('.vn-branch').textContent.trim().toLowerCase();"
+                "   const s = v.querySelector('.venue-sub');"
+                "   return s && b.indexOf(s.textContent.trim().toLowerCase()) >= 0; });"
+                " return {venues: vs.length, split: br.length, dupes: dupes.length}; }")
+            check(day_labels["split"] > 0 and day_labels["dupes"] == 0,
+                  f"a venue's branch is styled once, never repeated as a suburb "
+                  f"({day_labels})")
             times = [to_minute(v["first"]) for v in before]
             check(times == sorted(times),
                   f"venues default to next-session order ({[v['first'] for v in before]})")

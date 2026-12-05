@@ -86,8 +86,9 @@ ways without ever rendering 1,900 rows:
 **Today, at a glance.** Before the grouping, the current day opens with
 **Starting soon**: up to five films with a catchable session in the next two
 hours, ordered by start time (or by leave-by time once a place is set). Each row
-shows the time, venue, suburb and distance, with the time as the ticket link and
-the title as the film-page link. The list below is denser than the old card: a
+shows the time, venue, suburb (only when the venue's own name does not already
+say it) and distance, with the time as the ticket link and the title as the
+film-page link. The list below is denser than the old card: a
 36x54 cover, a relevant venue (`Cinema Nova +2`, nearest when a place is set),
 scores, distance/drive and up to three start times — all of them when the film
 has three or fewer. Times are not hidden on a phone, and a session in the next
@@ -186,9 +187,12 @@ are kept in memory only and never written to disk.
 ## Film pages and venues
 
 A film card expands to times and venues in place, and carries a small arrow to
-its own page. Venue lines show the name, suburb and distance with both travel
-estimates (a car and a tram icon, then `~N min drive` / `~M min PT`, each one a
-Maps directions link for that mode), with
+its own page. A venue line reads the chain's brand first and its branch beside it
+in a lighter weight and quieter ink (**Hoyts** Frankston), and shows the suburb
+only when the name does not already contain it; independents keep their whole
+name as one phrase. The line ends with the distance and both travel estimates
+(a car and a tram icon, then `~N min drive` / `~M min PT`, each one a Maps
+directions link for that mode), with
 circular icon buttons for Directions, Tickets, Website and phone; the full
 street address is kept for the day-by-cinema card, where each venue appears
 once. Sessions are a two-column timetable — **Time | Format & screen** — and the
@@ -201,7 +205,8 @@ venue" instead of a dead button.
 `#/cinemas`, linked as **Cinemas** in the header, is the venue directory: every
 venue in the build grouped by chain (Village, Hoyts, Palace, Reading, IMAX,
 ACMI, Metro, United) with the fourteen independents last, one card per venue
-carrying suburb, street address, up to four tags, the icon actions and the next
+carrying the venue and its suburb once (the suburb is omitted when the name
+already says it), street address, up to four tags, the icon actions and the next
 session it sells. The day filters and the near bar hide there because they
 describe sessions, not venues.
 

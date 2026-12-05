@@ -455,7 +455,8 @@
         "icon-actions",
         "distance",
         "no-meta",
-        "time-table"
+        "time-table",
+        "chain-branch"
       ],
       "tokens": [
         "--text",
@@ -471,7 +472,8 @@
       "a11y": {
         "name": "venue",
         "actions": "Directions, Tickets, Website, Call",
-        "address": "only on the day-by-cinema card"
+        "address": "only on the day-by-cinema card",
+        "nameText": "the full stored name; the branch is only styled"
       },
       "examples": [
         "gallery/venue-block--set"
@@ -507,6 +509,7 @@
         "--card",
         "--line",
         "--text",
+        "--text-2",
         "--text-3",
         "--accent",
         "--radius"

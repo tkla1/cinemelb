@@ -168,13 +168,13 @@ reintroduce a `javascript:` link. The bundle contract is v4: v3 plus the `trendi
 | Day grid — poster tiles | same | `poster-grid`, `poster-tile`, `poster`, `poster-fallback` | 3 cols phone, 8 max desktop, no cover, broken image, no scores, next session not today, long title (2-line clamp) | same empties as list |
 | Day — by cinema | same | `cinema-card`, `day-sub` | collapsed, expanded, distance, from-time, 1 film vs many, address shown once | same empties |
 | Day — by time | same | `time-section` (`<details open>`) | open, collapsed, empty bucket omitted, late-night >24:00 label, film links carry `?time=<bucket>` | same empties |
-| Venue block + session table | day, film | `venue-block`, `venue-actions`, `session-table` | icon actions, linked / no-url / sold-out / soon rows, time-scoped list, no repeated address | table omitted when no rows |
+| Venue block + session table | day, film | `venue-block`, `venue-actions`, `session-table` | icon actions, linked / no-url / sold-out / soon rows, time-scoped list, no repeated address, chain branch styled | table omitted when no rows |
 | Film page | `#/film/<key>[?time=<bucket>]` | `film-hero`, `film-poster`, `score-chip`, `film-facts`, `trailer`, `session-section`, `scope-clear`, `cinema-sort` | by day / by cinema / by time (persisted), time-scoped from a day bucket, cinema sort time/distance, no poster, no scores, no synopsis, many days, not found | "Film not found"; "No sessions left"; "No <bucket> sessions" + Show all; "N hidden by filters" + Clear |
 | Search page | `#/search/<q>` | `search-head`, `search-result-grid`, `search-sort` | results, 1 result, 0 results, empty query, long query, sort by relevance/rating/title | 0 results names the query; empty query invites browsing |
 | View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `cinema-sort` | pressed/unpressed, Nearest absent without place, Distance absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
 | Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
-| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, no past session, 320px | whole page is the state; no empty build in practice |
+| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, suburb once, no past session, 320px | whole page is the state; no empty build in practice |
 
 Breakpoints: 640px (mobile chrome/rail/filters, 3-column grid), 980px max content width.
 Themes: `dark` (default) and `light`, both first-class; no auto beyond initial default.
@@ -221,12 +221,12 @@ Component set (all real, all in `app.js` today):
 | `poster-tile` | stable | `filmTile`, `posterTile` | one link per film; initials fallback |
 | `poster-grid` | stable | `dayByFilmGrid`, `renderSearch` | 3..8 columns |
 | `score-chip` | stable | `scoreBits`, `scoreChips` | inline in meta vs linked chips |
-| `venue-block` | stable | `venueBlocks`, `venueActions` | name, suburb, distance, icon actions, session table; no repeated address |
+| `venue-block` | stable | `venueBlocks`, `venueActions` | name (brand + branch), suburb only when the name lacks it, distance, icon actions, session table; no repeated address |
 | `session-table` | stable | `sessions` | Time, Format table; the time is the ticket link; linked / no-URL / sold-out / soon rows |
 | `cinema-card` | stable | `cinemaCard` | day grouped by venue |
 | `time-section` | stable | `dayByTime` | `<details open>` buckets |
 | `chain-badge` | stable | `chainBadge` | the chain's own wordmark inlined as paths, `currentColor`, `aria-hidden`; name fallback |
-| `cinemas-page` | stable | `renderCinemas`, `cinemaRow` | every venue by chain, independents last, next session, icon actions |
+| `cinemas-page` | stable | `renderCinemas`, `cinemaRow` | every venue by chain, independents last, suburb once, next session, icon actions |
 | `film-hero` | stable | `renderFilm` | 132x198 cover, facts, trailer |
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
@@ -561,11 +561,11 @@ better-connected venue can outrank an earlier one, and the choice persists in
           returns to soonest and drops both options)
 
 AC-049 [must] `#/cinemas` lists every venue in the build, grouped by chain with the
-independents last, one card per venue naming suburb, address, up to four tags, the icon
-actions and the next session it sells ("Next 7:30pm today · 412 sessions ahead", or
-"No sessions in this build"). The head reports the venue count and the sessions ahead
-through the last covered date. The filter bar and near bar are hidden, the route gets its
-own `document.title`, and the page never lists a past session.
+independents last, one card per venue naming the venue and its suburb once, the address,
+up to four tags, the icon actions and the next session it sells ("Next 7:30pm today · 412
+sessions ahead", or "No sessions in this build"). The head reports the venue count and the
+sessions ahead through the last covered date. The filter bar and near bar are hidden, the
+route gets its own `document.title`, and the page never lists a past session.
   given: 2026-12-05, #/cinemas
   check: dom: uv run python tests/ui/layout.py  (cinemas case)
   status: passing (2026-12-05; 58 venues, 9 groups, no horizontal scroll at 320/390/1280)
@@ -595,6 +595,23 @@ truncates rather than the badge.
   given: 2026-12-05 build, `#/`
   check: dom: uv run python tests/ui/layout.py  (popularity-badges case)
   status: passing (2026-12-05; 5 trending, 19 new, 3 surfaces, both themes)
+
+AC-052 [must] Every surface that names a chain venue — the index card, the day venue block,
+the film page's venue blocks and the Starting soon meta line — reads the chain's brand and
+then its branch on the same line, the branch lighter than the brand (620 vs 450 and
+`--text-2` ink; 520 and inherited ink on `.soon-meta`). The stored name is never rewritten:
+the rendered text is the whole name with the branch only styled (`venueNameHtml` splits
+`.vn-brand` / `.vn-branch`), so aria labels, Maps links and sort keys keep the full name. A
+suburb appears beside the name only when the name does not already contain it, so "Hoyts
+Frankston, Frankston" is gone while "Hoyts Northland, Preston" keeps the suburb. A name with
+no chain prefix, or whose remainder does not start with a word ("ACMI (Australia Centre for
+the Moving Image)", every independent), renders as the plain stored name.
+  given: 2026-12-05 build, `#/cinemas`, `#/day/<today>`, `#/film/<key>`
+  check: dom: uv run python tests/ui/layout.py  (cinemas case: label measurements)
+         dom: uv run python tests/ui/film.py    (venue blocks: no branch/suburb repeat)
+  status: passing (2026-12-05; 43 chain rows split, 30 repeated suburbs suppressed
+          (23 chains, 7 independents), 226/261 day venue blocks split with 0 repeats,
+          brand 620 vs branch 450 and different ink, 390/1280)
 ```
 ```
 
@@ -1466,6 +1483,57 @@ Revisit if: a TMDB key is configured (its `trending/movie/week` with `region=AU`
 stronger chart than one editorial page), Flicks' markup changes, or the 7-day/3-venue
 thresholds stop matching what is actually on.
 
+### D-033 A chain's branch is part of the name, not a second suburb (2026-12-05)
+
+Context: the user reported "Hoyts Frankston Frankston" — the index card, the day venue
+block, the film page's venue blocks and the Starting soon line each printed the stored
+name (`Hoyts Frankston`) and then the suburb again beside it. Naming the place twice is the
+bug; the data is not wrong. The stored name already carries the brand and often the branch,
+and 23 chain venues repeat their suburb that way (30 of 58 rows in all, counting
+independents). But the suburb is *not* always in the name: Hoyts Northland is in Preston,
+Village Century City in Glen Waverley, Palace Cinema Como in South Yarra, IMAX Melbourne in
+Carlton. Dropping `.venue-sub` outright would lose real location for those, so the rule must
+be conditional. Any split also has to leave the stored name intact: aria labels
+("directions to …"), Maps links and sort keys use `c[0]`, and the independent-filter test
+compares the rendered `.venue-name` text with the stored name.
+
+Decision: split the chain prefix for display only. `venueBranch(c)` returns the name minus
+the chain and a space only when the name actually starts with that chain and the remainder
+starts with a word character — so ACMI's "ACMI (Australia Centre for the Moving Image)" and
+every independent (no chain) are untouched. `venueNameHtml(c)` renders the brand in
+`.vn-brand` and the branch in `.vn-branch`; the branch takes body weight (450) and
+`--text-2` ink against the brand's 620, and on the dense `.soon-meta` line the brand lifts
+to 520 with the branch inheriting the line's ink. `suburbInName(c)` suppresses the separate
+`.venue-sub`/`.cine-sub` only when the suburb appears as a whole word inside the stored
+name. Applied at `cinemaRow`, `venueBlocks`, `filmByCinema`, `soonRow` and `cinemaCard`'s
+title; every aria label and link still uses `c[0]`. No bundle, DB, token or manifest-schema
+change; the JS grows by three small functions.
+
+Rejected:
+- Drop the suburb span whenever the venue has a chain: loses the suburb for the 21 chain
+  venues whose branch does not name it (Northland/Preston, Century City/Glen Waverley, …).
+- Shorten the stored name itself: the registry and `docs/cinemas.md` keep full names, and
+  labels and sort keys depend on them.
+- A new `--text-4` level, or italics: `--text-3` is the quiet ink already; 450/620 plus
+  `--text-2` reads as a hierarchy without another token, and no italic exists in the type
+  system.
+- Put the branch on its own line or in parentheses: adds height to every venue row and
+  makes the index longer for no added meaning.
+
+Consequences: index, day and film surfaces read "**Hoyts** Frankston" with no trailing
+suburb, and "Hoyts Northland · Preston" keeps its suburb; 43 chain rows split and 30
+repeated suburbs (23 chain venues, 7 independents) are suppressed across all four
+surfaces. AC-052 is added and measured from `.cine-name` in `tests/ui/layout.py` (stored
+name preserved, `.vn-branch` equals the remainder, suburb shown exactly when absent from
+the name, brand and branch weights differ) and from `.venue` blocks in `tests/ui/film.py`
+(no branch also repeated as a suburb). Manifest `venue-block` gains the `chain-branch`
+state and a `nameText` a11y note; gallery note updated. Budgets hold at 205.1/260 KB gz
+bundle, 43.2/100 JS, 8.9/12 CSS.
+
+Revisit if: a branch is abbreviated in the name ("M-City" for Clayton) or a future chain
+name becomes a prefix of another ("Hoyts" vs "Hoyts IMAX") — the startsWith plus
+word-character check would need a longest-brand match.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -1488,6 +1556,7 @@ thresholds stop matching what is actually on.
 | 16 (complete 2026-12-05) | Travel estimates link to Maps (D-029): each of the car/PT figures becomes an anchor to `/maps/dir/?api=1` in its own mode, coordinate destination, no origin, venue threaded through `nearestOf` and every `travelBits` call site | AC-048 green via `tests/ui/layout.py` (link target/mode/destination/name); `travel-line` manifest updated; budgets hold | Revert `travelBit`'s link branch and the `a.travel` CSS; the pair returns to spans with no route or data change |
 | 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts, Reading and ACMI inlined as SVG path data in `CHAIN_LOGOS`, Palace's white-on-alpha PNG used as a CSS mask (`CHAIN_MASKS`), all drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to the chain name; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (5 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 42.4/100 KB gz | Revert `CHAIN_LOGOS`/`CHAIN_MASKS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
 | 18 (complete 2026-12-05) | Popularity badges (D-032): `cinemelb/buzz.py` blends Flicks' Melbourne 10 with seven-day local demand into `trending`, and Flicks' new-week collection plus chain release dates into `new`; `release_date` persists through four adapters; bundle v4; `Trending #N` / `New` pills on day card, poster tile and film hero; `cinemelb buzz` and a redefined `cinemelb trending`; gallery + manifest entry | AC-051 green via `tests/ui/layout.py` (popularity-badges case); `tests/test_buzz.py` 16 tests; bundle v4 validates; budgets hold at 205.3/260 KB gz, 42.7/100, 8.7/12 | Revert `buzz.py`, the two bundle keys, the badge renderer and CSS, and the `release_date` column (the migration can stay — it is additive); `cinemelb trending` returns to `film_leaderboard` |
+| 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.

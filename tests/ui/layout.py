@@ -400,6 +400,26 @@ def main() -> int:
                     " addresses: document.querySelectorAll('.cine-addr').length,"
                     " next: [...document.querySelectorAll('.cine-next')]"
                     "   .map(p => p.textContent.trim()),"
+                    " labels: [...document.querySelectorAll('.cine')].map(li => {"
+                    "   const n = li.querySelector('.cine-name');"
+                    "   const c = window.CINEMELB.state.cinemas"
+                    "     .find(v => v[0] === n.textContent.trim()) || ['', ''];"
+                    "   const chain = c[1] || '', sub = c[2] || '';"
+                    "   const rest = chain && c[0].indexOf(chain + ' ') === 0"
+                    "     ? c[0].slice(chain.length + 1) : '';"
+                    "   const branch = n.querySelector('.vn-branch');"
+                    "   const subEl = li.querySelector('.cine-sub');"
+                    "   return {found: !!c[0], branch: branch ? branch.textContent.trim() : '',"
+                    "     rest: rest, shownSub: subEl ? subEl.textContent.trim() : '',"
+                    "     wantSub: sub && (' ' + c[0].toLowerCase() + ' ')"
+                    "       .indexOf(' ' + sub.toLowerCase() + ' ') < 0 ? sub : ''}; }),"
+                    " splitStyle: (() => {"
+                    "   const br = document.querySelector('.cine-name .vn-branch');"
+                    "   const b = br && br.previousElementSibling;"
+                    "   if (!b) return null;"
+                    "   const bs = getComputedStyle(b), rs = getComputedStyle(br);"
+                    "   return {brand: bs.fontWeight, branch: rs.fontWeight,"
+                    "     sameColor: bs.color === rs.color}; })(),"
                     " badges: [...document.querySelectorAll('.chain-badge')].map("
                     "   b => ({chain: b.dataset.chain, hidden: b.getAttribute('aria-hidden'),"
                     "     color: getComputedStyle(b).color,"
@@ -431,6 +451,20 @@ def main() -> int:
                       {"Village", "Hoyts", "Reading", "Palace", "Acmi"},
                       f"{label} the wordmark chains are inked "
                       f"({sorted({b['chain'] for b in cine['badges']})})")
+                check(all(v["found"] for v in cine["labels"]),
+                      f"{label} every venue name is the stored name")
+                check(all(v["branch"] == v["rest"] for v in cine["labels"]),
+                      f"{label} a chain's branch is only styled, never renamed "
+                      f"({[v['rest'] for v in cine['labels'] if v['branch'] != v['rest']][:3]})")
+                check(all(v["shownSub"] == v["wantSub"] for v in cine["labels"]),
+                      f"{label} the suburb appears once, only when the name "
+                      f"does not already say it "
+                      f"({[(v['shownSub'], v['wantSub']) for v in cine['labels'] if v['shownSub'] != v['wantSub']][:3]})")
+                check(cine["splitStyle"] and
+                      cine["splitStyle"]["brand"] != cine["splitStyle"]["branch"] and
+                      not cine["splitStyle"]["sameColor"],
+                      f"{label} the branch reads lighter than its brand "
+                      f"({cine['splitStyle']})")
                 cine_page.close()
 
             # AC-047: a granted permission is used silently; a first-time

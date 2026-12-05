@@ -1312,8 +1312,8 @@
         (sessionCount === 1 ? '' : 's') + ' ahead';
     }
     return '<li class="cine"><div class="cine-head">' +
-      '<h3 class="cine-name">' + esc(c[0]) + '</h3>' +
-      (c[2] ? '<span class="cine-sub">' + esc(c[2]) + '</span>' : '') +
+      '<h3 class="cine-name">' + venueNameHtml(c) + '</h3>' +
+      (c[2] && !suburbInName(c) ? '<span class="cine-sub">' + esc(c[2]) + '</span>' : '') +
       venueActions(cinemaIdx) + '</div>' +
       (c[3] ? '<p class="cine-addr">' + esc(c[3]) + '</p>' : '') +
       (tagHtml ? '<div class="cine-tags">' + tagHtml + '</div>' : '') +
@@ -1497,8 +1497,8 @@
         time + '</a>'
       : '<span class="soon-time">' + time + '</span>';
     var meta = [];
-    if (cinema[0]) meta.push(esc(cinema[0]));
-    if (cinema[2]) meta.push(esc(cinema[2]));
+    if (cinema[0]) meta.push(venueNameHtml(cinema));
+    if (cinema[2] && !suburbInName(cinema)) meta.push(esc(cinema[2]));
     var sep = ' <span class="msep">\u00b7</span> ';
     var km = S.place ? kmTo(S.rowCinema[row]) : null;
     if (km != null) {
@@ -1679,7 +1679,7 @@
     var near = S.place ? nearestOf(rows) : null;
     return '<details class="film cinema-card">' +
       '<summary><div class="film-main">' +
-        '<h2 class="film-title">' + esc(cinema[0]) + '</h2>' +
+        '<h2 class="film-title">' + venueNameHtml(cinema) + '</h2>' +
         metaLine(null, meta, near) +
       '</div>' +
       '<div class="film-times"><span class="time">from ' + clock(first) + '</span></div>' +
@@ -1998,6 +1998,36 @@
     return links ? '<span class="venue-links">' + links + '</span>' : '';
   }
 
+  /* Venue names already carry the brand ("Hoyts Frankston"), and the row then
+     repeated the suburb beside them ("… · Frankston"). Display splits the
+     chain prefix off so the brand leads and the branch reads quieter, and the
+     suburb is only shown when the name does not already say it. The stored
+     name stays whole: labels, Maps links and sort keys keep the full name. */
+  function venueBranch(c) {
+    var name = c[0] || '', chain = c[1] || '';
+    if (!chain || name.toLowerCase().indexOf(chain.toLowerCase() + ' ') !== 0) {
+      return '';
+    }
+    var rest = name.slice(chain.length + 1);
+    /* "ACMI (Australia Centre for the Moving Image)" is an expansion, not a
+       branch, so a remainder that does not start with a word is not split. */
+    return /^[A-Za-z0-9]/.test(rest) ? rest : '';
+  }
+
+  function venueNameHtml(c) {
+    var branch = venueBranch(c);
+    if (!branch) return esc(c[0]);
+    return '<span class="vn-brand">' +
+      esc(c[0].slice(0, c[0].length - branch.length - 1)) + '</span> ' +
+      '<span class="vn-branch">' + esc(branch) + '</span>';
+  }
+
+  function suburbInName(c) {
+    var sub = (c[2] || '').toLowerCase();
+    return !!sub && (' ' + (c[0] || '').toLowerCase() + ' ')
+      .indexOf(' ' + sub + ' ') >= 0;
+  }
+
   /* The street address is useful once, on the day-by-cinema card, and noise
      when a film page repeats the same venue for every date. */
   function venueMeta(cinemaIdx, withAddress) {
@@ -2059,8 +2089,9 @@
       });
       var nearKm = S.place ? kmTo(order[k]) : null;
       html += '<div class="venue">' +
-        '<div class="venue-head"><span class="venue-name">' + esc(cinema[0]) + '</span>' +
-        (cinema[2] ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
+        '<div class="venue-head"><span class="venue-name">' + venueNameHtml(cinema) + '</span>' +
+        (cinema[2] && !suburbInName(cinema)
+          ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
         (nearKm != null
           ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
@@ -2309,8 +2340,9 @@
       var days = Array.from(byDate.keys()).sort(function (a, b) { return a - b; });
 
       html += '<div class="cinema-block"><div class="venue-head">' +
-        '<span class="venue-name">' + esc(cinema[0]) + '</span>' +
-        (cinema[2] ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
+        '<span class="venue-name">' + venueNameHtml(cinema) + '</span>' +
+        (cinema[2] && !suburbInName(cinema)
+          ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
         (nearKm != null ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
           travelBits(nearKm, order[k]) + '</span>' : '') +

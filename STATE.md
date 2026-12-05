@@ -268,10 +268,11 @@ with the token exported, or deploy `dist` with the pinned wrangler command.
 route now, linked as **Cinemas** in the header: every venue in the build, grouped
 by chain (Village, Hoyts, Palace, Reading, IMAX, ACMI, Metro, United) with the
 fourteen independents in a final **Independent** group. Each card carries the
-suburb, street address, up to four tags, the four icon actions and the next
-session it sells ("Next 7:30pm today · 412 sessions ahead", or "No sessions in
-this build"); the head reports the venue count and the sessions ahead through
-the last covered date. The day filters and near bar hide on that route.
+venue and its suburb once, street address, up to four tags, the four icon
+actions and the next session it sells ("Next 7:30pm today · 412 sessions ahead",
+or "No sessions in this build"); the head reports the venue count and the
+sessions ahead through the last covered date. The day filters and near bar hide
+on that route.
 
 Chain marks are the chains' **own wordmarks**, drawn in `currentColor` at 15px
 in the group heading, `aria-hidden` with the chain name in `.sr-only` text
@@ -287,6 +288,18 @@ request, no logo file in `dist/assets`, no export change. The eight
 with a guessed hue misrepresents the brand), so the token set is back to 25.
 The marks took `app.js` to 42.4 KB gz, so the JS cap is now **100 KB gz**
 (D-031, at the user's direction); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
+
+**Venue names read once (phase 19, D-033).** Four surfaces printed the stored
+name and then the suburb beside it, so "Hoyts Frankston" became "Hoyts
+Frankston Frankston". `venueNameHtml` now splits the chain's brand from its
+branch for display only — the brand at 620, the branch at 450 in `--text-2`,
+both on the same line — and `suburbInName` hides the separate suburb when the
+stored name already contains it. 43 chain rows split and 30 repeated suburbs
+(23 chains + 7 independents) are suppressed; venues whose branch does not name
+the suburb keep it ("Hoyts Northland · Preston", "Village Century City · Glen
+Waverley"). Labels, Maps links and sort keys still use the full stored name, and
+independents render unchanged as one phrase. No bundle, token or schema change;
+app.js 43.2 KB gz, CSS 8.9 of 12.
 
 **Village ticket links (2026-12-05).** Every Village session used to link to
 `/order/tickets`, which is a mid-flow step: opened cold it answers "Invalid Order
