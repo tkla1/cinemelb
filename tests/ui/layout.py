@@ -325,6 +325,62 @@ def main() -> int:
                 "  times: t ? t.querySelectorAll('.time').length : 0}; }")
             check(card_times["display"] != "none" and card_times["times"] > 0,
                   f"390px card shows its times ({card_times})")
+
+            # AC-051: trending/new pills come from the bundle, are real text, and
+            # appear on the day card, the poster tile and the film page.
+            pop_page = browser.new_page(viewport={"width": 390, "height": 844})
+            pop_page.clock.install(time=fixed)
+            pop_page.goto(base, wait_until="networkidle")
+            pop_page.wait_for_selector(".films .film")
+            pop = pop_page.evaluate(
+                "() => { const S = window.CINEMELB.state;"
+                " const rankKeys = Object.keys(S.trending);"
+                " const first = document.querySelector('.films .film');"
+                " const pills = [...document.querySelectorAll('.pbadge')]"
+                "   .map(p => p.textContent.trim());"
+                " const inHead = !!document.querySelector('.film-head .pbadge, "
+                "   .film-head .pbadges');"
+                " const titleClipped = first"
+                "   ? first.querySelector('.film-title').scrollWidth >"
+                "     first.querySelector('.film-title').clientWidth + 1 : false;"
+                " return {trending: rankKeys.length, fresh: (S.fresh || []).length,"
+                "   pills: pills.length, trendingPills: pills.filter(t => /^Trending #/.test(t)).length,"
+                "   newPills: pills.filter(t => t === 'New').length,"
+                "   inHead: inHead, titleClipped: titleClipped,"
+                "   ranks: rankKeys.map(k => S.trending[k]).sort(),"
+                "   scroll: document.documentElement.scrollWidth"
+                "     <= document.documentElement.clientWidth + 1}; }")
+            check(pop["trending"] == 5 and pop["fresh"] > 0,
+                  f"390px the build ships trending and new keys "
+                  f"({pop['trending']}, {pop['fresh']})")
+            check(pop["ranks"] == [1, 2, 3, 4, 5],
+                  f"390px ranks are a gapless 1..5 ({pop['ranks']})")
+            check(pop["trendingPills"] >= 1 and pop["newPills"] >= 1,
+                  f"390px both pill kinds render as text "
+                  f"({pop['trendingPills']} trending, {pop['newPills']} new)")
+            check(pop["inHead"], "390px the pills sit beside the title")
+            check(pop["scroll"], "390px the pills add no horizontal scroll")
+            # Grid view: the same badge renderer on a poster tile.
+            pop_page.click("[data-layout-toggle]")
+            pop_page.wait_for_selector(".poster-grid .tile")
+            grid = pop_page.evaluate(
+                "() => ({tiles: document.querySelectorAll('.poster-grid .tile').length,"
+                " pilled: document.querySelectorAll('.poster-grid .pbadge').length})")
+            check(grid["pilled"] >= 1 and grid["tiles"] > grid["pilled"],
+                  f"390px grid tiles carry pills ({grid['pilled']} of {grid['tiles']})")
+            # Film page: the hero carries the pill for a ranked film.
+            pop_page.goto(base + "#/film/" +
+                          pop_page.evaluate("() => Object.keys"
+                          "(window.CINEMELB.state.trending)[0]"),
+                          wait_until="networkidle")
+            pop_page.wait_for_selector(".film-hero")
+            hero = pop_page.evaluate(
+                "() => [...document.querySelectorAll('.film-hero .pbadge')]"
+                "   .map(p => p.textContent.trim())")
+            check(any(t.startswith("Trending #") for t in hero),
+                  f"390px the film hero carries its rank ({hero})")
+            pop_page.close()
+
             soon_page.close()
 
             # AC-049/AC-050: the venue index groups every venue by chain, keeps

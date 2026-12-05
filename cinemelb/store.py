@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS films (
     poster_url      TEXT,
     trailer_url     TEXT,
     directors       TEXT,  -- json array
-    aka             TEXT   -- json array
+    aka             TEXT,  -- json array
+    release_date    TEXT   -- ISO YYYY-MM-DD, when a chain publishes one
 );
 
 CREATE TABLE IF NOT EXISTS screenings (
@@ -99,7 +100,21 @@ class Store:
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        self._migrate()
         self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns that ``CREATE TABLE IF NOT EXISTS`` cannot add.
+
+        The schema string is idempotent, but an existing database keeps its
+        original columns; a new field needs an explicit ALTER. Kept here rather
+        than in a migrations directory because there is exactly one table and
+        the tool ships as a single install.
+        """
+        have = {row["name"] for row in
+                self.conn.execute("PRAGMA table_info(films)").fetchall()}
+        if "release_date" not in have:
+            self.conn.execute("ALTER TABLE films ADD COLUMN release_date TEXT")
 
     # -- lifecycle ---------------------------------------------------------
     def close(self) -> None:
@@ -176,15 +191,15 @@ class Store:
                 (
                     key, title, f.year, f.runtime_minutes, f.rating,
                     json.dumps(f.genres), f.synopsis, f.poster_url, f.trailer_url,
-                    json.dumps(f.directors), json.dumps(aka),
+                    json.dumps(f.directors), json.dumps(aka), f.release_date,
                 )
             )
         with self.transaction() as conn:
             conn.executemany(
                 """
                 INSERT INTO films (key,title,year,runtime_minutes,rating,genres,
-                    synopsis,poster_url,trailer_url,directors,aka)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                    synopsis,poster_url,trailer_url,directors,aka,release_date)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(key) DO UPDATE SET
                     -- IMAX publishes titles in upper case ("DUNE: PART THREE").
                     -- An all-caps title must not overwrite a properly cased one
@@ -209,6 +224,13 @@ class Store:
                         WHEN excluded.aka<>'[]' AND films.aka='[]' THEN excluded.aka
                         WHEN excluded.aka<>'[]' AND films.aka<>'[]' THEN films.aka
                         ELSE films.aka
+                    END,
+                    -- A chain's release date is authoritative for "new"; keep
+                    -- the first one rather than letting a re-scrape that drops
+                    -- the field erase it.
+                    release_date=CASE
+                        WHEN excluded.release_date<>'' THEN excluded.release_date
+                        ELSE films.release_date
                     END
                 """,
                 rows,

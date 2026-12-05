@@ -119,6 +119,14 @@ def normalise_title(title: str) -> str:
     return t
 
 
+def _clean_date(value: str) -> str:
+    """An ISO date prefix, or '' for anything a chain cannot mean."""
+    try:
+        return date.fromisoformat(str(value or "")[:10]).isoformat()
+    except ValueError:
+        return ""
+
+
 def film_key(title: str, year: int | None = None) -> str:
     # Programme prefixes ("BFF26 Parky", "Astor: ...") are listing furniture,
     # not part of the film's identity; fold them out before the key is built.
@@ -207,6 +215,9 @@ class Film:
     directors: list[str] = field(default_factory=list)
     #: other titles this film is known by (festival name, original title)
     aka: list[str] = field(default_factory=list)
+    #: Australian cinema release date, ISO YYYY-MM-DD, when a chain publishes
+    #: one. It decides the "New" badge; most independents have no date at all.
+    release_date: str = ""
 
     def __post_init__(self) -> None:
         self.title = clean_text(self.title)
@@ -217,6 +228,7 @@ class Film:
         self.genres = [clean_text(g) for g in self.genres]
         self.directors = [clean_text(d) for d in self.directors]
         self.aka = [clean_text(a) for a in self.aka]
+        self.release_date = _clean_date(self.release_date)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

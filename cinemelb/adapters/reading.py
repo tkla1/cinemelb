@@ -228,6 +228,7 @@ class ReadingAdapter(Adapter):
                     ),
                     trailer_url=str(movie.get("youtube_id") or ""),
                     directors=[director] if director else [],
+                    release_date=release,
                 )
             )
 

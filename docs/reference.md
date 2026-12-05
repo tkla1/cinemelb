@@ -10,6 +10,7 @@ static site's behaviour is `docs/site.md`; the UI contract is `SPEC.md`.
 scripts/harvest_registry.py   → data/cinemas.json     (where venues are)
 scripts/enrich_registry.py    → data/cinemas.json     (what platforms call them)
 cinemelb refresh              → data/cinemelb.sqlite3 (what's on)
+cinemelb buzz                 → data/buzz.json        (Flicks chart + new week)
 cinemelb <query>              → answers
 ```
 
@@ -54,7 +55,7 @@ uv run python -m cinemelb trending              # sanity check
 
 ```bash
 python -m cinemelb --json film dune | jq '.screenings[].cinema'
-python -m cinemelb --json trending | jq -r '.[] | "\(.cinema_count)\t\(.title)"'
+python -m cinemelb --json trending | jq -r '.[] | "\(.rank)\t\(.title)"'
 ```
 
 ## Commands
@@ -132,12 +133,19 @@ Locations can be a suburb, postcode, landmark (`fed-square`), street address,
 or raw `lat,lon`. Suburbs and landmarks resolve offline; anything else uses a
 cached Nominatim lookup.
 
-### `whats-on` / `trending` — the shape of the week
+### `whats-on` / `trending` / `buzz` — the shape of the week
 
 ```bash
 python -m cinemelb whats-on --date tomorrow
-python -m cinemelb trending
+python -m cinemelb trending                      # the site's badge order
+python -m cinemelb trending --local              # Melbourne demand only
+python -m cinemelb buzz --refresh                # the Flicks chart + new week
 ```
+
+`trending` is the same blend the site badges: 75% Melbourne demand (venue breadth
+and session density over the next seven days, three venues minimum) and 25% the
+Flicks Melbourne top ten. `buzz` shows the cached Flicks lists; `refresh` warms
+that cache, and a missing cache degrades `trending` to local demand alone.
 
 ### `cinemas` — the venue registry
 

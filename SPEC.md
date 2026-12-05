@@ -1,7 +1,7 @@
 # Spec: cinemelb — static showtimes UI and design system
 
-Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-11-26
-Spec version: 7 | Supersedes: 6
+Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-05
+Spec version: 8 | Supersedes: 7
 
 This is the project's single authoritative spec for the web UI. `docs/plan-2026-11-26.md`
 is a historical feature plan (ratings/posters), not a rival spec. The skill default path
@@ -127,7 +127,7 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 
 | Entity | Shape (fields + types) | Source | Validation | Failure mode |
 |---|---|---|---|---|
-| bundle | `{version:3, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, screenings[], dates[], formats[], attrs[], screens[], urls[], places[]}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias errors | Export aborts — never a half-valid deploy |
+| bundle | `{version:4, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[]}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors | Export aborts — never a half-valid deploy |
 | film row | 15 fields: `[key:str, title:str, year:int\|null, rating:str, runtime:int\|null, genres:str[], poster:str, synopsis:str(<=200), trailer:str, imdb_id:str, imdb:float\|null, rt:int\|null, mc:int\|null, rt_url:str, mc_url:str]` | `store.films()` + ratings + posters | arity 15; imdb 0..10; rt/mc 0..100; imdb 0 and mc 0 normalised to null | Missing score -> null -> chip omitted; never `0` or `—` |
 | cinema row | 10 fields: `[name, chain, suburb, address, website, tags:str[], lat:float\|null, lon:float\|null, phone, booking_url]`; `tags` always carries the derived `independent` tag for non-big-brand venues and never for `CHAIN_BRANDS` (Hoyts, Village, Reading, Palace, IMAX) | `store.cinemas(active_only=True)` + `export._cinema_tags` | arity 10; lat/lon rounded 5dp; `independent` unique and authoritative for the type filter | No coords -> Maps link falls back to name+address; no address and no links -> venue meta omitted; absent tag would read as chain |
 | screening row | 9 ints: `[date_i, film_i, minute, cinema_i, format_i, attr_i, sold:0\|1, url_i(-1=none), screen_i]` | `store.screenings()` | each index in range; minute 0..1439; sold in {0,1}; url -1..len-1 | Dangling index aborts export |
@@ -137,6 +137,10 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 | posters.json | map `film key -> {url, source, imdb_id, matched_title, matched_year, confidence, match_method, status, fetched_at}` (gitignored) | `cinemelb posters` | exact/near-exact/year±1/ratings-id only; Palace `/poster/` treated as placeholder | No entry -> venue poster if real, else initials tile |
 | title contract | `titles.display_title()` strips programme/venue prefixes (`BFF26`, `JIFF:`, `MIFF`, `JFF`, `SFF`, `CASFFA:`, `Cult Classix:`, `Astor:`, `Palace Cinemas:`, ...) at ingestion; `film_key()` keys on the cleaned title; `Store.normalise_films()` rewrites and merges collisions, original strings kept in SQLite `aka` and shipped in the bundle `aliases` map | `cinemelb/titles.py`, `models.film_key`, `store.normalise_films`, `export.build_bundle` | `tests/test_titles.py`, `tests/test_export.py`; conservative guards: bare `Astor`/`Palace` alone untouched, bare-word strip only for `astor`/`cult classix`, `_CODE` case-sensitive so "Staff Only" survives | Regression = duplicate film rows, broken rating/cover joins, festival noise in search |
 | aliases | map `film key -> [published title, ...]` for films whose `aka` differs from the cleaned title; 79 films today | `store.films()[].aka`, normalised in `build_bundle` | `_validate`: keys are exported films, lists non-empty strings <=160 chars; title-equal aliases dropped | Missing alias -> that spelling does not match; an empty map is valid |
+| trending | map `film key -> rank 1..5`, at most five entries, ranks a gapless 1..N prefix; evidence is 75% Melbourne demand (venue breadth + session density over the next 7 days, films at >=3 venues) and 25% the Flicks Melbourne top ten | `cinemelb/buzz.py::collect` in `build_bundle` | `_validate`: keys are exported films, len <=5, ranks exactly 1..N; `tests/test_buzz.py` | No Flicks cache -> local demand alone; fewer than five qualifying films -> shorter map |
+| new | list of film keys that opened within a week either side of the build date; Flicks' weekly "new" collection plus chain release dates | `cinemelb/buzz.py::new_keys` | `_validate`: keys are exported films, no duplicates | Flicks unreachable -> chain dates only, so most independents are untagged |
+| release_date | `films.release_date` ISO `YYYY-MM-DD` or empty; populated by Hoyts/Reading/Village/IMAX adapters where published. Not shipped in the bundle — it feeds the precomputed `new` list | adapters -> `Film.release_date` -> `Store.upsert_films` | `models._clean_date` keeps only a valid ISO date; empty on anything else; a re-scrape never erases a known date | Most independents publish none; `new` then relies on Flicks |
+| buzz.json | `{fetched_at:ISO, source:str, chart:[slug], new:[slug]}` (gitignored) | `cinemelb buzz`, and every `refresh` | 6-hour TTL; unparseable page or network error returns the stale cache, then `{chart:[],new:[]}` | No file -> local-only ranking; never a failed export |
 | derived fields | `minute + 1440` and `date - 1` for starts before 06:00 at index time; first exported day's early rows dropped; `independent` tag on each cinema row | `app.js::index`, `export._cinema_tags` | `isPast`/`isTooSoon` compare absolute minutes; `cinemaKind` reads the tag | A 00:31 session belongs to the previous listing day, shown as `12:31am`; a missing tag falls back to "chain" rather than mislabelling a multiplex |
 
 Deploy freshness: `counts` + `generated` + last date are printed in the footer. The app
@@ -147,7 +151,8 @@ covers, 217 IMDb-rated, 184 with a Tomatometer (D-018), 238 KB gzipped.
 Security at the data boundary: `Cinema`/`Film`/`Screening.__post_init__` strip C0/C1 control
 characters, so no adapter can put ESC/BEL into the store. `build_bundle` admits only
 `http(s)` values into `urls` and `films[].poster`, so a renderer that forgets a check cannot
-reintroduce a `javascript:` link. The bundle contract is v3: v2 plus the `aliases` map (D-016).
+reintroduce a `javascript:` link. The bundle contract is v4: v3 plus the `trending` and
+`new` badge maps (D-032).
 
 ## 6. UI inventory and required states
 
@@ -159,7 +164,7 @@ reintroduce a `javascript:` link. The bundle contract is v3: v2 plus the `aliase
 | Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, "within" absent until place | hidden on search route |
 | Near bar | day, film | `near-bar`, `near-me`, `near-input`, `near-status`, `near-clear` | unset, requesting (button disabled + status), set (distance line), denied, insecure context, 15s timeout, geolocation vs typed | error text names the platform cause; input remains usable; hidden on search route |
 | Day — starting soon | `#/`, `#/day/<today>` | `starting-soon`, `soon-row`, `soon-time` | 1..5 rows, ticket-link time, no-URL row, soon accent, place-set distance, filtered, empty hidden | omitted when no catchable session starts in the next 120 min |
-| Day list — by film | `#/`, `#/day/<iso>` | `film-list`, `film-card`, `film-times`, `film-open` | collapsed, expanded, soon pill, +N overflow, 1..3 times shown, relevant venue, sold-out-free (card level), no place, place set, 1 vs many cinemas | three distinct empties: no sessions that day / day over / filters hid N sessions with Clear |
+| Day list — by film | `#/`, `#/day/<iso>` | `film-list`, `film-card`, `film-times`, `film-open`, `popularity-badges` | collapsed, expanded, soon pill, +N overflow, 1..3 times shown, relevant venue, sold-out-free (card level), no place, place set, 1 vs many cinemas, trending rank, new, neither, both | three distinct empties: no sessions that day / day over / filters hid N sessions with Clear |
 | Day grid — poster tiles | same | `poster-grid`, `poster-tile`, `poster`, `poster-fallback` | 3 cols phone, 8 max desktop, no cover, broken image, no scores, next session not today, long title (2-line clamp) | same empties as list |
 | Day — by cinema | same | `cinema-card`, `day-sub` | collapsed, expanded, distance, from-time, 1 film vs many, address shown once | same empties |
 | Day — by time | same | `time-section` (`<details open>`) | open, collapsed, empty bucket omitted, late-night >24:00 label, film links carry `?time=<bucket>` | same empties |
@@ -575,6 +580,21 @@ name as text rather than an invented badge. No third-party logo file is fetched 
 runtime, bundled into `dist/assets` as a separate file, or linked from another origin.
   check: dom: uv run python tests/ui/layout.py  (chain-badge case)
   status: passing (2026-12-05; 5 wordmarks, theme ink, zero logo requests)
+
+AC-051 [must] A film that is in the build's trending top five shows a **Trending #N**
+pill beside its title on the day cards, the poster grid and the film page, where N is
+its rank 1..5. A film in this week's openings shows a **New** pill in the same three
+places. The two are independent: a film can carry both, one, or neither, and a film
+with neither shows no pill and no gap. The rank comes from the bundle (`trending`) and
+the openings from the bundle (`new`), both precomputed by `cinemelb/buzz.py`: 75%
+Melbourne demand (a film must screen at three or more venues in the next seven days)
+and 25% the Flicks Melbourne top ten; the New list is the Flicks weekly new collection
+plus chain release dates within a week either side of the build. The pills are real
+text, so the rank is read aloud, and they sit outside the meta line so a long title
+truncates rather than the badge.
+  given: 2026-12-05 build, `#/`
+  check: dom: uv run python tests/ui/layout.py  (popularity-badges case)
+  status: passing (2026-12-05; 5 trending, 19 new, 3 surfaces, both themes)
 ```
 ```
 
@@ -1368,6 +1388,84 @@ Rejected:
 Revisit when: `app.js` passes 100 KB gz, or a chain's mark is removed and the paths shrink
 enough that a lower cap is again meaningful.
 
+### D-032 Trending and New badges come from Flicks plus local demand (2026-12-05)
+
+Context: the user asked for a `new` tag and a `trending #1/2/3/4/5` popularity badge, and
+explicitly suggested looking past session counts: "try to find a better data driven metric
+online somewhere potentially, like imdb or some cinema stats website". The database keeps no
+past dates (`prune_before(today-1)` deletes them) and `film.year` is empty for 324 of 366
+films, so nothing local can tell a genuine opening night from a film that has been running
+for weeks. What *is* available: session breadth/density over a forward window (already in the
+store), IMDb vote counts (all-time fame, not current demand), and two Flicks signals.
+
+Probes (all live, 2026-12-05):
+- **IMDb** has no public MOVIEmeter API; `/chart/moviemeter/` returns HTTP 202 with an empty
+  body to non-browser clients, the Meters timeseries is paid AWS Data Exchange, and Box
+  Office Mojo's robots is `Disallow: /` for all agents. Letterboxd's popular pages are behind
+  a Cloudflare 403. None of these are usable.
+- **TMDB** would be sanctioned but needs a free API key that is not configured, so it can only
+  be a later upgrade — not a dependency.
+- **Flicks' Melbourne page** is robots-allowed (`/now-playing/` is not disallowed, and the
+  page declares `use=reference`), server-rendered, and carries two usable lists: **The Flicks
+  10**, an editorially ordered top ten (order is the ranking; slides carry no numeric rank),
+  and a **new-this-week collection** at `?collection=7` that narrows "All movies" from 109
+  titles to ~20. The collection is the honest weekly-opening signal the database lacks.
+- **Hoyts' catalogue API** (already scraped) dates 206 of 215 titles and Reading/Village/IMAX
+  adapters already parsed a release date and threw it away; title coverage against the local
+  catalogue is only ~56/366, so chain dates are additive, never sufficient.
+- Measured blend at 7 days (0.8 breadth + 0.2 density, chart term `(11-rank)/10`): #1 Hunger
+  Games (50 venues), #2 Focker-in-Law (49), #3 Behemoth! (37), #4 The Uprising (31), #5 Above
+  the Below (33). A 14-day window let pre-sales (Dune Part Three, Avengers: Doomsday, both
+  opening 16 Dec) rank as current demand, so the window stays 7 days.
+- New-union coverage: 17 films in Flicks' weekly collection, 13 matching a chain date within a
+  week, **25 of 202 showing films in union**; 155 films publish no date at all.
+
+Decision:
+- **Trending #1..5** = `0.75 * local + 0.25 * chart`, where local is 80% venue breadth and
+  20% session density over the next seven days, and the chart term is 1.0 at Flicks #1 down
+  to 0.1 at #10. A film must screen at **three or more venues** to qualify, so a one-off
+  event or a Q&A cannot outrank a wide release. Worst case (Flicks unreachable) the ranking
+  degrades to local demand alone, which is still a better signal than raw session counts.
+- **New** = the Flicks weekly collection **plus** any chain release date within a week either
+  side of the build. The window is symmetric because a film opening Friday is already
+  "new" on Wednesday, and the far past/future are excluded so re-releases and pre-sales do
+  not wear the tag.
+- Both are **precomputed at export** into bundle v4 (`trending: {key: rank}`, `new: [key]`)
+  and ship as ~1 KB, so the browser carries no ranking code and the film row stays 15 fields.
+- Flicks is fetched at most once per refresh (`cinemelb refresh` warms it) into
+  `data/buzz.json` (gitignored, 6h TTL), with a stale-cache-then-empty fallback so an export
+  never depends on the network. `cinemelb buzz` shows the cache; `cinemelb trending` shows the
+  same ranking the site badges, with `--local` to drop the chart term.
+- The pills are **Trending #N** (amber, `--accent-ink` on `--accent`) and **New** (outlined
+  `--accent-2` on `--accent-dim`), both on the day card, the poster tile and the film hero.
+  No new tokens: the pair reuses checked pairs, so contrast stays verified.
+
+Rejected:
+- **Session counts alone** (the user's fallback): a film with 50 venues × 3 sessions would beat
+  a genuine hit playing six sessions a day at one arthouse, and the long tail of one-venue
+  festival films makes the raw number misleading.
+- **IMDb votes/rating as the popularity metric**: measures all-time fame (The Matrix 2.3M) and
+  would put repertory titles above this week's releases. Kept as the review score instead.
+- **Hoyts `ranking` as the trending source**: vendor priority, not Melbourne demand, and it
+  covers only 48 now-showing titles with no local session evidence.
+- **Scraping IMDb/Box Office Mojo directly**: bot walls and a robots `Disallow: /`.
+- **A TMDB dependency now**: a key is not configured, and the badge must build offline.
+- **Storing a `release_date` field in the bundle**: the badge is already computed; shipping the
+  dates would cost bytes and leak a field the UI does not render.
+- **Tagging "new" from first-seen-in-DB**: the store prunes history, so 108 films "appear"
+  today simply because yesterday was deleted — it cannot distinguish an opening from a
+  long run.
+
+Consequences: bundle v4 (+~1 KB, 205.3 KB gz of 260); `films` gained a `release_date` column
+with a PRAGMA-guarded `ALTER TABLE` migration, and four adapters now pass one through; new
+module `cinemelb/buzz.py` with 16 unit tests; `cinemelb trending` changes meaning from
+"most venues" to the blended ranking, and `cinemelb buzz` is new. No new tokens, no new
+component count beyond the manifest's `popularity-badges`.
+
+Revisit if: a TMDB key is configured (its `trending/movie/week` with `region=AU` would be a
+stronger chart than one editorial page), Flicks' markup changes, or the 7-day/3-venue
+thresholds stop matching what is actually on.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -1389,6 +1487,7 @@ enough that a lower cap is again meaningful.
 | 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027, superseded by D-030/D-031): `#/cinemas` route with per-chain groups and independents last, `chainBadge` showing each chain's own inlined wordmark, header link, JS cap to 100 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 22 components / 25 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_LOGOS`, the `#/cinemas` route branch, the header link and the badge/index CSS; D-027 stays with the revert note |
 | 16 (complete 2026-12-05) | Travel estimates link to Maps (D-029): each of the car/PT figures becomes an anchor to `/maps/dir/?api=1` in its own mode, coordinate destination, no origin, venue threaded through `nearestOf` and every `travelBits` call site | AC-048 green via `tests/ui/layout.py` (link target/mode/destination/name); `travel-line` manifest updated; budgets hold | Revert `travelBit`'s link branch and the `a.travel` CSS; the pair returns to spans with no route or data change |
 | 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts, Reading and ACMI inlined as SVG path data in `CHAIN_LOGOS`, Palace's white-on-alpha PNG used as a CSS mask (`CHAIN_MASKS`), all drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to the chain name; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (5 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 42.4/100 KB gz | Revert `CHAIN_LOGOS`/`CHAIN_MASKS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
+| 18 (complete 2026-12-05) | Popularity badges (D-032): `cinemelb/buzz.py` blends Flicks' Melbourne 10 with seven-day local demand into `trending`, and Flicks' new-week collection plus chain release dates into `new`; `release_date` persists through four adapters; bundle v4; `Trending #N` / `New` pills on day card, poster tile and film hero; `cinemelb buzz` and a redefined `cinemelb trending`; gallery + manifest entry | AC-051 green via `tests/ui/layout.py` (popularity-badges case); `tests/test_buzz.py` 16 tests; bundle v4 validates; budgets hold at 205.3/260 KB gz, 42.7/100, 8.7/12 | Revert `buzz.py`, the two bundle keys, the badge renderer and CSS, and the `release_date` column (the migration can stay — it is additive); `cinemelb trending` returns to `film_leaderboard` |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.

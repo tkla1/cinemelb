@@ -674,7 +674,7 @@
         "--text-3"
       ],
       "a11y": {
-        "status": "text Loading showtimes…"
+        "status": "text Loading showtimes\u2026"
       },
       "examples": [],
       "since": "2026-11-26"
@@ -825,6 +825,41 @@
       },
       "examples": [
         "gallery/travel-line--three-distances"
+      ],
+      "since": "2026-12-05"
+    },
+    {
+      "id": "popularity-badges",
+      "name": "Popularity badges",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.filmBadges",
+      "gallery": "cinemelb/web/gallery.html#popularity-badges",
+      "props": [
+        {
+          "name": "film",
+          "type": "string[]",
+          "required": true,
+          "description": "a film row; key, title and the build's rank/new maps decide the badges"
+        }
+      ],
+      "states": [
+        "trending-and-new",
+        "trending-only",
+        "new-only",
+        "neither"
+      ],
+      "tokens": [
+        "--accent",
+        "--accent-ink",
+        "--accent-2",
+        "--accent-dim"
+      ],
+      "a11y": {
+        "aria": "the pills are text; rank is read as \"Trending number 3\""
+      },
+      "examples": [
+        "gallery/popularity-badges--ranked-and-new"
       ],
       "since": "2026-12-05"
     }

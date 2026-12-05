@@ -67,6 +67,9 @@ def _movie_metadata(http: Http) -> tuple[dict[str, dict], list[Film]]:
                 rating=str(rating),
                 genres=[g for g in genres if g],
                 synopsis=(m.get("summary") or "").strip(),
+                # The catalogue API dates every title, including pre-sales;
+                # the badge filters the window.
+                release_date=str(m.get("releaseDate") or ""),
             )
         )
     return by_vista, films

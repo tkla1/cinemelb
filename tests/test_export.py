@@ -37,9 +37,9 @@ class TestBundleAliases(unittest.TestCase):
         self.store.close()
         Path(self.tmp.name).unlink(missing_ok=True)
 
-    def test_bundle_v3_ships_aliases(self):
-        bundle = build_bundle(self.store)
-        self.assertEqual(bundle["version"], 3)
+    def test_bundle_v4_ships_aliases(self):
+        bundle = build_bundle(self.store, buzz={"chart": [], "new": []})
+        self.assertEqual(bundle["version"], 4)
         self.assertEqual(bundle["aliases"], {"parky": ["BFF26 Parky"]})
         film = next(row for row in bundle["films"] if row[0] == "parky")
         self.assertEqual(film[1], "Parky")
@@ -104,6 +104,37 @@ class TestBundleAliases(unittest.TestCase):
         broken["cinemas"][0][5] = [
             t for t in broken["cinemas"][0][5] if t != "independent"
         ]
+        with self.assertRaises(SystemExit):
+            _validate(broken)
+
+    def test_trending_and_new_are_shipped(self):
+        bundle = build_bundle(
+            self.store,
+            buzz={"chart": ["parky"], "new": ["parky"]},
+        )
+        # One venue cannot rank: the badge needs breadth. The new list still
+        # records the Flicks weekly opening.
+        self.assertEqual(bundle["trending"], {})
+        self.assertEqual(bundle["new"], ["parky"])
+
+    def test_dangling_trending_key_fails_validation(self):
+        bundle = build_bundle(self.store)
+        broken = dict(bundle)
+        broken["trending"] = {"not-a-film": 1}
+        with self.assertRaises(SystemExit):
+            _validate(broken)
+
+    def test_trending_ranks_must_start_at_one(self):
+        bundle = build_bundle(self.store)
+        broken = dict(bundle)
+        broken["trending"] = {"parky": 2}
+        with self.assertRaises(SystemExit):
+            _validate(broken)
+
+    def test_dangling_new_key_fails_validation(self):
+        bundle = build_bundle(self.store)
+        broken = dict(bundle)
+        broken["new"] = ["not-a-film"]
         with self.assertRaises(SystemExit):
             _validate(broken)
 

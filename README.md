@@ -10,6 +10,9 @@ in memory, with no server round trip. What is on today, by film, by cinema or by
 time of day, with filters for chains and independents, accessible screenings,
 starting time and drive time; a film page with every remaining session; and
 search that understands both real titles and the odd names festivals print.
+Films carry **Trending #1–5** and **New** pills: trending blends how widely a
+film is booked across Melbourne over the next week with the Flicks Melbourne top
+ten, and new marks this week's openings.
 
 There is also a command line for the same questions:
 

@@ -25,6 +25,10 @@ uv run python scripts/check_bundle.py --titles --against-db
 npx wrangler pages deploy dist --project-name cinemelb --branch main
 ```
 
+`refresh` also warms `data/buzz.json` (the Flicks Melbourne chart and this
+week's openings) when the network allows; without it the build still ranks
+films on local demand and tags `New` from chain release dates alone.
+
 For a release, commit first and run the deterministic gate instead:
 
 ```bash
@@ -56,11 +60,12 @@ canonicalised
 and rows are sorted by date then minute so a day is a contiguous slice.
 
 The contract is versioned rather than back-compatible: a field change bumps
-`version`. `build_bundle` validates arity, indices, counts, aliases and ranges
-before writing; a failure aborts the export rather than shipping a half-valid
-deploy. Current version is v3, which adds an `aliases` map of published listing
-titles (`BFF26 500 Miles`) to film keys. `SPEC.md` §5 is the authoritative
-field contract.
+`version`. `build_bundle` validates arity, indices, counts, aliases, badges and
+ranges before writing; a failure aborts the export rather than shipping a
+half-valid deploy. Current version is v4: v3's `aliases` map plus `trending`
+(film key → rank 1..5) and `new` (film keys opening this week), both precomputed
+by `cinemelb/buzz.py` so the browser carries no ranking code. `SPEC.md` §5 is the
+authoritative field contract.
 
 The UI reads that one file once and then works in memory: a day by day rail,
 accessible-screening, cinema-type and chain filters, per-film pages with every
@@ -87,6 +92,16 @@ the title as the film-page link. The list below is denser than the old card: a
 scores, distance/drive and up to three start times — all of them when the film
 has three or fewer. Times are not hidden on a phone, and a session in the next
 hour is highlighted.
+
+**Trending and New.** A film in the build's top five carries a **Trending #N**
+pill beside its title; one that opened this week carries **New**. Both are
+precomputed at export (bundle v4) from `cinemelb/buzz.py`: the rank is 75%
+Melbourne demand — venue breadth and session density over the next seven days,
+at three or more venues — and 25% the Flicks Melbourne top ten; *New* is Flicks'
+weekly new collection plus chain release dates within a week of the build. The
+pills appear on day cards, poster tiles and the film page, and a film with
+neither shows no gap. With no cached Flicks data the rank falls back to local
+demand alone.
 
 A film page offers the same pivot: **by day** (day → venue), **by cinema**
 (venue → day), or **by time** (time of day → day → venue). The choice is a view

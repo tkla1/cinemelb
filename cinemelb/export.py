@@ -33,6 +33,7 @@ from typing import Any
 
 from .models import MELBOURNE_TZ
 from .geo import known_places
+from .buzz import collect as buzz_collect
 from .sanitize import safe_href
 from .store import Store
 
@@ -171,6 +172,7 @@ def build_bundle(
     include_urls: bool = True,
     ratings: dict[str, dict] | None = None,
     posters: dict[str, dict] | None = None,
+    buzz: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Serialise the store into the index-table bundle the SPA consumes.
 
@@ -184,6 +186,11 @@ def build_bundle(
     :mod:`cinemelb.posters`). It overrides the venue's own poster URL; when a
     film has no resolved cover, a known placeholder URL is dropped rather than
     shipped as the film's face.
+
+    ``buzz`` is the cached Flicks chart/new-week data (see :mod:`cinemelb.buzz`).
+    It is optional so a build never depends on the network: without it the
+    trending ranks fall back to Melbourne demand alone and "new" to chain
+    release dates.
     """
     from .posters import poster_for
     today = datetime.now(MELBOURNE_TZ).date()
@@ -294,6 +301,12 @@ def build_bundle(
     film_index = {f["key"]: i for i, f in enumerate(films)}
     cinema_index = {c["id"]: i for i, c in enumerate(cinemas)}
 
+    # Popularity badges, precomputed so the browser ships no ranking logic:
+    # "trending" is a small key->rank map, "new" a key list. Both are derived
+    # from evidence the static build already holds plus the Flicks cache, and
+    # a missing cache degrades to pure Melbourne demand.
+    badges = buzz_collect(films, rows, buzz or {})
+
     # Published strings that differ from the cleaned title (programme prefixes,
     # venue spellings). Search matches them, so "BFF26" still finds the film it
     # was listed under, while the catalogue keeps one row per film.
@@ -339,7 +352,7 @@ def build_bundle(
     ]
 
     bundle: dict[str, Any] = {
-        "version": 3,
+        "version": 4,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "cinemas": len(cinemas),
@@ -353,6 +366,10 @@ def build_bundle(
         "cinemas": cinema_rows,
         "films": film_rows,
         "aliases": aliases,
+        # Popularity badges: rank 1..5 keyed by film key, and the week's
+        # openings. Both are small and precomputed; see cinemelb/buzz.py.
+        "trending": badges["trending"],
+        "new": badges["new"],
         "screenings": screening_rows,
         "dates": dates,
         "formats": formats,
@@ -367,7 +384,7 @@ def build_bundle(
 
 def _validate(bundle: dict[str, Any]) -> None:
     """Fail loudly on a dangling index rather than shipping a broken deploy."""
-    if bundle.get("version") != 3:
+    if bundle.get("version") != 4:
         raise SystemExit(f"unexpected bundle version {bundle.get('version')!r}")
     if not bundle.get("places"):
         raise SystemExit("bundle has no places table — the SPA cannot geocode")
@@ -416,6 +433,22 @@ def _validate(bundle: dict[str, Any]) -> None:
                 raise SystemExit(f"alias for {key!r} is not a non-empty string")
             if len(value) > 160:
                 raise SystemExit(f"alias for {key!r} is longer than 160 characters")
+
+    trending = bundle.get("trending")
+    if not isinstance(trending, dict) or len(trending) > 5:
+        raise SystemExit("bundle trending map is missing or longer than five")
+    if sorted(trending.values()) != list(range(1, len(trending) + 1)):
+        raise SystemExit(f"trending ranks are not 1..N: {sorted(trending.values())}")
+    for key in trending:
+        if key not in film_keys:
+            raise SystemExit(f"trending key {key!r} is not an exported film")
+
+    newest = bundle.get("new")
+    if not isinstance(newest, list) or len(set(newest)) != len(newest):
+        raise SystemExit("bundle new list is missing or has duplicates")
+    for key in newest:
+        if key not in film_keys:
+            raise SystemExit(f"new key {key!r} is not an exported film")
 
     limits = {
         0: len(bundle["dates"]),

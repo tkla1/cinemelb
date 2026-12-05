@@ -92,6 +92,7 @@ def _film(key: str, title: str, movie: dict) -> Film:
         ).strip(),
         poster_url=str((poster.get("image") or {}).get("url") or ""),
         trailer_url=f"https://www.youtube.com/watch?v={trailer}" if trailer else "",
+        release_date=str(movie.get("releaseDate") or ""),
     )
 
 

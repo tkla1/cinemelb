@@ -284,6 +284,36 @@ def refresh(
     failed = report.failed()
     if failed:
         console.print(f"[yellow]{len(failed)} venue(s) had no data[/yellow]")
+    # Keep the Flicks popularity cache warm while the refresh is already on the
+    # network; a failure here is silent and the next export falls back to local
+    # demand alone.
+    from .buzz import load as load_buzz
+
+    load_buzz(refresh=True)
+
+
+@app.command()
+def buzz(
+    ctx: typer.Context,
+    refresh: bool = typer.Option(False, "--refresh", help="Fetch the Flicks page now"),
+) -> None:
+    """Show the Flicks Melbourne chart and this week's openings."""
+    from . import buzz as B
+
+    data = B.load(refresh=refresh)
+    if ctx.obj.get("json"):
+        _emit(data, True)
+        return
+    if not data.get("chart") and not data.get("new"):
+        console.print("[yellow]No cached chart — the site ranks on local demand alone.[/yellow]")
+        return
+    console.print(f"[dim]{data.get('source', '')}[/dim]")
+    console.print("[bold]Flicks 10[/bold]")
+    for i, slug in enumerate(data.get("chart") or [], 1):
+        console.print(f"  {i:>2}  {slug}")
+    console.print("[bold]New this week[/bold]")
+    for slug in data.get("new") or []:
+        console.print(f"      {slug}")
 
 
 @app.command()
@@ -590,13 +620,28 @@ def trending(
     ctx: typer.Context,
     day: Optional[str] = typer.Option(None, "--date", "-d"),
     limit: int = typer.Option(25, "--limit", "-l"),
+    local: bool = typer.Option(False, "--local",
+                               help="Rank on Melbourne demand alone (ignore the Flicks chart)"),
 ) -> None:
-    """Films showing at the most venues."""
+    """Films ranked by current demand, the same order the site badges.
+
+    The blend is 75% Melbourne demand (venue breadth and session density over
+    the next week) and 25% the Flicks Melbourne top ten. ``--local`` drops the
+    chart term, which is what a build with no cached chart sees.
+    """
+    from . import buzz as B
+
     store = _store(ctx)
-    target = _parse_day(day)
-    rows = Q.film_leaderboard(store, day=target, limit=limit)
+    target = _parse_day(day) or datetime.now(MELBOURNE_TZ).date()
+    data = {} if local else B.load()
+    ranks = B.trending(store.screenings(), store.films(), data,
+                       today=target, limit=limit)
+    newest = B.new_keys(store.films(), data, today=target)
+    films = {f["key"]: f for f in store.films()}
+    rows = sorted(ranks.items(), key=lambda kv: kv[1])
     if ctx.obj.get("json"):
-        _emit(rows, True)
+        _emit([{"rank": rank, "film_key": key, "title": films[key]["title"],
+                "new": key in newest} for key, rank in rows], True)
         return
     if not rows:
         _empty("No screenings in the database — run `cinemelb refresh`.")
@@ -604,11 +649,15 @@ def trending(
     table = Table(box=None)
     table.add_column("#", justify="right", style="dim")
     table.add_column("Film", style="white")
-    table.add_column("Venues", justify="right", style="green")
-    table.add_column("Sessions", justify="right")
-    for i, r in enumerate(rows, 1):
-        table.add_row(*_cells(i, r["title"], r["cinema_count"], r["screenings"]))
+    table.add_column("Note", style="cyan")
+    for key, rank in rows:
+        table.add_row(str(rank), films[key]["title"],
+                      "new this week" if key in newest else "")
     console.print(table)
+    if len(ranks) < len(films):
+        console.print("[dim]only films at three or more venues are ranked[/dim]")
+    if not data:
+        console.print("[dim]local demand only — no cached Flicks chart[/dim]")
 
 
 @app.command("cinemas")
@@ -901,6 +950,8 @@ def export(
                                  help="Bake cached IMDb/RT/MC scores into the bundle"),
     posters: bool = typer.Option(True, "--posters/--no-posters",
                                  help="Bake resolved cover images into the bundle"),
+    buzz: bool = typer.Option(True, "--buzz/--no-buzz",
+                              help="Blend the cached Flicks Melbourne chart into Trending"),
     force: bool = typer.Option(False, "--force",
                                help="Replace --out even if it is not a cinemelb site"),
 ) -> None:
@@ -915,6 +966,7 @@ def export(
         include_urls=not no_urls,
         ratings=_ratings_for(store) if ratings else None,
         posters=_posters_for() if posters else None,
+        buzz=_buzz() if buzz else None,
     )
     path = write_site(bundle, out, force=force)
 
@@ -958,6 +1010,13 @@ def _posters_for() -> dict[str, dict]:
     except ImportError:
         return {}
     return load_cache(Path("data/posters.json"))
+
+
+def _buzz() -> dict:
+    """Cached Flicks chart/new-week data. Never raises; empty means local-only."""
+    from .buzz import load
+
+    return load()
 
 
 @app.command()

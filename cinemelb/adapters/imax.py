@@ -297,6 +297,7 @@ class ImaxAdapter(Adapter):
                         trailer_url=str(film.get("trailerUrl") or ""),
                         # Keep the upstream presentation wording searchable.
                         aka=[title] if title != base_title else [],
+                        release_date=release,
                     )
 
                 names = [attributes[a] for a in showtime.get("attributeIds") or []
