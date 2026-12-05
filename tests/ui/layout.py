@@ -216,6 +216,8 @@ def main() -> int:
                 ".getAttribute('aria-pressed'),"
                 " sort: document.getElementById('sort').value,"
                 " near: !!document.querySelector('#sort option[value=\"near\"]'),"
+                " travel: [...document.querySelectorAll('#sort option')]"
+                "   .map(o => o.value).filter(v => v === 'car' || v === 'pt'),"
                 " view: localStorage.getItem('cinemelb-view'),"
                 " savedSort: localStorage.getItem('cinemelb-sort')})")
             check(persisted["group"] == "true",
@@ -224,6 +226,8 @@ def main() -> int:
                   f"sort survives a reload ({persisted['sort']})")
             check(not persisted["near"],
                   "Nearest is absent while no place is set")
+            check(not persisted["travel"],
+                  f"travel sorts are absent while no place is set ({persisted['travel']})")
             check(persisted["savedSort"] == "title" and '"cinema"' in persisted["view"],
                   "preferences are stored under cinemelb-view/cinemelb-sort")
             page.close()
@@ -361,14 +365,16 @@ def main() -> int:
                 check(all("sessions ahead" in n or "No sessions" in n
                           for n in cine["next"]),
                       f"{label} every venue names the sessions ahead ({len(cine['next'])})")
-                check(len(cine["badges"]) >= cine["venues"],
-                      f"{label} every venue row is marked ({len(cine['badges'])} badges)")
+                check(len(cine["badges"]) == 3,
+                      f"{label} the three chains with a wordmark are marked "
+                      f"({len(cine['badges'])} badges)")
                 check(all(b["hidden"] == "true" and b["box"] >= 20
                           for b in cine["badges"]),
                       f"{label} badges are decorative and drawn ({cine['badges'][:2]})")
-                check({b["chain"] for b in cine["badges"]} >=
-                      {"Village", "Hoyts", "Palace", "Reading"},
-                      f"{label} the big chains are inked ({sorted({b['chain'] for b in cine['badges']})})")
+                check({b["chain"] for b in cine["badges"]} ==
+                      {"Village", "Hoyts", "Reading"},
+                      f"{label} the wordmark chains are inked "
+                      f"({sorted({b['chain'] for b in cine['badges']})})")
                 cine_page.close()
 
             # AC-047: a granted permission is used silently; a first-time
@@ -413,6 +419,118 @@ def main() -> int:
             check(geo_page.evaluate("() => !window.CINEMELB.state.place"),
                   "a cleared location is not silently reacquired on reload")
             geo_ctx.close()
+
+            # AC-048: both estimates on every surface, each with its own drawn
+            # icon, and the two travel sorts order by leave-by time under each
+            # mode and persist.
+            travel_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            travel_page = travel_ctx.new_page()
+            travel_page.add_init_script(
+                "try { localStorage.setItem('cinemelb-place', JSON.stringify("
+                "{name: 'Brunswick', lat: -37.766, lon: 144.961,"
+                " source: 'gazetteer'})); } catch (e) {}")
+            travel_page.clock.install(time=fixed)
+            travel_page.goto(base, wait_until="networkidle")
+            travel_page.wait_for_selector(".films .film")
+            travel = travel_page.evaluate(
+                "() => { const metas = [...document.querySelectorAll('.film-meta')];"
+                "  const soon = [...document.querySelectorAll('.soon-meta')];"
+                "  const pair = el => {"
+                "    const car = el.querySelector('.travel-car');"
+                "    const pt = el.querySelector('.travel-pt');"
+                "    if (!car || !pt) return null;"
+                "    return {car: car.textContent.trim(), pt: pt.textContent.trim(),"
+                "      carIcon: !!car.querySelector('.travel-icon'),"
+                "      ptIcon: !!pt.querySelector('.travel-icon'),"
+                "      carFirst: !!(car.compareDocumentPosition(pt)"
+                "        & Node.DOCUMENT_POSITION_FOLLOWING),"
+                "      links: [car, pt].map(el => el.tagName === 'A' && {"
+                "        href: el.getAttribute('href'), tag: el.tagName,"
+                "        label: el.getAttribute('aria-label') || '',"
+                "        target: el.getAttribute('target'),"
+                "        rel: el.getAttribute('rel') || '',"
+                "        mode: (el.getAttribute('href').match(/travelmode=([a-z]+)/)"
+                "          || [])[1]}).filter(Boolean)}; };"
+                "  const all = [...metas, ...soon];"
+                "  return {cards: metas.map(pair).filter(Boolean).length,"
+                "    cardsAll: metas.length,"
+                "    soonAll: soon.length && soon.every(e => pair(e)),"
+                "    sample: metas.map(pair).find(Boolean),"
+                "    linked: all.map(pair).filter(p => p && p.links.length === 2).length,"
+                "    pairsAll: all.map(pair).filter(Boolean).length,"
+                "    icons: document.querySelectorAll('.travel-icon').length}; }")
+            check(travel["cards"] == travel["cardsAll"] > 0,
+                  f"every card shows the car/PT pair ({travel['cards']}/"
+                  f"{travel['cardsAll']})")
+            check(travel["soonAll"],
+                  "every starting-soon row shows the car/PT pair")
+            check(travel["sample"] and travel["sample"]["carIcon"]
+                  and travel["sample"]["ptIcon"],
+                  f"each estimate carries its own drawn icon ({travel['sample']})")
+            check(travel["sample"] and travel["sample"]["carFirst"]
+                  and " drive" in travel["sample"]["car"]
+                  and travel["sample"]["pt"].endswith(" PT"),
+                  f"car leads, PT follows, words name the mode ({travel['sample']})")
+            check(travel["icons"] >= travel["cards"] * 2,
+                  f"one icon per estimate, no stray icons ({travel['icons']})")
+            check(travel["linked"] == travel["pairsAll"] > 0,
+                  f"each estimate is a Maps link ({travel['linked']}/"
+                  f"{travel['pairsAll']})")
+            links = (travel["sample"] or {}).get("links") or []
+            check(len(links) == 2
+                  and links[0]["mode"] == "driving" and links[1]["mode"] == "transit",
+                  f"car opens driving and PT opens transit ({links})")
+            check(all(l["href"].startswith("https://www.google.com/maps/dir/?api=1")
+                      and "destination=-3" in l["href"] and "origin=" not in l["href"]
+                      and l["target"] == "_blank" and "noopener" in l["rel"]
+                      for l in links),
+                  f"links carry a destination, no origin, and open a new tab ({links})")
+            check(all("drive" in l["label"] or "transit" in l["label"] for l in links),
+                  f"link names say which mode they open ({[l['label'] for l in links]})")
+
+            # The two modes must be able to disagree: PT ranks a
+            # better-connected venue over a nearer-by-road one, so switching
+            # the sort rewrites the first card.
+            travel_page.goto(base + "#/day/" + bundle["dates"][1],
+                             wait_until="networkidle")
+            travel_page.wait_for_selector(".films .film")
+            firsts = {}
+            for mode in ("car", "pt"):
+                travel_page.select_option("#sort", mode)
+                travel_page.wait_for_timeout(150)
+                firsts[mode] = travel_page.evaluate(
+                    "() => document.querySelector('.films .film .film-title')"
+                    ".textContent.trim()")
+            check(firsts["car"] and firsts["pt"],
+                  f"both travel sorts render a first card ({firsts})")
+            check(travel_page.evaluate("() => window.CINEMELB.state.sort") == "pt",
+                  "the travel sort is the active mode")
+            travel_page.reload(wait_until="networkidle")
+            travel_page.wait_for_selector(".films .film")
+            stored = travel_page.evaluate(
+                "() => ({sort: document.getElementById('sort').value,"
+                " saved: localStorage.getItem('cinemelb-sort'),"
+                " head: document.querySelector('.films .film .film-title')"
+                "   .textContent.trim()})")
+            check(stored["sort"] == "pt" and stored["saved"] == "pt",
+                  f"a travel sort persists across a reload ({stored['saved']!r})")
+            check(stored["head"] == firsts["pt"],
+                  f"a reload keeps the PT order ({stored['head']!r})")
+
+            # Clearing the place drops the travel sort back to Soonest and
+            # removes both options instead of leaving an unexplainable order.
+            travel_page.click("[data-near-clear]")
+            travel_page.wait_for_function("() => !window.CINEMELB.state.place")
+            after_clear = travel_page.evaluate(
+                "() => ({sort: window.CINEMELB.state.sort,"
+                " options: [...document.querySelectorAll('#sort option')]"
+                "   .map(o => o.value)})")
+            check(after_clear["sort"] == "soonest",
+                  f"clearing the place falls back to Soonest ({after_clear['sort']})")
+            check("car" not in after_clear["options"]
+                  and "pt" not in after_clear["options"],
+                  f"clearing the place removes the travel sorts ({after_clear['options']})")
+            travel_ctx.close()
 
             prompt_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
             prompt_page = prompt_ctx.new_page()

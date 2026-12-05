@@ -10,8 +10,11 @@ is a historical feature plan (ratings/posters), not a rival spec. The skill defa
 ## 0. Discovery block (Phase A)
 
 ```
-INSTRUCTION FILES: README.md (product, deploy, bundle shape), STATE.md (handoff, bundle v2
-  fields, defect history), docs/plan-2026-11-26.md (ratings/posters decisions),
+INSTRUCTION FILES: README.md (short product overview), docs/reference.md (setup, CLI, data,
+  ratings, posters), docs/site.md (site behaviour, bundle shape, deploy), docs/cinemas.md
+  (venues),
+  STATE.md (handoff, bundle v2 fields, defect history),
+  docs/plan-2026-11-26.md (ratings/posters decisions),
   docs/api-reference/*.md (source terms), AGENTS.md (project rules added with this spec),
   C:\Users\alyosha\AGENTS.md + global AGENTS.md.
   No prior docs/spec.md. Rules that constrain UI work: (1) zero-build — no bundler,
@@ -166,7 +169,7 @@ reintroduce a `javascript:` link. The bundle contract is v3: v2 plus the `aliase
 | View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `cinema-sort` | pressed/unpressed, Nearest absent without place, Distance absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
 | Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
-| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain, independents last, venue card with address/tags/next session, no past session, 320px | whole page is the state; no empty build in practice |
+| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, no past session, 320px | whole page is the state; no empty build in practice |
 
 Breakpoints: 640px (mobile chrome/rail/filters, 3-column grid), 980px max content width.
 Themes: `dark` (default) and `light`, both first-class; no auto beyond initial default.
@@ -217,7 +220,7 @@ Component set (all real, all in `app.js` today):
 | `session-table` | stable | `sessions` | Time, Format table; the time is the ticket link; linked / no-URL / sold-out / soon rows |
 | `cinema-card` | stable | `cinemaCard` | day grouped by venue |
 | `time-section` | stable | `dayByTime` | `<details open>` buckets |
-| `chain-badge` | stable | `chainBadge` | drawn monogram, `--brand-*` ink, `aria-hidden` |
+| `chain-badge` | stable | `chainBadge` | the chain's own wordmark inlined as paths, `currentColor`, `aria-hidden`; name fallback |
 | `cinemas-page` | stable | `renderCinemas`, `cinemaRow` | every venue by chain, independents last, next session, icon actions |
 | `film-hero` | stable | `renderFilm` | 132x198 cover, facts, trailer |
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
@@ -231,13 +234,13 @@ brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v3 build) | 1,653,439 | 205.9 KB | 260 KB | 21% |
-| `app.js` | 113,424 | 29.8 KB | 30 KB | 1% |
-| `app.css` (with generated tokens) | 38,991 | 8.5 KB | 12 KB | 29% |
+| `data/bundle.json` (current v3 build) | 1,653,439 | 205.1 KB | 260 KB | 21% |
+| `app.js` | 129,720 | 38.1 KB | 100 KB | 62% |
+| `app.css` (with generated tokens) | 38,650 | 8.5 KB | 12 KB | 29% |
 | `index.html` | 5,025 | 1.9 KB | 6 KB | 68% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 30 KB gz (D-027), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
+- JS <= 100 KB gz (D-031), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
 - Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
   counted in first load. Adding a poster to a card must not add a request per tile beyond
   the image itself.
@@ -278,11 +281,11 @@ Nominatim, on an explicit typed address.
 AC-006 [must] Every components.json id resolves to an existing window.CINEMELB.render
 function and a live gallery example; missing ids fail the check.
   check: manifest: uv run python scripts/check_manifest.py
-  status: passing (21 components)
+  status: passing (22 components)
 
 AC-007 [must] Every token named in components.json exists in the generated block.
   check: manifest: uv run python scripts/check_manifest.py --tokens
-  status: passing (33 tokens)
+  status: passing (25 tokens)
 
 AC-008 [must] The gallery renders components by calling the app's render functions, and
 each manifest state has an aria snapshot.
@@ -333,9 +336,10 @@ AC-016 [must] The day rail marks exactly one day with aria-current="date" and sh
   status: passing (1 aria-current, 14 days at every width)
 
 AC-017 [must] Grouping and sort controls expose aria-pressed/selected state and persist
-across reload via cinemelb-view/cinemelb-sort; "Nearest" is absent without a place.
+across reload via cinemelb-view/cinemelb-sort; "Nearest" and both travel sorts are absent
+without a place.
   check: dom: uv run python tests/ui/layout.py  (persistence case)
-  status: passing (Cinemas + Title survive reload; no near option without a place)
+  status: passing (Cinemas + Title survive reload; no near/car/pt option without a place)
 
 AC-018 [must] In grid layout each film is exactly one link whose accessible name carries
 the title, and that link opens #/film/<key>.
@@ -392,10 +396,10 @@ spinner.
   check: dom: uv run python tests/ui/layout.py  (reduced-motion case)
   status: passing (spinner 2.4s; no other infinite animation; media query active)
 
-AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 30 KB gz, CSS <= 12 KB gz,
+AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 100 KB gz, CSS <= 12 KB gz,
 HTML <= 6 KB gz.
   check: budget: uv run python scripts/check_budget.py dist
-  status: passing (bundle 205.1 KB, js 29.8 KB, css 8.5 KB, html 1.9 KB gz)
+  status: passing (bundle 205.1 KB, js 38.1 KB, css 8.5 KB, html 1.9 KB gz)
 
 AC-029 [must] A fresh export from the current database reports the same counts as the
 Store, whatever they are on the day: the bundle is the current database, not a frozen
@@ -507,14 +511,16 @@ and public-transport time. Past, sold-out, filtered and leaves-too-little-time s
 excluded, and the module is absent when no row qualifies.
   given: 2026-11-27 19:00 Melbourne, #/
   check: dom: uv run python tests/ui/layout.py  (starting-soon case)
-  status: passing (2026-11-26; 5 rows, ascending start, 120-min window, safe ticket links)
+  status: passing (2026-12-05; 5 rows, ascending start, 120-min window, safe ticket links,
+          both travel estimates with icons in every row once a place is set)
 
 AC-046 [must] Every collapsed day film card shows up to three distinct start times at every
 width, including 390px; a film with three or fewer shows all of them, and a busier film ends
 with +N. The meta line names a relevant venue and, with a place set, the distance plus both
 travel estimates (car and public transport) for the nearest one, each with its own icon.
   check: dom: uv run python tests/ui/states.py  (card-times case) and layout.py
-  status: passing (2026-11-26; 3 pills at 390px, +N for a busy film, nearest/next venue in meta)
+  status: passing (2026-12-05; 3 pills at 390px, +N for a busy film, nearest/next venue in
+          meta, car/PT pair on all 59 cards at 1280px)
   evidence: scratch/visual/phase13-day-df9eb69-390.png and -1280.png — the Starting
           soon module and denser cards read cleanly; verdict: keep (appearance only).
 
@@ -530,15 +536,24 @@ user asks for a place again.
 AC-048 [must] With a place set, every travel estimate appears in a pair: the car icon and
 `~N min drive`, then the public-transport icon and `~M min PT` (tram/train/bus), in that
 order and with the same wording on the near bar, Starting soon rows, film cards, cinema cards,
-venue blocks and the film hero. The car estimate keeps `-- drive` as its sort/estimate basis;
-PT divides by 18 km/h (`SPEED_KMH.transit`). The day sort offers **Soonest · car** and
-**Soonest · PT**; each orders by `minutes until start - travel minutes` so a nearer or
+venue blocks and the film hero. Each estimate is a link to Google Maps directions for that
+venue in its own mode (`/maps/dir/?api=1&destination=<lat>,<lon>&travelmode=driving|transit`,
+opened in a new tab), and the link carries the visible words plus the mode and venue in its
+accessible name. The origin is never put in the URL. The car estimate is 22 km/h
+(`SPEED_KMH.drive`); PT divides by
+18 km/h (`SPEED_KMH.transit`) plus a 5-minute wait/egress. The day sort offers
+**Soonest by car** and **Soonest by PT**; each orders films by the leave-by minute
+(`minutes until start - travel minutes` for the earliest catchable session) so a nearer or
 better-connected venue can outrank an earlier one, and the choice persists in
 `cinemelb-sort`. Both modes appear only once a place is set, and fall back to plain
 **Soonest** when the place is cleared.
   given: 2026-11-27 19:00 Melbourne, place Brunswick (-37.766, 144.961), #/
   check: dom: uv run python tests/ui/layout.py  (dual-eta and travel-sort cases)
-  status: passing (2026-12-05)
+  status: passing (2026-12-05; 59/59 cards and every soon row carry the pair with one
+          aria-hidden icon each, car first; 64/64 pairs are Maps links, car to
+          `travelmode=driving` and PT to `transit`, destination present, no origin, new tab;
+          car and PT orders pick different first cards; `pt` survives a reload; Clear
+          returns to soonest and drops both options)
 
 AC-049 [must] `#/cinemas` lists every venue in the build, grouped by chain with the
 independents last, one card per venue naming suburb, address, up to four tags, the icon
@@ -550,12 +565,15 @@ own `document.title`, and the page never lists a past session.
   check: dom: uv run python tests/ui/layout.py  (cinemas case)
   status: passing (2026-12-05; 58 venues, 9 groups, no horizontal scroll at 320/390/1280)
 
-AC-050 [must] Every chain that has a mark shows it as a drawn monogram badge beside the
-venue or group name: chain-inked through its `--brand-*` token in both themes, at least
-4.5:1 against the card, `aria-hidden` because the adjacent heading carries the name. No
-third-party logo file is fetched, bundled or exported.
+AC-050 [must] Each chain that publishes a wordmark shows **that wordmark**: Village,
+Hoyts and Reading render their own mark, inlined as SVG path data in `app.js`, drawn in
+`currentColor` so it follows the theme, `aria-hidden` because the adjacent heading carries
+the name in `.sr-only`. Chains without a mark (Palace, IMAX, ACMI, Metro, United) show
+their name as text rather than an invented badge. No third-party logo file is fetched at
+runtime, bundled into `dist/assets`, or linked from another origin.
   check: dom: uv run python tests/ui/layout.py  (chain-badge case)
-  status: passing (2026-12-05; 8 marks, colour from tokens, no network request added)
+  status: passing (2026-12-05; 3 wordmarks, theme ink, zero logo requests)
+```
 ```
 
 ## 10. Decision log
@@ -1003,12 +1021,14 @@ Decision:
   unique films with a catchable session starting in the next 120 minutes. Rows order by
   start time without a place and by `minutes until start - drive minutes` once a place is
   set, so a nearby 9:30 session can outrank a distant 9:10 one. Each row names the start,
-  film, venue and suburb, plus distance/drive when known; the start is the ticket link when
+  film, venue and suburb, plus the distance and both travel estimates when known; the start
+  is the ticket link when
   the session has a URL and the title opens the film page. Past, sold-out, filtered and
   leaves-too-little-time rows are excluded; the module disappears when nothing qualifies.
 - The collapsed day card is denser: 14px title, 11.5px meta, 36x54 cover, 58px summary. It
   names a relevant venue (`Cinema Nova +2`): the nearest one with a place, so the distance
-  matches, otherwise the next session's venue. It shows distance/drive when a place is set,
+  matches, otherwise the next session's venue. It shows the distance and both estimates
+  when a place is set,
   and shows up to three distinct start times at every width (all when <=3, `+N` otherwise).
   The phone-only `display:none` on time pills is removed.
 - On load the app requests geolocation only when
@@ -1072,8 +1092,10 @@ condition ("walk/transit modes replace the single drive estimate") is now met.
 Decision:
 - Travel is a **pair**, always in the same order: car first, then public transport. Each is an
   inline token `icon + ~N min + mode` (`~4 min drive`, `~6 min PT`), rendered by one helper
-  (`travelBits(km)`) so no surface can drift. The car icon is a steering wheel; PT is a tram
-  profile (Melbourne's surface network, recognisable at 11px). The words stay — icons alone
+  (`travelBits(km)`) so no surface can drift. The car icon is a car profile; PT is a tram
+  front (Melbourne's surface network). Both are drawn on a 20-unit grid with 2-unit strokes
+  and shown at 12px, which is the smallest size where the two silhouettes still read as
+  different vehicles; below that they collapse into blobs. The words stay — icons alone
   fail at meta size and in forced-colour mode — and the icon is `aria-hidden`, so screen
   readers hear the same text everyone sees.
 - The PT estimate divides by the same 18 km/h as `SPEED_KMH.transit`, plus a 5-minute
@@ -1081,12 +1103,13 @@ Decision:
   The car estimate keeps its existing 22 km/h basis and the `+5` catchability allowance in
   `leavesTooLittleTime`, so filters and "Leaves time to get there" do not silently change
   meaning.
-- Sorting gains **Soonest · car** and **Soonest · PT** in the day sort select, both offered
+- Sorting gains **Soonest by car** and **Soonest by PT** in the day sort select, both offered
   only with a place set (like Nearest). Each orders film cards (and cinema cards) by
   `minutes until start - travel minutes of that mode`, clamping past sessions, with the plain
-  start time as the tie-break. **Soonest** stays the default and means schedule order. The
-  choice persists in `cinemelb-sort`; clearing the place falls back to **Soonest**, matching
-  how Distance already behaves on a film page.
+  start time as the tie-break. The `+5` catchability buffer is constant within one mode, so
+  it cannot change either order and is not counted twice. **Soonest** stays the default and
+  means schedule order. The choice persists in `cinemelb-sort`; clearing the place falls back
+  to **Soonest**, matching how Distance already behaves on a film page.
 - The within-filter stays a **car** ceiling: its presets read "Within N min drive" and the
   accessibility control is "Show sessions within a drive time". A PT ceiling would be a second
   filter with its own control cost; the request was an ETA and a sort, not a second filter.
@@ -1105,15 +1128,16 @@ Rejected:
 
 Consequences: `app.js` carries one more icon pair, a transit speed, a shared `travelBits`
 helper and two sort branches. The meta line gets ~10 characters longer per travel pair, which
-is why travel bits are `white-space: nowrap` units inside a wrapping line: the pair never
-splits mid-icon, and the line drops the pair as a unit when space runs out. PT is still a
-great-circle estimate at a flat speed — it cannot know a tram line is 200 m away or that the
-venue is on the 96 — and the copy says "PT" rather than naming a route for that reason.
+is why travel bits are `white-space: nowrap` units and the meta line wraps: an estimate never
+splits mid-icon, and the pair may break between its two figures when space runs out. PT is
+still a great-circle estimate at a flat speed — it cannot know a tram line is 200 m away or
+that the venue is on the 96 — and the copy says "PT" rather than naming a route for that
+reason.
 
 Revisit if: real transit routing (GTFS/Trips) becomes available, or a PT within-filter is
 asked for; then the flat 18 km/h becomes a fallback rather than the model.
 
-### D-026 Chain marks are drawn in place, and the index is a route (2026-12-05)
+### D-026 Chain marks are drawn in place, and the index is a route (2026-12-05) — marks superseded by D-030
 
 Context: the request asked for "pretty logos for each of the cinema chains", and for a page
 listing every venue. Nine chain values reach the bundle (`Village`, `Hoyts`, `Palace`,
@@ -1157,7 +1181,7 @@ Revisit if: a chain supplies an official SVG under terms that allow self-hosting
 second index dimension (suburb, region) is asked for; then the grouping key becomes a prop
 rather than a constant.
 
-### D-027 JS budget raised to 30 KB gz for the venue index (2026-12-05)
+### D-027 JS budget raised to 30 KB gz for the venue index (2026-12-05) — cap superseded by D-031
 
 Context: D-026 shipped the index and the chain marks on top of the day view at 27.4 KB gz.
 A fresh export measures `app.js` at 113,424 raw / 29.8 KB gz: 0.9 KB over the 28 KB cap
@@ -1179,6 +1203,165 @@ Rejected:
 Revisit when: `app.js` passes 30 KB gz; then the budget question reopens as a design question
 (what leaves the first load), not as a minification pass.
 
+### D-028 README is the product page; technical detail moves to `docs/` (2026-12-05)
+
+Context: `README.md` had grown to 563 lines / 27 KB and carried the CLI reference, the
+bundle contract, deploy steps, the ratings/posters internals and the venue table. It was
+the first thing a visitor reads and the last thing a maintainer wants to skim.
+
+Decision: `README.md` becomes the short product overview — what it is, the live URL, how
+the pipeline works in four lines, coverage in two paragraphs, a quick start, a documentation
+table, and limits. Detail splits by audience:
+- `docs/reference.md` — setup, every CLI command, ratings/posters internals, adding a venue
+  or platform, time zones, verification.
+- `docs/site.md` — the static site: bundle shape, day view, filters, travel times, build
+  and deploy.
+- `docs/cinemas.md` — the venue list by chain and independent, platforms, inactive rows,
+  limitations.
+`AGENTS.md` and the SPEC instruction-files block point at the new split so future edits do
+not drift back into the README.
+
+Rejected: keeping one long README with a table of contents (still 27 KB to scroll); a
+`docs/index.md` hub (the README is the hub); moving the venue list into `data/cinemas.json`
+only (not readable on GitHub, and the registry is generated).
+
+Revisit when: a doc grows past ~300 lines (split it again) or the README passes ~150 lines.
+
+### D-029 Travel estimates are Maps directions links (2026-12-05)
+
+Context: D-025 put the car/PT pair on every surface, but each estimate was inert text. The
+decision it informs ("go to this venue, by this mode") is exactly the moment a directions link
+is useful; the venue page already had a Maps *search* link, so the ETA was the one travel
+surface that could not act. The request that opened this phase: the ETA itself should open
+the destination in Google Maps.
+
+Decision:
+- Each estimate is its own link to
+  `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lon>&travelmode=driving|transit`,
+  `target="_blank"` with `rel="noopener noreferrer"`. The car figure opens driving and the PT
+  figure opens transit, so the mode the reader is looking at is the mode Maps starts in.
+- The destination is the venue **coordinate** (`S.cinemas[i][6], [7]`), not the name or
+  address: it is the same point the estimate is computed from, always present whenever an
+  estimate exists (`kmTo` requires both), and it does not depend on a Maps geocode of a
+  sometimes-ambiguous venue name. No `origin=`: Maps uses the reader's own location, and the
+  typed place never rides in the URL, browser history or a shared link (the same reason
+  GPS coordinates are not persisted).
+- The whole unit is the target (icon + figure + mode word), not just the number: one tap
+  region, and the accessible name is the visible words plus the mode and venue
+  (`~9 min drive — driving directions to Palace Penny Lane (opens Google Maps)`).
+- The link keeps the quiet underline the session time uses (`--text-3` at 1px, accent on
+  hover/focus) so it reads as pressable at meta size; a pseudo-element raises the tap target
+  to ~24px without changing the line box. Inline meta links are exempt from the 44px control
+  rule; the two targets meet in the pair's 7px gap and do not overlap.
+- No destination or a URL `safeHref` refuses falls back to a plain `<span>` estimate, so the
+  number never disappears because a link could not be built. This keeps INV-3 (only http(s)
+  hrefs) intact without a second URL builder.
+- Component contract: `travelLine(km, cinemaIdx)`; the venue is optional so the gallery can
+  still render an unlinked pair, and the gallery passes a real venue to show the link state.
+
+Rejected:
+- One link around the whole pair: the request was to click *the ETA*, and a pair link cannot
+  express two modes — Maps would open in one mode regardless of which figure was pressed.
+- `origin=<place>` so Maps skips the location prompt: it writes the reader's typed place into
+  the URL and every copy of it; Maps already knows the device location, and the prompt is the
+  reader's choice.
+- Searching by venue name (`/maps/search/?query=Palace Penny Lane`): a geocode can land on a
+  different "Palace" or on the chain's head office; the coordinate is the point the ETA used.
+- Address fallback: the estimate itself cannot exist without coordinates, so the fallback
+  would only ever be dead code.
+- `window.open`/a click handler instead of a real `<a>`: a handler loses middle-click,
+  long-press, keyboard Enter, and the status-bar URL preview; an anchor costs fewer bytes.
+
+Consequences: `app.js` gains a mode-name map, the URL builder and the link fallback (~0.5 KB
+raw, ~0.3 KB gz); measured build is 113,608 raw / 29.9 KB gz against the 30 KB cap (D-027),
+so the next feature that touches `app.js` must reclaim space before it adds any. The
+`travel-line` manifest entry gains the `cinemaIdx` prop, the `linked-with-venue` state and the
+`--accent`/`--text` tokens. AC-048's check now also asserts link target, mode, destination,
+no origin and the accessible name. The near bar's link sits in the status line, so clicking
+it there navigates away from a live region — acceptable because the same link exists on every
+card.
+
+Revisit if: the URL contract changes (`maps/dir/?api=1` is documented but not versioned), a
+second map provider is wanted, or an origin ever needs to be carried deliberately (for
+example a shareable "from here" link). Then the link builder becomes a small module rather
+than a line in `travelBit`.
+
+### D-030 Chain marks are the chains' own wordmarks, inlined (2026-12-05)
+
+Context: D-026 drew 22 px monogram badges (a letter in a per-chain `--brand-*` tint) because
+real logo files meant trademark, hotlinks and an export change. The user rejected the result
+directly: "The logo should be the actual logo from the chain for hoyts, reading, village, not
+a little standin letter." A monogram is not a brand mark; at heading size it reads as a
+placeholder, which is exactly what it was. So the constraint changed from "avoid the assets"
+to "carry the real assets without a new request, a new file, or a new licence question".
+
+Decision:
+- The three chains that publish a usable mark — **Village, Hoyts, Reading** — have their own
+  wordmark **inlined as SVG path data** in `app.js` (`CHAIN_LOGOS`), extracted from the
+  vector each chain serves on its own site: Village `Village_Header_Logo_-_Desktop.svg`
+  (196x18, one path), Reading `reading-cinemas-logo-white.svg` (111x31, two paths), Hoyts
+  sprite symbol `#icon-logo` (133x40, ten paths). Paths only; no `<style>`, no `<image>`, no
+  external reference survives the extraction.
+- The marks are **monochrome in `currentColor`**, like the sites they come from, at 15 px
+  tall. One asset therefore serves both themes and no invented brand hue is asserted. This
+  is why the eight `--brand-*` tokens from D-026 were **deleted**: tinting a real wordmark
+  with a guessed colour is a worse misrepresentation than the monogram was.
+- **Chains without a usable mark keep their name as text.** Palace publishes only a 460x84
+  palette **PNG** (a raster we would have to ship and cannot recolour); IMAX Australia is an
+  Event Cinemas white-label with no IMAX mark of its own; ACMI's site mark is a 248x56
+  inline SVG that is an institution lockup, not a cinema wordmark; Metro and United are
+  single-venue brands. `chainBadge` returns `''` for these and the heading is plain text.
+- The mark appears **once per group heading**, not on every venue row: fourteen repeated
+  Village wordmarks down a 14-row list is noise, and the heading is where the brand actually
+  labels a set. The visible heading becomes `.sr-only`-named so the wordmark carries the
+  sighted label and screen readers still get the name.
+- No runtime fetch, no `dist/assets` logo directory, no `export.write_site()` change, and no
+  hotlink: the paths ship inside the JS bundle that was already being downloaded. That keeps
+  D-026's "no new request" property while dropping its "no real mark" compromise.
+
+Rejected:
+- Hotlinking or copying the SVG **files** the chains serve: a new request per chain, a
+  cross-origin dependency that can move or 403, and the same licence question with extra
+  failure modes.
+- Shipping Palace's PNG: 5.5 KB of raster for 15 px of ink, unusable in light theme, and a
+  new binary asset in an export that copies only `app.js`/`app.css`.
+- Keeping the monogram as a fallback *instead of* the name: the user's objection was to the
+  stand-in letter itself, so the fallback is the honest text.
+- Recolouring each wordmark to a brand hue: invented colour is the same class of error as the
+  invented letter.
+
+Consequences: `app.js` grows by `CHAIN_LOGOS` (~15.6 KB raw / ~7.3 KB gz) plus the revised
+`chainBadge`; measured build is 129,720 raw / 38.1 KB gz, which is why D-031 raises the cap.
+Tokens drop 33 -> 25 (the eight `--brand-*` pairs go), so the manifest and gallery lose the
+per-chain colour story and AC-050 now asserts three wordmarks rather than eight tints.
+`tests/ui/layout.py` expects exactly three badges, matching `{Village, Hoyts, Reading}`.
+
+Revisit if: Palace, IMAX, ACMI, Metro or United publish a vector wordmark we can inline, or a
+chain objects to the inlining; then that chain's entry changes or is removed and its group
+heading returns to text.
+
+### D-031 JS budget raised to 100 KB gz for inlined wordmarks (2026-12-05)
+
+Context: D-030 inlined three real wordmarks as path data, taking `app.js` from 29.9 KB gz to
+38.1 KB gz. That is 8.1 KB over D-027's 30 KB cap, and the paths are not compressible by
+rewriting code: they are the asset. The user set the ceiling directly — "Increase the app.js
+budget to 50kb", then "or maybe 100kb".
+
+Decision: raise the `app.js` cap to **100 KB gz**. Keep bundle (260), CSS (12) and HTML (6)
+unchanged. The measured build is 38.1 KB, so the cap is now a guard against runaway growth
+rather than a binding ceiling; the binding constraints stay the bundle and the CSS.
+
+Rejected:
+- Re-drawing the marks as hand-simplified paths to fit 30 KB: a lossy redraw of someone else's
+  trademark is both worse-looking and less honest than the original geometry.
+- Fetching the SVGs at runtime to keep them out of the JS: adds 3 requests and a cross-origin
+  dependency, and loses the offline/export guarantees.
+- Serving the three marks as a separate asset file: `export.write_site()` copies only
+  `app.css`/`app.js`; a third asset is an export change for 7 KB.
+
+Revisit when: `app.js` passes 100 KB gz, or a chain's mark is removed and the paths shrink
+enough that a lower cap is again meaningful.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -1197,7 +1380,9 @@ Revisit when: `app.js` passes 30 KB gz; then the budget question reopens as a de
 | 12 (complete 2026-11-26) | Ticket cue refinement (D-022): glyph-only cue, underlined time, accessible label retained | AC-044 green via `tests/ui/states.py`; 320px/film tests and live hash check | Revert `sessions()` and the `.st-buy`/`a.session .time` CSS; no data change |
 | 13 (complete 2026-11-26) | Day-view efficiency (D-023): Starting soon module, dense cards with visible times/venue, granted-permission auto-locate | AC-045,046,047 green via `tests/ui/layout.py` + `states.py`; 320/390/1280; budgets hold | Revert `startingSoon`, `filmCard`, `autoLocate` and the day/soon CSS; persisted keys unchanged |
 | 14 (complete 2026-12-05) | Dual travel estimate (D-025): car + PT pair with icons on five surfaces, Soonest · car / Soonest · PT sort, one `travelBits` helper | AC-045,046,048 green via `tests/ui/layout.py` + `states.py`; both sort modes order and persist; budgets hold | Revert `travelBits`, the transit constant, the two sort branches and the travel-chip CSS; meta copy returns to drive-only |
-| 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027): `#/cinemas` route with per-chain groups and independents last, drawn `chainBadge` monograms inked by eight `--brand-*` tokens, header link, JS cap to 30 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 21 components / 33 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_MARKS`, the `#/cinemas` route branch, the header link and the badge/index CSS; brand tokens and D-027 stay with the revert note |
+| 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027, superseded by D-030/D-031): `#/cinemas` route with per-chain groups and independents last, `chainBadge` showing each chain's own inlined wordmark, header link, JS cap to 100 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 22 components / 25 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_LOGOS`, the `#/cinemas` route branch, the header link and the badge/index CSS; D-027 stays with the revert note |
+| 16 (complete 2026-12-05) | Travel estimates link to Maps (D-029): each of the car/PT figures becomes an anchor to `/maps/dir/?api=1` in its own mode, coordinate destination, no origin, venue threaded through `nearestOf` and every `travelBits` call site | AC-048 green via `tests/ui/layout.py` (link target/mode/destination/name); `travel-line` manifest updated; budgets hold | Revert `travelBit`'s link branch and the `a.travel` CSS; the pair returns to spans with no route or data change |
+| 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts and Reading inlined as SVG path data in `CHAIN_LOGOS`, drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to no mark; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (3 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 38.1/100 KB gz | Revert `CHAIN_LOGOS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.
@@ -1341,9 +1526,9 @@ current `render` paths, so the manifest never lags the code.
 | T0 | `uv run python -c "import json;json.load(open('dist/data/bundle.json'))"` | bundle parses | green |
 | T1 | `uv run python scripts/check_tokens.py` (`--coverage`, `--literals`, `--motion`) | token drift, orphan tokens, raw literals | green |
 | T1 | `uv run python scripts/check_contrast.py` | WCAG ratios from tokens.json | green (text 4.5:1; borders warning D-010) |
-| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (21 components / 33 tokens) |
+| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (22 components / 33 tokens) |
 | T1 | `uv run python scripts/check_bundle.py dist/data/bundle.json` (`--titles`, `--against-db`) | arity, indices, counts, prefixes, DB parity | green |
-| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (238.4 / 27.0 / 7.5 / 1.8 KB gz) |
+| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (205.1 / 29.8 / 8.5 / 1.9 KB gz, 2026-12-05) |
 | T1 | `uv run python scripts/security_gate.py` | secrets in worktree + every commit, ruff S-rules, JS sinks, invariants, lock, bundle | green (~1.2s, 2026-11-26) |
 | T1 | `uv run python scripts/check_security.py` | output-context invariants, SRI, export guard, Host allowlist, 500 text (also run by the gate) | green (2026-11-26) |
 | T2 | `uv run python tests/ui/layout.py` | aria snapshots, geometry, focus, target size, Starting soon window, granted-permission auto-locate and Clear opt-out at 320/390/1280 | green |

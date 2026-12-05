@@ -18,21 +18,24 @@ for each, and expose a tool that answers:
 | Registry | 63 rows in `data/cinemas.json` (58 active) |
 | Venues with live data | **58 of 58 active** |
 | Screenings | 16,397 (2026-12-05 refresh; 366 films, 131 dates) |
-| Coverage window | 25 Nov 2026 – 31 Jul 2027 |
+| Coverage window | 5 Dec 2026 – 11 Aug 2027 |
 | Working adapters | hoyts, village, palace, reading, movingstory, nova, sun, acmi, imax, indy, lumos, waverley, generic_html |
 | Missing adapters | none |
 | CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,cinemas,search,stats,doctor,refresh,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
-| Static site | **https://cinemelb.pages.dev** — `python -m cinemelb export` → Cloudflare Pages |
+| Static site | **https://melb.mov** (custom domain) · https://cinemelb.pages.dev — `python -m cinemelb export` → Cloudflare Pages |
 | Tests | 165 pass (1 skipped); `uv run python -m unittest discover -s tests` |
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
+| Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
 
 ### Static site
 
 `cinemelb export --out dist` writes a self-contained SPA: `index.html`, two
 content-hashed assets, `_headers`, `robots.txt`, and `data/bundle.json`
-(16,397 sessions · 366 films · 58 cinemas · through 31 Jul 2027; 1.6 MB raw,
-~205 KB gzipped). Deployed to the Cloudflare Pages project `cinemelb`:
+(16,397 sessions · 366 films · 58 cinemas · through 11 Aug 2027; 1.6 MB raw,
+~205 KB gzipped). Deployed to the Cloudflare Pages project `cinemelb`, served
+at **https://melb.mov** (apex + `www`, proxied CNAMEs in zone
+`fb761027bb579a86024a0e26380ae68b`) and at https://cinemelb.pages.dev:
 
 ```bash
 python -m cinemelb refresh
@@ -197,8 +200,8 @@ actions, Time/Distance cinema sort). The structural gate is four Playwright
 scripts (`layout`, `states`, `search`, `film`) plus `alias`, all under
 `tests/ui/` and run with plain `uv run python` (Playwright is a dev dependency).
 They measure geometry, computed style, focus and ARIA at 320/390/1280 and never
-screenshot. Current build: bundle 238.4 KB gz, JS 27.0 KB gz, CSS 7.5 KB gz,
-HTML 1.8 KB gz; 165 unit tests; text contrast 4.5:1 in both themes. Border
+screenshot. Current build: bundle 205.1 KB gz, JS 29.9 KB gz, CSS 8.7 KB gz,
+HTML 1.9 KB gz; 165 unit tests; text contrast 4.5:1 in both themes. Border
 contrast is a recorded phase-3 warning (D-010). `components.json` is the
 agent's index; screenshots are reserved for appearance questions.
 
@@ -216,10 +219,13 @@ hosting experiment; it is unreferenced and can be deleted from the dashboard.
 **Location.** The SPA has a "Near me" bar: a typed suburb/address or the
 browser's geolocation, resolved against a `places` gazetteer in the bundle
 (83 landmarks + every venue suburb) with a Nominatim fallback for street
-addresses. With a place set, the day sorts by distance, each film leads with
-`1.6 km · ~4 min`, and every venue on a film page shows `km · ~min drive`.
-Distances are great-circle and time divides by 22 km/h (`DRIVE_KMH`), matching
-`cinemelb.geo.SPEED_KMH["drive"]` so the page and CLI agree. Since phase 13 the
+addresses. With a place set, each film leads with `1.6 km` and both estimates
+(`~4 min drive`, `~7 min PT`), and every venue on a film page shows the same
+pair. Distances are great-circle; car time divides by 22 km/h (`DRIVE_KMH`) and
+PT by 18 km/h plus a 5-minute wait/egress (`TRANSIT_KMH`, `TRANSIT_WAIT`),
+matching `cinemelb.geo.SPEED_KMH` so the page and CLI agree. Each estimate is
+also a Google Maps directions link in its own mode (venue coordinates as the
+destination, no origin, new tab) — phase 16, D-029. Since phase 13 the
 page also reads a position silently when `navigator.permissions.query` already
 reports `granted`; a first-time visitor is not prompted and can use the bar.
 Clear writes a `cinemelb-nolocate` preference and stops the silent reacquire
@@ -228,8 +234,9 @@ typed places are persisted.
 
 **Day view (phase 13, D-023).** The current day now opens with **Starting
 soon**: up to five unique films with a catchable session in the next 120
-minutes, each naming time, venue, suburb and (with a place) distance/drive.
-Without a place the rows order by start; with one they order by leave-by time.
+minutes, each naming time, venue, suburb and (with a place) distance plus both
+travel estimates. Without a place the rows order by start; with one they order
+by leave-by time under the active travel mode.
 The module is hidden when nothing qualifies, respects every filter, and uses the
 session's ticket URL for the time link. The film cards below are denser: 36x54
 cover, 14px title, 11.5px meta, a relevant venue (`Cinema Nova +2`; nearest when
@@ -238,6 +245,18 @@ otherwise). The old
 `display:none` on phone time pills is gone. `app.js` moved to 27.0 KB gz, so the
 JS cap is 28 KB gz (D-024), still 4% headroom; bundle/CSS/HTML caps unchanged.
 
+**Dual travel estimate (2026-12-05, D-025).** Every distance now carries two
+planning figures — the car estimate and a public-transport one — as one pair,
+car first: a drawn car then `~9 min drive`, a tram then `~16 min PT`. The icons
+are `aria-hidden`; the words name the mode. The pair appears on film cards, the
+Starting soon rows, venue lines, cinema cards and the film hero, and in the near
+bar. PT divides by 18 km/h and adds a 5-minute wait/egress, so a short hop does
+not read as "1 min". Two new day sorts, **Soonest by car** and **Soonest by PT**,
+order films by the leave-by minute under each mode; they can produce different
+first cards. Both persist in `cinemelb-sort` and disappear (falling back to
+Soonest) when the place is cleared. The Within filter stays a car ceiling, and
+the carry-time lead still uses the drive estimate.
+
 Phase 13 is committed as `4ecbf5d` and pushed to `origin/master`; the full
 `release.py` ladder (syntax, tokens, contrast, manifest, bundle, budget,
 security, unit and all five Playwright suites) is green. The Cloudflare deploy
@@ -245,7 +264,7 @@ step stopped because this shell has no `CLOUDFLARE_API_TOKEN`, so the live alias
 may still serve the previous build. Rerun `uv run python scripts/release.py`
 with the token exported, or deploy `dist` with the pinned wrangler command.
 
-**Venue index and chain marks (phase 15, D-026/D-027).** `#/cinemas` is a real
+**Venue index and chain marks (phase 15, D-026/D-027; marks restated in D-030/D-031).** `#/cinemas` is a real
 route now, linked as **Cinemas** in the header: every venue in the build, grouped
 by chain (Village, Hoyts, Palace, Reading, IMAX, ACMI, Metro, United) with the
 fourteen independents in a final **Independent** group. Each card carries the
@@ -254,14 +273,18 @@ session it sells ("Next 7:30pm today · 412 sessions ahead", or "No sessions in
 this build"); the head reports the venue count and the sessions ahead through
 the last covered date. The day filters and near bar hide on that route.
 
-Chain marks are **drawn monograms**, not logo files: a 22px rounded square inked
-by a per-chain `--brand-*` token (`V`, `H`, `P`, `R`, `IMAX`, `ACMI`, `M`, `U`),
-`aria-hidden` with the chain name always in adjacent text. No new request, no
-third-party trademark shipped, no export change. Eight brand tokens were added
-to both themes and contrast-checked against `--card` (worst pair Village
-7.58:1 dark / 6.67:1 light). Because the two renderers and the badge helper took
-`app.js` to 29.8 KB gz, the JS cap moved to **30 KB gz** (D-027, the same
-precedent as D-024); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
+Chain marks are the chains' **own wordmarks**, inlined as SVG path data in
+`app.js` (`CHAIN_LOGOS`) and drawn in `currentColor` at 15px in the group
+heading, `aria-hidden` with the chain name in `.sr-only` text beside it. Village
+(196x18, one path), Hoyts (133x40 sprite symbol, ten paths) and Reading
+(111x31, two paths) have a mark; Palace publishes only a 460x84 raster, IMAX
+Australia is an Event Cinemas white-label, ACMI's mark is an institution
+lockup, and Metro/United are single venues — those five show their name as
+text. No request, no logo file in `dist/assets`, no export change. The eight
+`--brand-*` tokens from the first pass were deleted (tinting a real wordmark
+with a guessed hue misrepresents the brand), so the token set is back to 25.
+The paths took `app.js` to 38.1 KB gz, so the JS cap is now **100 KB gz**
+(D-031, at the user's direction); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
 
 **Village ticket links (2026-12-05).** Every Village session used to link to
 `/order/tickets`, which is a mid-flow step: opened cold it answers "Invalid Order

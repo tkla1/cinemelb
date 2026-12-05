@@ -332,12 +332,29 @@
         {"name": "fallback", "type": "string", "required": false}
       ],
       "states": ["known-chain", "initial-fallback", "empty"],
-      "tokens": ["--bg-2", "--line-2", "--text-2",
-                 "--brand-village", "--brand-hoyts", "--brand-palace",
-                 "--brand-reading", "--brand-imax", "--brand-acmi",
-                 "--brand-metro", "--brand-united"],
-      "a11y": {"aria": "aria-hidden, the adjacent heading carries the name"},
+      "tokens": ["--text-2", "--bg-2", "--line-2"],
+      "a11y": {"aria": "aria-hidden, the adjacent heading carries the name",
+               "logo": "the chain's own wordmark, inlined; currentColor so it follows the theme"},
       "examples": ["gallery/chain-badge--all"],
+      "since": "2026-12-05"
+    },
+    {
+      "id": "travel-line",
+      "name": "Travel line",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.travelLine",
+      "gallery": "cinemelb/web/gallery.html#travel-line",
+      "props": [
+        {"name": "km", "type": "float|null", "required": true,
+         "description": "distance from the place to the venue; null renders nothing"},
+        {"name": "cinemaIdx", "type": "int|null", "required": false,
+         "description": "venue index; with coordinates each estimate links to Maps directions"}
+      ],
+      "states": ["car-first", "pt-adds-wait", "linked-with-venue", "null-empty"],
+      "tokens": ["--text-3", "--accent", "--text"],
+      "a11y": {"aria": "icons are aria-hidden; each link's accessible name is its visible words plus the mode and venue"},
+      "examples": ["gallery/travel-line--three-distances"],
       "since": "2026-12-05"
     }
   ]

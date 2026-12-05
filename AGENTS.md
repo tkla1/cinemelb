@@ -24,5 +24,7 @@
   (contrast, rhythm, clipping) that those measurements and tokens cannot answer.
 - **Titles.** Programme prefixes (`BFF26`, `JIFF:`, `Cult Classix:`, `Astor:`, …) are
   stripped at ingestion; originals live in `aka`. See `cinemelb/titles.py` and SPEC D-004.
-- **Data.** Scraping, ratings, covers, and bundle contracts are documented in `README.md`,
-  `STATE.md`, and SPEC §5. Do not change them as a side effect of a UI task.
+- **Data.** Scraping, ratings, covers, and bundle contracts are documented in
+  `docs/reference.md`, `docs/site.md`, `docs/cinemas.md`, `STATE.md`, and SPEC §5. Keep
+  that split: `README.md` is the short human overview and links out; technical detail goes
+  in `docs/`. Do not change data behaviour as a side effect of a UI task.

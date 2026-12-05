@@ -233,11 +233,13 @@
     return haversineKm(S.place.lat, S.place.lon, c[6], c[7]);
   }
 
-  function nearestKmOf(rows) {
+  /* Nearest row venue and its distance; the index is the Maps destination. */
+  function nearestOf(rows) {
     var best = null;
     for (var i = 0; i < rows.length; i++) {
-      var km = kmTo(S.rowCinema[rows[i]]);
-      if (km != null && (best === null || km < best)) best = km;
+      var idx = S.rowCinema[rows[i]];
+      var km = kmTo(idx);
+      if (km != null && (best === null || km < best.km)) best = { km: km, idx: idx };
     }
     return best;
   }
@@ -260,30 +262,34 @@
     return Math.max(1, Math.round(km / TRANSIT_KMH * 60) + TRANSIT_WAIT);
   }
 
-  /* A travel bit is a nowrap unit: icon, figure and mode word. Two bits make
-     the pair that every surface shows, car first then PT. The icon is
-     decorative (the word carries the mode), so the accessible name is the
-     text alone. */
-  function travelBit(mode, km) {
+  /* A travel bit is a nowrap unit: icon, figure, mode word, car first then PT.
+     Each estimate links to Maps directions in its own mode; origin is left to
+     Maps, so the typed place never rides in the URL. */
+  function travelBit(mode, km, cinemaIdx) {
     if (km == null) return '';
+    var c = S.cinemas[cinemaIdx] || [];
     var min = mode === 'pt' ? transitMinutes(km) : driveMinutes(km);
-    return '<span class="travel travel-' + mode + '">' +
-      travelIcon(mode) + '~' + min + ' min ' + (mode === 'pt' ? 'PT' : 'drive') +
-      '</span>';
+    var modeName = mode === 'pt' ? 'transit' : 'driving';
+    var words = '~' + min + ' min ' + (mode === 'pt' ? 'PT' : 'drive');
+    var cls = 'travel travel-' + mode;
+    var inner = travelIcon(mode) + '<span class="travel-t">' + words + '</span>';
+    // An estimate exists only with coordinates (kmTo needs them).
+    if (c[6] == null || c[7] == null) {
+      return '<span class="' + cls + '">' + inner + '</span>';
+    }
+    var url = 'https://www.google.com/maps/dir/?api=1&destination=' + c[6] + ',' +
+      c[7] + '&travelmode=' + modeName;
+    return '<a class="' + cls + '" href="' + esc(safeHref(url)) + '" target="_blank"' +
+      ' rel="noopener noreferrer" aria-label="' + esc(words + ' \u2014 ' + modeName +
+      ' directions to ' + c[0] + ' (opens Google Maps)') + '">' + inner + '</a>';
   }
 
-  function travelBits(km) {
+  function travelBits(km, cinemaIdx) {
     if (km == null) return '';
     // The space is the line-break opportunity: the two units stay whole, but
-    // on a narrow card the PT figure may drop under the car figure.
-    return travelBit('car', km) + ' ' + travelBit('pt', km);
-  }
-
-  /* Plain-text twin for places that escape the whole string (title/aria
-     labels and any surface that joins facts with a separator). */
-  function travelText(km) {
-    return km == null ? '' : '~' + driveMinutes(km) + ' min drive, ~' +
-      transitMinutes(km) + ' min PT';
+    // on a narrow card the PT figure may drop under the car figure, and each
+    // unit is its own tap target with its own mode.
+    return travelBit('car', km, cinemaIdx) + ' ' + travelBit('pt', km, cinemaIdx);
   }
 
   function titleCase(text) {
@@ -377,7 +383,7 @@
     for (var i = 0; i < S.cinemas.length; i++) {
       var km = kmTo(i);
       if (km != null && (best === null || km < best.km)) {
-        best = { km: km, name: S.cinemas[i][0] };
+        best = { km: km, idx: i };
       }
     }
     return best;
@@ -404,7 +410,7 @@
     var near = S.bundle ? nearestCinemaOverall() : null;
     var bits = ['Near <strong>' + esc(S.place.name) + '</strong>'];
     if (near) {
-      bits.push('nearest cinema ' + fmtKm(near.km) + ' ' + travelBits(near.km));
+      bits.push('nearest cinema ' + fmtKm(near.km) + ' ' + travelBits(near.km, near.idx));
     }
     setNearStatus(bits.join(' · ') +
       ' <button type="button" class="near-clear" data-near-clear>Clear</button>', 'is-on');
@@ -646,18 +652,30 @@
     return tags && tags.indexOf('independent') >= 0 ? 'indie' : 'chain';
   }
 
-  /* Chain marks are drawn, not fetched: a logo file would be a new request, a
-     trademark question and an export change. */
-  var CHAIN_MARKS = {
-    Village: 'V', Hoyts: 'H', Palace: 'P', Reading: 'R',
-    IMAX: 'IMAX', Acmi: 'ACMI', Metro: 'M', United: 'U'
+  /* Real chain wordmarks, inlined as path data: no extra request, no
+     hotlink, and currentColor so one asset serves both themes. Sourced
+     from each chain's own site (see SPEC D-029). */
+  var CHAIN_LOGOS = {
+    Village: ['0 0 196 18', ['M13.134 15.79c-.433.776-.648.885-1.49.885h-1.577c-.518 0-.951-.243-1.188-.686L.062.309H2.33l8.773 15.658c.194.22.432.376.757.376.432 0 .648-.09.929-.466L21.562.31h.302zm1.039-2.858c-.454.82-.606.863-1.49.863h-1.6c-.517 0-.929-.22-1.187-.686L2.72.309h2.226l7.238 12.778c.108.22.366.444.69.444.476 0 .736-.134.951-.51L20.978.31h.323zm1.014-2.924c-.454.798-.605.885-1.447.885h-1.642c-.496 0-.93-.22-1.187-.686L5.334.31h2.268l5.575 9.878c.173.242.454.443.736.443.475 0 .714-.111.95-.509l5.511-9.81h.324zm1.06-2.833c-.454.797-.67.884-1.514.884h-1.577c-.518 0-.93-.266-1.166-.686L7.992.31h2.29l3.912 7.042c.194.242.454.421.757.421.454 0 .712-.155.93-.53L19.792.31h.323zm1.015-2.88c-.454.82-.585.885-1.49.885h-1.6c-.517 0-.908-.2-1.189-.686L10.673.31h2.225l2.334 4.164c.173.22.454.444.757.444.476 0 .714-.134.93-.487L19.232.312h.303zm1.017-2.812c-.454.754-.606.82-1.405.82h-1.665c-.518 0-.909-.2-1.166-.621L13.286.31h2.268l.712 1.284c.194.267.454.444.757.444.475 0 .712-.112.95-.51l.67-1.216h.303zM24.826.31h3.113l4.3 12.447L36.539.31h3.112l-6.18 16.37h-2.443zm15.694 0h2.96v16.37h-2.96zm7.807 16.37c-1.578 0-2.962-1.329-2.962-2.946V.31h2.962v13.422h4.884v2.945h-4.884zm8.836 0c-1.577 0-2.961-1.329-2.961-2.946V.31h2.961v13.422h4.885v2.945h-4.885zM68.34 9.504l1.707-4.962 1.708 4.962zm-6.117 7.176h3.264l1.772-4.23h5.662l1.729 4.23h3.264L71.192.31h-2.313zM85.164 2.948c-1.362 0-2.68.509-3.694 1.418-1.102.996-1.838 2.613-1.838 4.12 0 1.375.605 2.837 1.535 3.811 1.08 1.174 2.592 1.838 4.127 1.838.367 0 .736-.044 1.081-.133V8.329h2.962v7.709a8.74 8.74 0 0 1-4.128 1.04c-4.603 0-8.536-3.678-8.536-8.485C76.673 3.765 80.585 0 85.167 0a8.3 8.3 0 0 1 4.193 1.151v3.966c-.953-1.35-2.597-2.17-4.196-2.17m9.071 13.733c-1.578 0-2.962-1.329-2.962-2.946V.31h8.582v2.945h-5.62v3.764h5.38v2.946h-5.38v3.764h5.62v2.946h-5.62zm22.621-13.732c-2.918 0-5.25 2.591-5.25 5.648 0 2.902 2.419 5.537 5.274 5.537 1.06 0 2.011-.333 2.853-.888v3.324a8.2 8.2 0 0 1-2.81.509c-4.582 0-8.279-3.92-8.279-8.594 0-4.63 3.74-8.484 8.191-8.484.994 0 1.968.177 2.895.53v3.303c-.842-.553-1.857-.885-2.874-.885m4.01-2.638h2.962v16.37h-2.962zm4.868 0h3.328l6.655 11.96V.31h2.962v16.37h-3.286l-6.7-11.917V16.68h-2.962V.31zm18.048 16.37c-1.578 0-2.961-1.329-2.961-2.946V.31h8.581v2.945h-5.62v3.764h5.381v2.946h-5.381v3.764h5.62v2.946h-5.62zM151.329.31h4.042l4.279 12.515L163.995.31h4.021v16.37h-2.962V4.409l-4.127 12.27h-2.507l-4.127-12.27v12.27h-2.962V.31zm24.127 9.194 1.707-4.962 1.708 4.962zm-6.117 7.176h3.264l1.772-4.23h5.662l1.729 4.23h3.264L178.308.31h-2.313zm18.721-4.605c0 1.307 1.039 2.06 2.226 2.06 1.124 0 2.074-.862 2.074-2.06 0-1.794-1.468-2.325-2.788-2.768-1.06-.354-1.966-.665-2.768-1.506a4.72 4.72 0 0 1-1.253-3.146c0-2.681 2.162-4.652 4.711-4.652 2.465 0 4.691 2.082 4.669 4.652h-3.046c-.043-1.018-.866-1.707-1.793-1.707-.972 0-1.577.754-1.577 1.729 0 1.195 1.059 1.66 2.01 1.992 1.124.4 2.204.754 3.113 1.506 1.144.952 1.686 2.125 1.686 3.72a5.167 5.167 0 0 1-5.187 5.183c-2.722 0-5.166-2.147-5.166-5.005h3.089z']],
+    Reading: ['0 0 111 31', ['M40.623 8.462c1.05 0 1.655-.51 1.655-1.323v-.032c0-.876-.636-1.322-1.671-1.322h-2.023v2.677zm-5.127-5.353h5.27c1.704 0 2.882.446 3.63 1.21.653.638.987 1.498.987 2.597v.032c0 1.704-.907 2.836-2.292 3.425l2.658 3.887h-3.566l-2.245-3.377h-1.354v3.377h-3.088zm11.447 0h8.964v2.628H50v1.689h5.35v2.437H50v1.769h5.987v2.628h-9.044zm17.179 6.753-1.242-3.17-1.257 3.17h2.5zM61.416 3.03h2.977l4.745 11.231h-3.312l-.812-1.991h-4.299l-.796 1.991H56.67zm13.151 8.49c1.847 0 3.073-1.02 3.073-2.82v-.03c0-1.784-1.226-2.82-3.073-2.82h-1.258v5.671h1.258zM70.22 3.11h4.299c3.98 0 6.29 2.294 6.29 5.512v.031c0 3.219-2.341 5.608-6.354 5.608H70.22zm12.244 11.15h3.104V3.11h-3.104zm5.142-11.151h2.882l4.585 5.894V3.11h3.058v11.15h-2.707l-4.76-6.117v6.117h-3.058zm12.116 5.606v-.032c0-3.25 2.548-5.798 6.003-5.798 1.958 0 3.343.605 4.521 1.624l-1.815 2.183c-.796-.669-1.592-1.051-2.69-1.051-1.608 0-2.85 1.354-2.85 3.059v.031c0 1.8 1.257 3.09 3.025 3.09.748 0 1.321-.158 1.783-.461v-1.354h-2.197V7.744h5.127v5.019a7.54 7.54 0 0 1-4.84 1.72c-3.471 0-6.067-2.39-6.067-5.767M35.217 22.784v-.031c0-3.25 2.5-5.799 5.875-5.799 2.277 0 3.742.956 4.73 2.326l-2.325 1.8c-.637-.797-1.37-1.306-2.436-1.306-1.56 0-2.66 1.322-2.66 2.947v.032c0 1.673 1.1 2.979 2.66 2.979 1.162 0 1.847-.542 2.515-1.354l2.325 1.656c-1.05 1.45-2.468 2.518-4.936 2.518-3.184 0-5.748-2.438-5.748-5.768m12.069 5.545h3.104V17.177h-3.104zm5.142-11.152h2.882l4.586 5.895v-5.895h3.057v11.152h-2.707l-4.76-6.118v6.118h-3.058zm12.499 0h8.963v2.629h-5.907v1.688h5.35v2.438h-5.35V25.7h5.987v2.629h-9.043zm10.619 0h3.264l2.659 4.317 2.659-4.317h3.264v11.152h-3.073v-6.404l-2.85 4.364h-.064l-2.834-4.333v6.373h-3.025zm20.379 6.755-1.242-3.17-1.257 3.17zm-2.706-6.835h2.977l4.745 11.232h-3.312l-.812-1.992h-4.299l-.796 1.992h-3.248zm7.801 9.575 1.72-2.055c1.098.876 2.324 1.338 3.614 1.338.828 0 1.273-.287 1.273-.765v-.032c0-.461-.366-.717-1.879-1.067-2.372-.542-4.203-1.21-4.203-3.505v-.032c0-2.07 1.64-3.568 4.315-3.568 1.895 0 3.375.51 4.586 1.481L108.9 20.65c-1.019-.717-2.134-1.1-3.12-1.1-.749 0-1.115.32-1.115.718v.031c0 .51.382.733 1.926 1.084 2.564.557 4.156 1.386 4.156 3.473v.032c0 2.278-1.8 3.632-4.506 3.632-1.974 0-3.853-.622-5.222-1.848M12.955.812l-.003.004c-.83.578-1.92 1.577-2.496 2.12-.04.038-.113.112-.113.112-.048.072-1.331 3.392-1.508 3.854l-8.28 3.286-.498.212.293 1.75.798-.325c0-.002 5.271-2.113 6.845-2.743L.206 29.262c-.01.036-.101.612-.101.612l.016.2c.046.234.148.734.665.806a.75.75 0 0 0 .779-.444c.039-.075 7.324-15.382 7.602-16.005l1.029-2.224 2.193-4.778c.056-.017.11-.036.11-.036 1.999-.67 6.557-2.201 8.685-2.213-1.04 1.55-4.937 5.66-7.936 8.367l-.424.394c-1.52 1.372-2.559 2.475-3.085 3.277-.27.411-.407.75-.417 1.033l-.024.19c0 .353.18.713.485.966.26.228 2.805 3.478 3.02 3.791.204.262.797.93 1.738 1.482a16 16 0 0 0 4.554 1.793c2 .444 3.258.671 4.341.785 1.367.143 5.927.26 7.904.167l.982-.045-.373-.906c-.002-.001-6.305-15.182-6.305-15.182l-.367-.937-.72.52c-1.05.755-4.45 3.18-5.688 3.915 0 0-.674.378-1.41.788l5.972-5.157c1.464-1.261 4.512-3.885 5.182-5.83.014-.06.1-.692.1-.692 0-.472-.154-.868-.459-1.176-.899-.92-2.805-.89-7.281.11-.037.01-5.892 1.846-7.57 2.372.97-2.142 1.538-3.452 1.659-3.824l.094-.499a.76.76 0 0 0-.314-.648c-.508-.377-1.026-.018-1.887.578', 'm25.002 11.549-.043-.114s-4.283 3.087-5.74 3.95c-1.45.861-4.464 2.586-5.35 2.699l-.058.027.095-.09-.208-.23c.022-.024.247-.276.465-.488l.198.22.454-.394-.19-.206.501-.487.125.135s6.322-5.419 7.23-6.236c.906-.816 4.784-3.943 5.477-5.97.51-2.08-2.165-1.903-6.838-.857a217 217 0 0 0-8.995 2.845c1.131-2.483 2.131-4.714 2.282-5.183.198-.62-.06-.483-1.058.214-.999.694-2.45 2.086-2.45 2.086L9.368 7.43C6.18 8.694.975 10.76.827 10.822l.062.364s5.078-2.062 8.312-3.323L.86 29.49s-.093.304-.061.455c.029.152.06.363.15.18.092-.18 7.345-15.43 7.59-15.973.133-.303 1.815-3.927 3.35-7.282 2-.667 7.371-2.529 9.622-2.37 0 0 .937.06.272 1.026-1.056 1.605-5.095 5.842-8.073 8.534l-.42.391.23.247c-.117.121-.28.279-.465.466l-.26-.29a31 31 0 0 0-.437.41l.28.31c-.157.16-.314.326-.466.49l-.292-.329q-.196.2-.394.41l.307.343c-.156.17-.293.327-.42.473l-.309-.348q-.183.21-.353.425l.308.343c-.125.15-.233.289-.336.423l-.29-.34a5 5 0 0 0-.208.313l.291.325a1.2 1.2 0 0 0-.179.574 3 3 0 0 1-.283-.365c-.07.117-.004.368.21.548.358.287.978.35 2.367-.039 0 0 .212-.06.334.06 0 0 .24.274.262.35.022.08.054.184-.084.207-.133.021-1.055.198-1.92.08-.342-.086-.516-.166-.693-.318 0 0 .058.118.252.262.2.142.367.3.88.385.54.087 1.624-.036 1.691-.045.07-.012.187-.043.284.09.137.185 2.043 2.938 2.156 3.178.11.238.205.374-.15.271-.352-.103-.692-.137-1.544-.578-.847-.445-1.235-.739-1.302-.794 0 0 .328.364.465.462.138.105 1.327 1.036 2.802 1.398 0 0 .306.08.374.203.07.126.25.478.25.478s.134.24-.15.126c-.283-.114-2.321-.91-3.027-1.829 0 0-.158-.123-.088 0 0 0 .543.692 1.507 1.26a15.4 15.4 0 0 0 4.354 1.713c1.836.41 3.131.654 4.265.773 1.298.135 5.826.257 7.799.166 0 0-6.21-14.963-6.306-15.189m.394 3.54c.29.046.38.439.38.439l2.829 6.641c.044.105.27.453.208.74-.06.287-.194.273-.528.348-.331.076-3.099.47-3.37.502-.273.028-.894.134-1.104.012-.213-.12-.453-.649-.453-.649l-2.482-4.993s-.15-.212-.196-.468c-.044-.258.33-.348.33-.348s3.418-1.815 3.573-1.907c.15-.09.527-.362.813-.317m-2.57-1.334c.388-.26.757-.506 1.06-.718 0 0 .147-.104.299-.093s.235.068.297.179c.058.108.31.537.31.537s.089.149.05.257c0 0-.005.157-.16.279a9 9 0 0 1-1.202.798s-.132.087-.26.059a.5.5 0 0 1-.198-.13s-.278-.379-.33-.508c-.023-.066-.076-.149-.068-.329.01-.177.202-.331.202-.331m-2.657 1.794c.039-.095.287-.26.287-.26.057-.03.402-.25.588-.366 0 0 .217-.137.337-.13.19.008.285.166.285.166l.264.42s.138.16.079.329a.42.42 0 0 1-.17.227c-.248.15-.53.311-.82.47 0 0-.103.049-.255.049-.15 0-.328-.22-.328-.22l-.216-.377s-.11-.17-.051-.308m-1.828.945.516-.278c.088-.041.157-.08.257-.09.1-.012.25.12.289.17.04.05.229.348.229.348s.11.18.089.287c-.02.11-.108.158-.108.158s-.468.23-.557.28a.64.64 0 0 1-.33.09c-.118-.01-.217-.14-.217-.14s-.228-.277-.258-.349c-.032-.068-.09-.129-.1-.257-.011-.13.19-.219.19-.219m-1.82.965c.02-.08.3-.209.458-.29a.7.7 0 0 1 .367-.099c.118 0 .28.26.328.339.05.079.24.29.189.408s-.16.157-.16.157c-.137.082-.454.23-.606.221a.34.34 0 0 1-.23-.12l-.306-.437s-.06-.099-.04-.179m-1.231.5.255-.116s-.028-.026.147-.073a.32.32 0 0 1 .283.056s.209.28.337.468c.13.189-.049.26-.049.26s-.16.068-.39.128c-.225.06-.314-.09-.314-.09s-.22-.258-.33-.418c-.112-.159.06-.216.06-.216zm-.897.344a.54.54 0 0 1 .26-.04c.078.01.126.093.126.093s.26.326.31.383c.048.062.028.162-.02.192s-.307.129-.398.139c-.087.01-.2-.078-.2-.078l-.226-.31s-.092-.11-.107-.2c-.021-.089.146-.138.255-.179m2.717-6.39 1.03 1.117-.3.256-1.03-1.117zm-1.3 1.121 1.088 1.207-.406.35-1.086-1.212zm-1.102 1.102 1.088 1.207-.452.394-1.088-1.206zm-.956.816 1.112 1.199-.483.498-1.103-1.236c.181-.18.345-.34.474-.46zm-2.947 3.972c-.052-.08-.204-.335-.104-.552l.476.534q-.22.03-.372.018m.77-.084q-.005.005-.015.004l-.728-.848c.146-.182.24-.32.333-.428l1.005 1.124a9 9 0 0 1-.595.148m1.123-.378-1.152-1.288c.124-.122.272-.279.44-.446l1.12 1.251a9 9 0 0 0-.408.483m-.314-2.144.47-.482 1.113 1.243-.47.485zm1.478 2.983a.3.3 0 0 1-.303-.091l-.268-.34c-.172-.188.018-.24.018-.24l.215-.046c.212-.046.264.098.264.098s.23.318.267.427c.04.11 0 .14-.193.192m2.78 4.288c-.27-.06-.363-.24-.482-.422-.123-.18-2.027-3.177-2.027-3.177s-.212-.212.09-.303c.302-.092 1.38-.317 1.38-.317s.286-.181.647.574l1.965 3.252s.393.538.26.607c-.123.058-1.558-.152-1.832-.214zm1.042 1.407c-.078.02-.22-.009-.365-.07-.153-.06-.231-.248-.231-.248s-.176-.278-.268-.467.245-.074.245-.074.122.024.22.051c.102.027.142.13.142.13s.219.42.247.5c.029.08.088.16.01.178m1.224.329c-.03.028-.161-.003-.161-.003s-.19-.036-.33-.081c-.144-.047-.246-.254-.246-.254l-.228-.417s-.054-.12-.051-.18c.005-.092.17-.047.17-.047s.098.008.299.051a.58.58 0 0 1 .315.235s.12.26.181.377c.061.12.118.27.051.319m1.478.25c-.058.06-.19.037-.19.037s-.138-.017-.384-.069a.5.5 0 0 1-.338-.268s-.24-.416-.298-.626c-.053-.18.176-.113.176-.113l.36.04c.111.006.15.01.243.073a.46.46 0 0 1 .143.168s.17.347.2.399c.03.048.149.298.088.358zm1.72.235c-.07.082-.21.067-.21.067s-.15-.027-.485-.07c-.337-.045-.468-.392-.468-.392l-.179-.437c-.04-.1-.068-.189-.018-.27.05-.079.406-.05.527-.038.117.01.258.048.437.147.179.1.257.447.299.538.039.091.168.376.097.455m.101-1.872s-1.784.004-2.421-.016c-.526-.014-.723-.42-.723-.42l-2.343-4.01c-.332-.424.09-.5.09-.5s.83-.287 1.15-.395c.316-.105 1.21-.468 1.482-.513.164-.027.32.348.32.348l2.627 5.007c.317.604-.182.5-.182.5zM24.194 26c-.099.121-.192.096-.192.096s-.197-.005-.435-.028c-.237-.023-.346-.048-.467-.136a1.4 1.4 0 0 1-.237-.248l-.27-.678c0-.05-.037-.098 0-.177.042-.08.15-.091.15-.091s.317-.01.449 0c.127.012.356-.02.584.14.23.158.28.477.339.618.06.138.178.385.08.504zm2.249.146c-.32-.005-.71-.005-.71-.005s-.293.025-.494-.2c-.241-.264-.358-.736-.387-.824-.032-.09-.041-.269.02-.328.056-.06.117-.091.245-.086.133.005.833-.045.833-.045s.262.01.348.112c.09.097.128.146.18.247 0 0 .201.446.252.706.05.258.028.43-.287.423m3.107-.064s-.757.059-.974.051c-.217-.005-.387-.021-.536-.113-.15-.088-.177-.229-.177-.229l-.308-.883c0-.03-.06-.149.007-.29.071-.14.262-.167.262-.167s.762-.079 1.055-.104a.68.68 0 0 1 .512.14c.14.102.17.25.17.25s.148.468.191.596c.036.13.176.362.05.559-.132.199-.252.19-.252.19']],
+    Hoyts: ['0 0 133 40', ['M5.61377 11.5927H0V17.1916H5.61377V11.5927Z', 'M5.61377 0H0V5.59892H5.61377V0Z', 'M5.61377 23.1674H0V28.7663H5.61377V23.1674Z', 'M5.61377 34.3831H0V39.982H5.61377V34.3831Z', 'M67.9928 40H77.6958V23.5262L85.5695 0H76.1355L72.7636 14.0691L69.32 0H59.9219L67.9928 23.5262V40Z', 'M87.7754 8.21893H94.1245V40H103.469V8.21893H109.818V0H87.7754V8.21893Z', 'M125.548 17.2095C122.624 14.4459 120.311 12.9026 120.311 9.86989V9.13414C120.307 8.90389 120.352 8.67547 120.443 8.46387C120.534 8.25228 120.668 8.06229 120.837 7.90638C121.007 7.75046 121.207 7.63216 121.426 7.55922C121.644 7.48629 121.875 7.46037 122.104 7.48317H123.198C123.419 7.47328 123.64 7.50893 123.846 7.58793C124.053 7.66692 124.241 7.78757 124.399 7.94239C124.557 8.0972 124.682 8.28288 124.765 8.48789C124.849 8.69289 124.889 8.91286 124.884 9.13414V12.7232H132.74V8.09331C132.707 5.93536 131.827 3.87697 130.29 2.36269C128.753 0.848403 126.682 -0.000252032 124.525 5.6145e-08H119.719C117.59 0.0372472 115.56 0.903562 114.059 2.41485C112.559 3.92613 111.707 5.96325 111.684 8.09331V10.9646C111.684 16.1866 115.773 19.9372 119.216 22.8264C122.068 25.4464 124.382 27.4562 124.382 30.148V31.2427C124.387 31.4608 124.347 31.6777 124.266 31.8802C124.185 32.0828 124.064 32.2667 123.909 32.421C123.755 32.5753 123.571 32.6967 123.369 32.778C123.167 32.8592 122.95 32.8986 122.732 32.8937H120.938C120.486 32.8951 120.051 32.7259 119.718 32.4198C119.386 32.1137 119.181 31.6933 119.145 31.2427V27.2768H111.684V32.1041C111.672 33.1367 111.865 34.1615 112.252 35.1189C112.638 36.0764 113.211 36.9476 113.937 37.682C114.662 38.4164 115.527 38.9994 116.479 39.3973C117.431 39.7952 118.453 40 119.486 40H124.992C127.094 40.0048 129.114 39.1773 130.609 37.6981C132.104 36.2188 132.954 34.2079 132.973 32.1041V29.3405C132.973 23.9569 129.063 20.3679 125.512 17.2095', 'M24.2842 16.8147H19.4237V0H10.4561V40H19.4237V24.6568H24.2842V40H33.6286V0H24.2842V16.8147Z', 'M50.435 31.1171C50.4131 31.586 50.2172 32.0298 49.8854 32.3618C49.5537 32.6937 49.1101 32.8898 48.6414 32.9116H47.9958C47.7718 32.9026 47.552 32.8486 47.3494 32.7527C47.1469 32.6568 46.9657 32.5211 46.8167 32.3536C46.6677 32.1861 46.554 31.9903 46.4823 31.7778C46.4106 31.5654 46.3825 31.3407 46.3995 31.1171V9.13414C46.3843 8.91799 46.4147 8.70104 46.4887 8.49743C46.5628 8.29381 46.6789 8.10809 46.8295 7.95235C46.9801 7.79661 47.1618 7.67434 47.3627 7.5935C47.5636 7.51267 47.7793 7.47507 47.9958 7.48317H48.6414C49.0933 7.48172 49.529 7.65096 49.8615 7.95704C50.194 8.26313 50.3988 8.68351 50.435 9.13414V31.1171ZM59.4027 32.1041V8.11126C59.3844 5.98112 58.5367 3.94208 57.0396 2.42744C55.5425 0.912799 53.5142 0.0419652 51.3855 0L45.1261 0C43.0219 0.0470925 41.0223 0.927653 39.5663 2.44839C38.1102 3.96913 37.3168 6.00577 37.3601 8.11126V32.1041C37.3434 33.135 37.532 34.1589 37.9148 35.1162C38.2976 36.0735 38.867 36.945 39.5898 37.6799C40.3126 38.4148 41.1744 38.9984 42.1249 39.3967C43.0754 39.795 44.0956 40.0001 45.1261 40H51.3855C53.4916 40.0049 55.5147 39.1785 57.0157 37.7003C58.5166 36.222 59.3743 34.2111 59.4027 32.1041Z']]
   };
 
+  /* The mark is the chain's own wordmark, inlined. A chain we have no mark for
+     falls back to its initial in the same box, so the list never shows a hole. */
   function chainBadge(chain, fallback) {
-    var mark = CHAIN_MARKS[chain] || fallback || '';
-    if (!mark) return '';
-    return '<span class="chain-badge" data-chain="' + esc(chain || '') +
-      '" aria-hidden="true">' + esc(mark) + '</span>';
+    var logo = CHAIN_LOGOS[chain];
+    if (!logo) {
+      var mark = fallback || '';
+      if (!mark) return '';
+      return '<span class="chain-badge is-letter" data-chain="' + esc(chain || '') +
+        '" aria-hidden="true">' + esc(mark) + '</span>';
+    }
+    var paths = '', d = logo[1];
+    for (var i = 0; i < d.length; i++) paths += '<path d="' + d[i] + '"/>';
+    return '<svg class="chain-badge" data-chain="' + esc(chain || '') +
+      '" viewBox="' + logo[0] + '" fill="currentColor" aria-hidden="true" ' +
+      'focusable="false">' + paths + '</svg>';
   }
 
   function chainsFor(kind) {
@@ -1219,7 +1237,8 @@
       var k = S.rowDate[i] * 1440 + S.rowMinute[i];
       if (!(when.get(c) <= k)) { when.set(c, k); next.set(c, i); }
     }
-    var groups = {}, rank = Object.keys(CHAIN_MARKS);
+    var groups = {}, rank = ['Village', 'Hoyts', 'Palace', 'Reading',
+      'IMAX', 'Acmi', 'Metro', 'United'];
     for (i = 0; i < S.cinemas.length; i++) {
       var name = S.cinemas[i][1] || 'Independent';
       (groups[name] = groups[name] || []).push(i);
@@ -1242,9 +1261,13 @@
         return S.cinemas[x][0].localeCompare(S.cinemas[y][0]);
       });
       var slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      var badge = chainBadge(name);
+      /* The wordmark is the heading when we have one; the name still has to be
+         readable to a screen reader, so it stays as visually hidden text. */
+      var label = badge ? '<span class="sr-only">' + esc(name) + '</span>' : esc(name);
       html += '<section class="cine-group" aria-labelledby="cg-' + slug + '">' +
         '<h2 class="cine-group-head" id="cg-' + slug + '">' +
-        chainBadge(name, name.charAt(0)) + esc(name) +
+        badge + label +
         '<span class="cine-group-count">' + venues.length + ' venue' +
         (venues.length === 1 ? '' : 's') + '</span></h2><ul class="cine-list">';
       for (var v = 0; v < venues.length; v++) {
@@ -1272,7 +1295,6 @@
         (sessionCount === 1 ? '' : 's') + ' ahead';
     }
     return '<li class="cine"><div class="cine-head">' +
-      chainBadge(c[1], c[0].charAt(0)) +
       '<h3 class="cine-name">' + esc(c[0]) + '</h3>' +
       (c[2] ? '<span class="cine-sub">' + esc(c[2]) + '</span>' : '') +
       venueActions(cinemaIdx) + '</div>' +
@@ -1391,10 +1413,9 @@
       });
     } else if (mode === 'near') {
       order.sort(function (a, b) {
-        var da = nearestKmOf(groups.get(a));
-        var db = nearestKmOf(groups.get(b));
-        if (da == null) da = Infinity;
-        if (db == null) db = Infinity;
+        var da = nearestOf(groups.get(a)), db = nearestOf(groups.get(b));
+        da = da ? da.km : Infinity;
+        db = db ? db.km : Infinity;
         return da - db || nextTime(groups.get(a)) - nextTime(groups.get(b));
       });
     } else {
@@ -1464,8 +1485,8 @@
     var sep = ' <span class="msep">\u00b7</span> ';
     var km = S.place ? kmTo(S.rowCinema[row]) : null;
     if (km != null) {
-      meta.push('<span class="mrest">' + esc(fmtKm(km)) + ' ' + travelBits(km) +
-        '</span>');
+      meta.push('<span class="mrest">' + esc(fmtKm(km)) + ' ' +
+        travelBits(km, S.rowCinema[row]) + '</span>');
     }
     var mins = minutesUntil(row);
     return '<li class="soon-row">' +
@@ -1622,9 +1643,8 @@
     var first = 24 * 60;
     for (var i = 0; i < rows.length; i++) first = Math.min(first, S.rowMinute[rows[i]]);
 
-    var nearKm = S.place ? kmTo(cinemaIdx) : null;
     var meta = byFilm.size + ' film' + (byFilm.size === 1 ? '' : 's') +
-      ' · ' + rows.length + ' session' + (rows.length === 1 ? '' : 's');
+      ' \u00b7 ' + rows.length + ' session' + (rows.length === 1 ? '' : 's');
     var body = venueMeta(cinemaIdx, true);
     for (var k = 0; k < order.length; k++) {
       var film = S.films[order[k]];
@@ -1638,10 +1658,11 @@
         '</div><div class="sessions">' + sessions(times) + '</div></div>';
     }
 
+    var near = S.place ? nearestOf(rows) : null;
     return '<details class="film cinema-card">' +
       '<summary><div class="film-main">' +
         '<h2 class="film-title">' + esc(cinema[0]) + '</h2>' +
-        metaLine(null, meta, nearKm) +
+        metaLine(null, meta, near) +
       '</div>' +
       '<div class="film-times"><span class="time">from ' + clock(first) + '</span></div>' +
       '</summary>' +
@@ -1722,16 +1743,8 @@
 
     // Name a venue instead of only counting cinemas: with a place, the nearest
     // one (so the distance matches); without one, the next session's venue.
-    var nearIdx = null, nearKm = null;
-    if (S.place) {
-      for (var n = 0; n < sorted.length; n++) {
-        var kk = kmTo(S.rowCinema[sorted[n]]);
-        if (kk != null && (nearKm === null || kk < nearKm)) {
-          nearKm = kk;
-          nearIdx = S.rowCinema[sorted[n]];
-        }
-      }
-    }
+    var near = S.place ? nearestOf(sorted) : null;
+    var nearIdx = near ? near.idx : null;
     var venueName = nearIdx != null ? S.cinemas[nearIdx][0]
       : (sorted.length ? S.cinemas[S.rowCinema[sorted[0]]][0] : '');
     var meta = venueName
@@ -1752,7 +1765,7 @@
       '<summary>' + poster +
       '<div class="film-main">' +
         '<h2 class="film-title">' + esc(film[1]) + '</h2>' +
-        metaLine(film, meta, nearKm) +
+        metaLine(film, meta, near) +
         (times ? '<div class="film-times">' + times + '</div>' : '') +
       '</div>' +
       // The film page was only reachable by searching. A card-level arrow is the
@@ -1815,17 +1828,15 @@
     return bits;
   }
 
-  /* The meta line: score chips, then the place block (distance followed by the
-     car/PT pair), then the escaped text. Travel is HTML because it carries the
-     mode icons; the words after each icon are the accessible name. A null film
-     (a cinema card) simply has no score chips. */
-  function metaLine(film, meta, km) {
+  /* The meta line: score chips, the place block (distance then the car/PT pair),
+     then escaped text. A null film (a cinema card) has no score chips. */
+  function metaLine(film, meta, near) {
     var bits = film ? scoreBits(film) : [];
     var sep = ' <span class="msep">\u00b7</span> ';
     var html = bits.join(sep);
-    if (km != null) {
+    if (near && near.km != null) {
       html += (html ? sep : '') + '<span class="mrest">' +
-        esc(fmtKm(km)) + ' ' + travelBits(km) + '</span>';
+        esc(fmtKm(near.km)) + ' ' + travelBits(near.km, near.idx) + '</span>';
     }
     if (meta) html += (html ? sep : '') + '<span class="mrest">' + esc(meta) + '</span>';
     return '<p class="film-meta">' + html + '</p>';
@@ -1888,25 +1899,21 @@
       VENUE_ICONS[name] + '</svg>';
   }
 
-  /* Mode icons for travel estimates: a car profile and a tram front. Both are
-     decorative — the words "drive" and "PT" follow immediately — so they are
-     20x20 like the venue icons and inherit currentColor. */
+  /* Car profile and tram front, 20x20 like the venue icons, drawn at 12 px with
+     2-unit strokes and paint on one <g>. aria-hidden: the words name the mode. */
   var TRAVEL_ICONS = {
-    car: '<path d="M4.4 13.2V11l1.7-4.2a1.8 1.8 0 0 1 1.7-1.2h4.4a1.8 1.8 0 0 1 1.7 1.2L15.6 11v2.2"' +
-      ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
-      '<path d="M4.5 11.1h11" stroke="currentColor" stroke-width="1.5"' +
-      ' stroke-linecap="round"/>' +
-      '<circle cx="7" cy="14.4" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-      '<circle cx="13" cy="14.4" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
-    pt: '<rect x="5.2" y="3.6" width="9.6" height="10.4" rx="2" fill="none"' +
-      ' stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M8 3.6V2M12 3.6V2" stroke="currentColor" stroke-width="1.5"' +
-      ' stroke-linecap="round"/>' +
-      '<path d="M8.1 6.3h3.8v2.5H8.1z" fill="currentColor"/>' +
-      '<circle cx="8.2" cy="11.4" r=".9" fill="currentColor"/>' +
-      '<circle cx="11.8" cy="11.4" r=".9" fill="currentColor"/>' +
-      '<path d="M6.8 16l1.2-2M13.2 16l-1.2-2" stroke="currentColor"' +
-      ' stroke-width="1.5" stroke-linecap="round"/>'
+    car: '<g fill="none" stroke="currentColor" stroke-width="2"' +
+      ' stroke-linejoin="round" stroke-linecap="round">' +
+      '<path d="M4.2 13.4V11l1.8-4.3a1.9 1.9 0 0 1 1.8-1.3h4.4a1.9 1.9 0 0 1 1.8 1.3' +
+      'L15.8 11v2.4M4.6 11.2h10.8"/>' +
+      '<circle cx="7" cy="14.6" r="1.7"/><circle cx="13" cy="14.6" r="1.7"/></g>',
+    pt: '<g fill="none" stroke="currentColor" stroke-width="2"' +
+      ' stroke-linejoin="round" stroke-linecap="round">' +
+      '<rect x="4.6" y="3.8" width="10.8" height="11" rx="2.2"/>' +
+      '<path d="M8 3.8V1.8M12 3.8V1.8M6.6 17l1.4-2.2M13.4 17l-1.4-2.2"/></g>' +
+      '<path d="M8 6.6h4v2.8H8z" fill="currentColor"/>' +
+      '<circle cx="8" cy="12.2" r="1.1" fill="currentColor"/>' +
+      '<circle cx="12" cy="12.2" r="1.1" fill="currentColor"/>'
   };
 
   function travelIcon(mode) {
@@ -2024,7 +2031,7 @@
         venueActions(order[k]) +
         (nearKm != null
           ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
-            travelBits(nearKm) + '</span>'
+            travelBits(nearKm, order[k]) + '</span>'
           : '') +
         '</div>' +
         '<div class="sessions">' + sessions(times) + '</div></div>';
@@ -2157,10 +2164,10 @@
     // one rather than escaping the joined string.
     var facts = [];
     if (S.place) {
-      var nearKm = nearestKmOf(rows);
-      if (nearKm != null) {
-        facts.push('<span class="mrest">' + esc(fmtKm(nearKm)) + ' away ' +
-          travelBits(nearKm) + '</span>');
+      var near = nearestOf(rows);
+      if (near) {
+        facts.push('<span class="mrest">' + esc(fmtKm(near.km)) + ' away ' +
+          travelBits(near.km, near.idx) + '</span>');
       }
     }
     if (film[2]) facts.push(esc(film[2]));
@@ -2272,7 +2279,7 @@
         (cinema[2] ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
         (nearKm != null ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
-          travelBits(nearKm) + '</span>' : '') +
+          travelBits(nearKm, order[k]) + '</span>' : '') +
         '</div>';
       for (var dd = 0; dd < days.length; dd++) {
         var iso = S.bundle.dates[days[dd]];
@@ -2747,7 +2754,10 @@
         search: renderSearch,
         day: renderDay,
         cinemas: renderCinemas,
-        chainBadge: chainBadge
+        chainBadge: chainBadge,
+        // A travel pair in isolation, so the gallery can render the real chip
+        // rather than a copy of the markup.
+        travelLine: travelBits
       })
     });
   }

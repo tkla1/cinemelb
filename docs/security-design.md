@@ -63,6 +63,11 @@ and type validation stays in the adapters and in `export._validate`.
 missed renderer cannot reintroduce a `javascript:` link. The SPA still filters again
 (`safeHref`), because bundles can be edited by hand.
 
+**Browser → Maps.** The travel ETA links are the one href the browser synthesizes itself: a
+fixed `https://www.google.com/maps/dir/?api=1` template with a numeric destination
+(`cinemas[i][6], [7]`) and a literal mode, then `safeHref`. No bundle string is interpolated
+into it, and no origin is carried.
+
 **Process → filesystem.** Reads: registry, SQLite, caches. Writes: scrape cache, ratings,
 posters, `export` output, `map` output. The only destructive operation is `export`'s
 replacement of `--out`, now guarded by a marker, a root/ancestor refusal, a temp build and

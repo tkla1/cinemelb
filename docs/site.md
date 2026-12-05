@@ -1,0 +1,238 @@
+# The static site
+
+`python -m cinemelb export` writes a self-contained static site — one HTML page,
+two content-hashed assets, and `data/bundle.json` — that answers the same
+questions as the CLI with no server at all. It is live at
+**https://melb.mov** (custom domain) and **https://cinemelb.pages.dev**
+(the Pages project address).
+
+`dist/` is generated, not committed: the bundle is a build artifact of whatever
+is in `data/cinemelb.sqlite3` at the time. `cinemelb/web/` is the source shell
+(`index.html`, `app.css`, `app.js`, `_headers`, `tokens.json`, `gallery.html`);
+`components.json` is the component manifest at the repo root. UI work is
+governed by `SPEC.md`, which is authoritative for contracts, states and
+acceptance criteria; this page explains what the shipped site does.
+
+## Build and deploy
+
+```bash
+python -m cinemelb refresh
+python -m cinemelb ratings --scrape-rt-mc   # RT is opt-in; see docs/reference.md
+python -m cinemelb posters
+uv run python scripts/build_tokens.py --check
+python -m cinemelb export --out dist
+uv run python scripts/check_bundle.py --titles --against-db
+npx wrangler pages deploy dist --project-name cinemelb --branch main
+```
+
+For a release, commit first and run the deterministic gate instead:
+
+```bash
+uv run python scripts/release.py --dry-run   # every check, no push/deploy
+uv run python scripts/release.py             # check -> push -> deploy -> live hash check
+```
+
+It refuses a dirty tree, runs the syntax/token/contrast/manifest/bundle/budget/
+security/unit/UI checks, rebuilds `dist`, pushes the current branch, deploys
+with a pinned wrangler to the Pages project, and polls
+`https://cinemelb.pages.dev` until the live hashed asset names match the build.
+`--dry-run` stops after the checks. The data refresh above remains a manual
+pre-step because it needs network and the ratings/posters rights.
+
+`_headers` gives the hashed assets a one-year immutable cache and the bundle
+five minutes with revalidation. A `404.html` is deliberately absent: Cloudflare
+Pages answers unknown paths with `index.html`, and the app checks the data
+file's `Content-Type` before parsing it so a misconfigured deploy fails loudly
+instead of "parsing" an HTML error page as JSON.
+
+## Bundle shape
+
+The bundle is index-table shaped. A screening is nine integers pointing into
+shared tables (date, film, minute, cinema, format, attribute set, sold-out,
+ticket URL, screen), and the whole ~16.4k-screening dataset is about 1.65 MB
+raw, or roughly 205 KB gzipped over the wire. Attribute spellings are
+canonicalised
+(`Closed Captioning Available` → `CC`), synopses are capped at 200 characters,
+and rows are sorted by date then minute so a day is a contiguous slice.
+
+The contract is versioned rather than back-compatible: a field change bumps
+`version`. `build_bundle` validates arity, indices, counts, aliases and ranges
+before writing; a failure aborts the export rather than shipping a half-valid
+deploy. Current version is v3, which adds an `aliases` map of published listing
+titles (`BFF26 500 Miles`) to film keys. `SPEC.md` §5 is the authoritative
+field contract.
+
+The UI reads that one file once and then works in memory: a day by day rail,
+accessible-screening, cinema-type and chain filters, per-film pages with every
+remaining session, and title search with suggestions. Routing is hash-based, so
+a deep link never asks the host for a path.
+
+## Day view
+
+**Grouping.** A day holds ~1,900 sessions, so the listing can be pivoted three
+ways without ever rendering 1,900 rows:
+
+| Group by | Shape |
+|---|---|
+| **By film** (default) | one card per film, with a relevant venue, distance and next times |
+| **By cinema** | one expandable card per venue, listing its films and sessions |
+| **By time** | the same film cards, split into morning / afternoon / evening / late night |
+
+**Today, at a glance.** Before the grouping, the current day opens with
+**Starting soon**: up to five films with a catchable session in the next two
+hours, ordered by start time (or by leave-by time once a place is set). Each row
+shows the time, venue, suburb and distance, with the time as the ticket link and
+the title as the film-page link. The list below is denser than the old card: a
+36x54 cover, a relevant venue (`Cinema Nova +2`, nearest when a place is set),
+scores, distance/drive and up to three start times — all of them when the film
+has three or fewer. Times are not hidden on a phone, and a session in the next
+hour is highlighted.
+
+A film page offers the same pivot: **by day** (day → venue), **by cinema**
+(venue → day), or **by time** (time of day → day → venue). The choice is a view
+preference, so it is remembered in `localStorage` and survives a reload. Opening
+a film from a day's time section carries that section into the page
+(`#/film/<key>?time=late-night`): only those times are listed, the heading names
+the section, and **Show all times** clears the range. Venues default to
+next-session order; once a place is set, a **Time / Distance** control reorders
+them and is remembered with the other view preferences.
+
+The time-of-day sections collapse: click a heading to fold that part of the day
+away, which makes "what is on after work" readable without scrolling past the
+morning. A film card opened from a section keeps that section's range when its
+arrow opens the film page. And a session after midnight belongs to the
+**previous** listing day — the 00:31 on the 27th is the 26th's Late night, still
+shown as `12:31am` — so a Friday evening out does not lose its midnight session
+to Saturday's page.
+
+**Sorting.** Beside the grouping control is a **Sort** menu: *Soonest* (the
+schedule), *Top rated*, *Title A–Z*, and *Nearest* once a location is set. Top
+rated averages whichever scores a film has, normalised to 0–1, so a film with
+only a Metascore still ranks sensibly; unrated films sort last. The choice is
+remembered too.
+
+**Poster grid and search.** A layout button beside Sort flips the day between
+the list and a responsive poster grid: three columns on a phone, up to eight on
+desktop. Each tile carries the cover, its scores and the next session, and opens
+the film page; grid/list is remembered with the grouping. Enter in the header
+search opens a full results page (`#/search/<query>`) instead of jumping to the
+first title: every match becomes a poster tile, ranked by match, with
+**Best match / Top rated / Title A–Z** sorting. The dropdown remains a six-item
+shortcut and ends with a **See all N results** row into the same grid. Search
+also matches the published listing title: `BFF26` finds *500 Miles*, and the
+suggestion says "listed as BFF26 500 Miles"; a real title match still ranks
+first. Those strings ship in the bundle's `aliases` map (bundle v3).
+
+**Filters.** Beyond accessible screenings, the bar separates the big chains
+from the independents: **Cinema chains** covers Hoyts, Village, Reading, Palace
+and IMAX, and **Independent cinemas** covers every other venue (including the
+suburban Metro and United brands). The chain dropdown narrows to the brands in
+the chosen half, so the two controls cannot contradict each other. The split is
+a derived `independent` tag baked into the bundle by the exporter, not a list
+duplicated in the browser. Two session-level filters cut the list down further:
+
+- **After** a time of day — `After 7pm` keeps only sessions that start at or
+  after 19:00, on whichever day you are looking at.
+- **Within** a drive time — `Within 30 min drive` keeps only sessions at venues
+  reachable in that many minutes by car, and only appears once a location is
+  set. It stays a car ceiling even when the PT estimate is shown, because a
+  second ceiling would double the control for one decision.
+
+"Leaves time to get there" becomes travel-aware when a place is set: it hides
+sessions starting sooner than the drive to the venue plus 20 minutes, not a flat
+20 minutes. Filters are in memory only; grouping and sort are persisted.
+
+## Location and travel time
+
+**"Near me"** takes either a typed suburb or address, or the browser's own
+location (`navigator.geolocation`, which needs HTTPS and your permission), then
+shows `1.6 km` with both estimates — `~4 min drive` and `~7 min PT` — on each
+film and next to every venue. Sort offers **Soonest by car** and **Soonest by
+PT** once a place is set, ordering films by the minute you would have to leave
+by under that mode; the two can disagree, because a tram is slower per kilometre
+but a better-connected venue can win. If location permission was already
+granted, the page reads a position on load without prompting, so distances
+appear immediately; a first-time visitor can tap **Near me** and gets the normal
+permission prompt. **Clear** opts out of the silent reacquire until you ask for a
+place again.
+
+Suburbs and landmarks resolve from a gazetteer shipped in the bundle; anything
+else is looked up through OpenStreetMap's Nominatim, which is the only request
+the page makes to a third party. Distances are great-circle; drive time divides
+by 22 km/h and PT by 18 km/h plus a 5-minute wait/egress allowance, matching
+`cinemelb.geo.SPEED_KMH` so the page and the CLI agree. Either estimate is also
+a link: tapping `~4 min drive` opens Google Maps directions to that venue by
+car, `~7 min PT` opens the same trip by transit, both in a new tab. The URL
+carries the venue's coordinates and no starting point, so Maps uses the
+reader's own location and the typed place never lands in a shared link. Typed
+places are remembered in `localStorage`; coordinates from the browser's location
+are kept in memory only and never written to disk.
+
+## Film pages and venues
+
+A film card expands to times and venues in place, and carries a small arrow to
+its own page. Venue lines show the name, suburb and distance with both travel
+estimates (a car and a tram icon, then `~N min drive` / `~M min PT`, each one a
+Maps directions link for that mode), with
+circular icon buttons for Directions, Tickets, Website and phone; the full
+street address is kept for the day-by-cinema card, where each venue appears
+once. Sessions are a two-column timetable — **Time | Format & screen** — and the
+time is the ticket link: its text is underlined and a ticket glyph sits beside
+it, so the action is visible before hovering. A session with no URL shows "At
+venue" instead of a dead button.
+
+## The cinemas index
+
+`#/cinemas`, linked as **Cinemas** in the header, is the venue directory: every
+venue in the build grouped by chain (Village, Hoyts, Palace, Reading, IMAX,
+ACMI, Metro, United) with the fourteen independents last, one card per venue
+carrying suburb, street address, up to four tags, the icon actions and the next
+session it sells. The day filters and the near bar hide there because they
+describe sessions, not venues.
+
+Each group heading shows the chain's own wordmark — Village, Hoyts and Reading
+publish a vector mark, inlined as path data in `app.js` and drawn in
+`currentColor` so one asset serves both themes. Palace publishes only a raster,
+IMAX Australia is an Event Cinemas white-label, ACMI's mark is an institution
+lockup, and Metro/United are single venues, so those five show their name as
+text instead of an invented badge. No logo file is requested, bundled or
+hotlinked.
+
+## Ratings and covers
+
+**Ratings.** IMDb, Rotten Tomatoes and Metacritic chips come from
+`data/ratings.json`, baked in at export time by `python -m cinemelb ratings`;
+the browser never calls a ratings API and holds no key. Scores are printed on
+the collapsed film card (`IMDb 7.5 · RT 83% · MC 55`) as well as in its
+expanded body and on the film page, so the Top rated sort has something visible
+to order by. A missing score is not rendered — never a dash or a zero — and
+each chip links to its source. See `docs/api-reference/` for the matching rules
+and the terms behind each source.
+
+**Covers.** Posters are resolved at build time by `python -m cinemelb posters`
+and cached in `data/posters.json`. Venue feeds were the original source, but
+Palace answers every `/poster/<name>` request with the same Palace Cinemas logo,
+so a third of the catalogue was wearing the house advert as a cover. The
+resolver asks IMDb's public search-suggestion endpoint and accepts only an
+exact normalised-title match, a near-exact match with a year within one, or a
+candidate whose id is the one the ratings pass already resolved. A film with no
+confident match keeps its venue poster when that poster is real, and otherwise
+gets a typographic tile in the UI. The image is requested at 300×444, so a
+cover costs ~16 KB and the full-size original is never downloaded.
+
+## Design system
+
+`SPEC.md` is the authoritative UI spec: constraints, data contracts, required
+states, acceptance criteria, decision log and phase plan. Visual values live in
+`cinemelb/web/tokens.json`; `scripts/build_tokens.py` writes the generated
+block at the top of `app.css` (run with `--check` to fail on drift).
+`components.json` is the component manifest; `cinemelb/web/gallery.html`
+renders those components by calling the app's own render functions through
+`window.CINEMELB.render` (serve the repo root and open
+`/cinemelb/web/gallery.html`). The verification ladder is
+`scripts/check_tokens.py --coverage --literals --motion`,
+`check_contrast.py`, `check_manifest.py`,
+`check_bundle.py --titles --against-db`, `check_budget.py dist`,
+`security_gate.py` (gitleaks + ruff + project invariants), then the unit suite.
+Structural questions use DOM/aria checks; screenshots are only for appearance
+questions.

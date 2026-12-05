@@ -35,6 +35,7 @@ try {
   .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
     gap: 16px 12px; }
   .g-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .g-travel { font-size: 11.5px; color: var(--text-3); }
   .g-planned { color: var(--text-3); font-size: 13px; font-style: italic; }
   @media (max-width: 640px) { .g-wrap { padding: 16px 12px 60px; } }
 </style>
@@ -134,10 +135,20 @@ try {
     <div class="g-stage" id="g-time-section"></div>
   </section>
 
+  <section class="g-section" id="travel-line" data-component="travel-line">
+    <h2>travel-line <code>#travel-line</code></h2>
+    <p class="g-note">The car and public-transport estimate as one pair: a drawn car
+      and tram, each followed by its figure and linked to Google Maps directions in
+      that mode. Car leads, PT follows; the icons are decorative over words that
+      already name the mode.</p>
+    <div class="g-stage"><div class="g-row" id="g-travel-line"></div></div>
+  </section>
+
   <section class="g-section" id="chain-badge" data-component="chain-badge">
     <h2>chain-badge <code>#chain-badge</code></h2>
-    <p class="g-note">Drawn monogram per chain; the hue comes from that chain's
-      <code>--brand-*</code> token. Decorative, so the neighbouring heading carries
+    <p class="g-note">The chain's own wordmark, inlined as path data and drawn in
+      <code>currentColor</code> so one asset serves both themes. Chains without a
+      mark fall back to their name. Decorative, so the neighbouring heading carries
       the name.</p>
     <div class="g-stage"><div class="g-row" id="g-chain-badge"></div></div>
   </section>
@@ -281,6 +292,20 @@ try {
           '<p class="g-planned">No catchable session in the next two hours.</p>';
       }
 
+      // Travel pair: three distances against a real venue, so the Maps link
+      // state is what the gallery shows (a missing venue would render spans).
+      var travelBox = document.getElementById('g-travel-line');
+      if (travelBox) {
+        var venue = 0;
+        for (var vi = 0; vi < S.cinemas.length; vi++) {
+          if (S.cinemas[vi][6] != null && S.cinemas[vi][7] != null) { venue = vi; break; }
+        }
+        travelBox.innerHTML = [0.85, 3.2, 11.6].map(function (km) {
+          return '<span class="g-travel">' + km + ' km \u2192 ' +
+            C.render.travelLine(km, venue) + '</span>';
+        }).join('');
+      }
+
       // Poster tiles: cover + fallback
       var tileBox = document.getElementById('g-poster-tile');
       if (tileBox) {
@@ -337,13 +362,12 @@ try {
       var timeBox = document.getElementById('g-time-section');
       if (timeBox) timeBox.innerHTML = C.render.dayByTime(rows);
 
-      // Chain badges, one per known chain plus the empty case.
+      // Chain badges: the three real wordmarks, then the name fallback.
       var badgeBox = document.getElementById('g-chain-badge');
       if (badgeBox) {
-        badgeBox.innerHTML = ['Village', 'Hoyts', 'Palace', 'Reading', 'IMAX',
-          'Acmi', 'Metro', 'United', ''].map(function (name) {
-          return C.render.chainBadge(name, name.charAt(0)) +
-            '<span class="g-note">' + (name || 'empty') + '</span>';
+        badgeBox.innerHTML = ['Village', 'Hoyts', 'Reading', 'Palace', ''].map(function (name) {
+          return '<span class="g-badge">' + C.render.chainBadge(name) +
+            '<span class="g-note">' + (name || 'no mark') + '</span></span>';
         }).join('');
       }
 
