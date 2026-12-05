@@ -365,14 +365,14 @@ def main() -> int:
                 check(all("sessions ahead" in n or "No sessions" in n
                           for n in cine["next"]),
                       f"{label} every venue names the sessions ahead ({len(cine['next'])})")
-                check(len(cine["badges"]) == 3,
-                      f"{label} the three chains with a wordmark are marked "
+                check(len(cine["badges"]) == 5,
+                      f"{label} every chain with a wordmark is marked "
                       f"({len(cine['badges'])} badges)")
                 check(all(b["hidden"] == "true" and b["box"] >= 20
                           for b in cine["badges"]),
                       f"{label} badges are decorative and drawn ({cine['badges'][:2]})")
                 check({b["chain"] for b in cine["badges"]} ==
-                      {"Village", "Hoyts", "Reading"},
+                      {"Village", "Hoyts", "Reading", "Palace", "Acmi"},
                       f"{label} the wordmark chains are inked "
                       f"({sorted({b['chain'] for b in cine['badges']})})")
                 cine_page.close()

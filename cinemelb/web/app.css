@@ -578,10 +578,27 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .poster-lg .poster-fallback { font-size: 30px; }
 
 .film-main { flex: 1 1 auto; min-width: 0; }
+.film-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.film-head .film-title { flex: 0 1 auto; min-width: 0; }
 .film-title {
   margin: 0;
   font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Popularity badges. Two small pills beside the title: an amber "Trending #N"
+   for the build's top five and a plain "New" for this week's openings. They
+   sit outside the meta line so a long title truncates rather than the badge. */
+.pbadges { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.pbadge {
+  font-size: 9.5px; font-weight: 680; line-height: 1.5;
+  text-transform: uppercase; letter-spacing: .05em;
+  padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+}
+.pbadge-trending { color: var(--accent-ink); background: var(--accent); }
+.pbadge-new {
+  color: var(--accent-2); border: 1px solid var(--accent-dim);
+  background: transparent;
 }
 .film-meta {
   margin: 1px 0 0;
@@ -781,8 +798,19 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
   flex: 0 0 auto;
   height: 15px; width: auto;
   display: block;
-  color: var(--text-2);
+  color: var(--text);
 }
+.chain-badge.is-mask {
+  width: 82px;
+  background: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
 .chain-badge.is-letter {
   min-width: 22px; height: 22px; padding: 0 5px;
   display: inline-grid; place-items: center;

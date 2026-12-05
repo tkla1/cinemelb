@@ -235,7 +235,7 @@ brotli, not measured — no brotli module installed and none to be added):
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
 | `data/bundle.json` (current v3 build) | 1,653,439 | 205.1 KB | 260 KB | 21% |
-| `app.js` | 129,720 | 38.1 KB | 100 KB | 62% |
+| `app.js` | 135,686 | 42.4 KB | 100 KB | 58% |
 | `app.css` (with generated tokens) | 38,650 | 8.5 KB | 12 KB | 29% |
 | `index.html` | 5,025 | 1.9 KB | 6 KB | 68% |
 | Font files | 0 | 0 | 0 | system stack only |
@@ -399,7 +399,7 @@ spinner.
 AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 100 KB gz, CSS <= 12 KB gz,
 HTML <= 6 KB gz.
   check: budget: uv run python scripts/check_budget.py dist
-  status: passing (bundle 205.1 KB, js 38.1 KB, css 8.5 KB, html 1.9 KB gz)
+  status: passing (bundle 205.2 KB, js 42.4 KB, css 8.5 KB, html 1.9 KB gz)
 
 AC-029 [must] A fresh export from the current database reports the same counts as the
 Store, whatever they are on the day: the bundle is the current database, not a frozen
@@ -565,14 +565,16 @@ own `document.title`, and the page never lists a past session.
   check: dom: uv run python tests/ui/layout.py  (cinemas case)
   status: passing (2026-12-05; 58 venues, 9 groups, no horizontal scroll at 320/390/1280)
 
-AC-050 [must] Each chain that publishes a wordmark shows **that wordmark**: Village,
-Hoyts and Reading render their own mark, inlined as SVG path data in `app.js`, drawn in
-`currentColor` so it follows the theme, `aria-hidden` because the adjacent heading carries
-the name in `.sr-only`. Chains without a mark (Palace, IMAX, ACMI, Metro, United) show
-their name as text rather than an invented badge. No third-party logo file is fetched at
-runtime, bundled into `dist/assets`, or linked from another origin.
+AC-050 [must] Each chain that publishes a mark shows **that mark**: Village, Hoyts,
+Reading and ACMI inline their own SVG path data in `app.js`, and Palace's own
+white-on-alpha PNG is used as a CSS mask, so all five are drawn in `currentColor` and
+follow the theme. Each is `aria-hidden`, with the chain name beside it in `.sr-only`.
+Chains with no usable mark (IMAX Melbourne is a Cloudflare-gated Event Cinemas
+white-label, Metro's logo is full-colour raster, United is a single venue) show their
+name as text rather than an invented badge. No third-party logo file is fetched at
+runtime, bundled into `dist/assets` as a separate file, or linked from another origin.
   check: dom: uv run python tests/ui/layout.py  (chain-badge case)
-  status: passing (2026-12-05; 3 wordmarks, theme ink, zero logo requests)
+  status: passing (2026-12-05; 5 wordmarks, theme ink, zero logo requests)
 ```
 ```
 
@@ -1306,11 +1308,14 @@ Decision:
   tall. One asset therefore serves both themes and no invented brand hue is asserted. This
   is why the eight `--brand-*` tokens from D-026 were **deleted**: tinting a real wordmark
   with a guessed colour is a worse misrepresentation than the monogram was.
-- **Chains without a usable mark keep their name as text.** Palace publishes only a 460x84
-  palette **PNG** (a raster we would have to ship and cannot recolour); IMAX Australia is an
-  Event Cinemas white-label with no IMAX mark of its own; ACMI's site mark is a 248x56
-  inline SVG that is an institution lockup, not a cinema wordmark; Metro and United are
-  single-venue brands. `chainBadge` returns `''` for these and the heading is plain text.
+- **Palace and ACMI were added in a second pass.** Palace publishes only a 460x84 palette
+  **PNG**, but it is white-on-alpha: that is exactly a CSS mask, so the downscaled 164x30
+  asset (3.1 KB gz, base64) becomes a `CHAIN_MASKS` entry whose ink is `currentColor` — no
+  invented colour, no raster recolouring, and it works in both themes. ACMI's 248x56
+  single-path mark is inlined for 553 B gz. IMAX Melbourne and United are behind Cloudflare
+  bot protection and publish no vector mark; Metro's mark is full-colour (182 palette hues),
+  so a mask is impossible and a bitmap would be 11 KB for one venue. Those three, plus the
+  independents, show their name as text.
 - The mark appears **once per group heading**, not on every venue row: fourteen repeated
   Village wordmarks down a 14-row list is noise, and the heading is where the brand actually
   labels a set. The visible heading becomes `.sr-only`-named so the wordmark carries the
@@ -1331,24 +1336,25 @@ Rejected:
   invented letter.
 
 Consequences: `app.js` grows by `CHAIN_LOGOS` (~15.6 KB raw / ~7.3 KB gz) plus the revised
-`chainBadge`; measured build is 129,720 raw / 38.1 KB gz, which is why D-031 raises the cap.
+`chainBadge`; measured build is 135,686 raw / 42.4 KB gz (three marks 38.1 KB, Palace's mask and
+ACMI's paths the rest), which is why D-031 raises the cap.
 Tokens drop 33 -> 25 (the eight `--brand-*` pairs go), so the manifest and gallery lose the
-per-chain colour story and AC-050 now asserts three wordmarks rather than eight tints.
+per-chain colour story and AC-050 now asserts five wordmarks rather than eight tints.
 `tests/ui/layout.py` expects exactly three badges, matching `{Village, Hoyts, Reading}`.
 
-Revisit if: Palace, IMAX, ACMI, Metro or United publish a vector wordmark we can inline, or a
+Revisit if: IMAX Melbourne, Metro or United publish a vector wordmark we can inline, or a
 chain objects to the inlining; then that chain's entry changes or is removed and its group
 heading returns to text.
 
 ### D-031 JS budget raised to 100 KB gz for inlined wordmarks (2026-12-05)
 
-Context: D-030 inlined three real wordmarks as path data, taking `app.js` from 29.9 KB gz to
-38.1 KB gz. That is 8.1 KB over D-027's 30 KB cap, and the paths are not compressible by
-rewriting code: they are the asset. The user set the ceiling directly — "Increase the app.js
+Context: D-030 inlined real wordmarks, taking `app.js` from 29.9 KB gz to 42.4 KB gz. That is
+12.4 KB over D-027's 30 KB cap, and the assets are not compressible by rewriting code: the
+paths and the Palace mask are the asset. The user set the ceiling directly — "Increase the app.js
 budget to 50kb", then "or maybe 100kb".
 
 Decision: raise the `app.js` cap to **100 KB gz**. Keep bundle (260), CSS (12) and HTML (6)
-unchanged. The measured build is 38.1 KB, so the cap is now a guard against runaway growth
+unchanged. The measured build is 42.4 KB, so the cap is now a guard against runaway growth
 rather than a binding ceiling; the binding constraints stay the bundle and the CSS.
 
 Rejected:
@@ -1382,7 +1388,7 @@ enough that a lower cap is again meaningful.
 | 14 (complete 2026-12-05) | Dual travel estimate (D-025): car + PT pair with icons on five surfaces, Soonest · car / Soonest · PT sort, one `travelBits` helper | AC-045,046,048 green via `tests/ui/layout.py` + `states.py`; both sort modes order and persist; budgets hold | Revert `travelBits`, the transit constant, the two sort branches and the travel-chip CSS; meta copy returns to drive-only |
 | 15 (complete 2026-12-05) | Venue index + chain marks (D-026, D-027, superseded by D-030/D-031): `#/cinemas` route with per-chain groups and independents last, `chainBadge` showing each chain's own inlined wordmark, header link, JS cap to 100 KB | AC-049,050 green via `tests/ui/layout.py` (390/1280); manifest 22 components / 25 tokens; budgets hold | Revert `renderCinemas`/`cinemaRow`/`chainBadge`/`CHAIN_LOGOS`, the `#/cinemas` route branch, the header link and the badge/index CSS; D-027 stays with the revert note |
 | 16 (complete 2026-12-05) | Travel estimates link to Maps (D-029): each of the car/PT figures becomes an anchor to `/maps/dir/?api=1` in its own mode, coordinate destination, no origin, venue threaded through `nearestOf` and every `travelBits` call site | AC-048 green via `tests/ui/layout.py` (link target/mode/destination/name); `travel-line` manifest updated; budgets hold | Revert `travelBit`'s link branch and the `a.travel` CSS; the pair returns to spans with no route or data change |
-| 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts and Reading inlined as SVG path data in `CHAIN_LOGOS`, drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to no mark; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (3 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 38.1/100 KB gz | Revert `CHAIN_LOGOS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
+| 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts, Reading and ACMI inlined as SVG path data in `CHAIN_LOGOS`, Palace's white-on-alpha PNG used as a CSS mask (`CHAIN_MASKS`), all drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to the chain name; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (5 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 42.4/100 KB gz | Revert `CHAIN_LOGOS`/`CHAIN_MASKS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.

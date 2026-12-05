@@ -190,13 +190,13 @@ carrying suburb, street address, up to four tags, the icon actions and the next
 session it sells. The day filters and the near bar hide there because they
 describe sessions, not venues.
 
-Each group heading shows the chain's own wordmark — Village, Hoyts and Reading
-publish a vector mark, inlined as path data in `app.js` and drawn in
-`currentColor` so one asset serves both themes. Palace publishes only a raster,
-IMAX Australia is an Event Cinemas white-label, ACMI's mark is an institution
-lockup, and Metro/United are single venues, so those five show their name as
-text instead of an invented badge. No logo file is requested, bundled or
-hotlinked.
+Each group heading shows the chain's own wordmark, drawn in `currentColor` so
+one asset serves both themes. Village, Hoyts, Reading and ACMI publish vector
+marks, inlined as path data in `app.js`; Palace's white-on-alpha PNG is used as
+a CSS mask, which tints it the same way. IMAX Melbourne and United sit behind
+Cloudflare bot protection with no vector mark, and Metro's logo is full-colour
+raster, so those three show their name as text instead of an invented badge.
+No logo file is requested, bundled or hotlinked.
 
 ## Ratings and covers
 

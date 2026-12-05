@@ -273,17 +273,19 @@ session it sells ("Next 7:30pm today · 412 sessions ahead", or "No sessions in
 this build"); the head reports the venue count and the sessions ahead through
 the last covered date. The day filters and near bar hide on that route.
 
-Chain marks are the chains' **own wordmarks**, inlined as SVG path data in
-`app.js` (`CHAIN_LOGOS`) and drawn in `currentColor` at 15px in the group
-heading, `aria-hidden` with the chain name in `.sr-only` text beside it. Village
-(196x18, one path), Hoyts (133x40 sprite symbol, ten paths) and Reading
-(111x31, two paths) have a mark; Palace publishes only a 460x84 raster, IMAX
-Australia is an Event Cinemas white-label, ACMI's mark is an institution
-lockup, and Metro/United are single venues — those five show their name as
-text. No request, no logo file in `dist/assets`, no export change. The eight
+Chain marks are the chains' **own wordmarks**, drawn in `currentColor` at 15px
+in the group heading, `aria-hidden` with the chain name in `.sr-only` text
+beside it. Four are inlined SVG path data (`CHAIN_LOGOS`): Village (196x18,
+one path), Hoyts (133x40, ten paths), Reading (111x31, two paths) and ACMI
+(248x56, one path). Palace publishes only a 460x84 white-on-alpha PNG, which
+is used as a CSS **mask** (`CHAIN_MASKS`, downscaled to 164x30, 3.1 KB gz) so
+its ink is `currentColor` too. IMAX Melbourne and United sit behind Cloudflare
+bot protection with no vector mark, and Metro's logo is full-colour raster, so
+those three show their name as text; the independents never had a mark. No
+request, no logo file in `dist/assets`, no export change. The eight
 `--brand-*` tokens from the first pass were deleted (tinting a real wordmark
 with a guessed hue misrepresents the brand), so the token set is back to 25.
-The paths took `app.js` to 38.1 KB gz, so the JS cap is now **100 KB gz**
+The marks took `app.js` to 42.4 KB gz, so the JS cap is now **100 KB gz**
 (D-031, at the user's direction); CSS is 8.5 of 12 KB and HTML 1.9 of 6 KB.
 
 **Village ticket links (2026-12-05).** Every Village session used to link to

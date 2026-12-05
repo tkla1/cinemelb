@@ -11,17 +11,54 @@
       "render": "window.CINEMELB.render.filmCard",
       "gallery": "cinemelb/web/gallery.html#film-card",
       "props": [
-        {"name": "filmIdx", "type": "int", "required": true},
-        {"name": "rows", "type": "int[]", "required": true, "description": "screening row indices"}
+        {
+          "name": "filmIdx",
+          "type": "int",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true,
+          "description": "screening row indices"
+        }
       ],
-      "states": ["collapsed", "expanded", "soon", "overflow", "no-score", "long-title",
-                 "time-scoped", "few-times", "venue-named", "mobile-times"],
-      "tokens": ["--card", "--line", "--radius", "--text", "--text-2", "--text-3",
-                 "--accent", "--accent-dim", "--score-imdb", "--score-rt", "--score-mc",
-                 "--focus-ring"],
-      "a11y": {"element": "details/summary", "heading": "h2", "focusVisible": true,
-               "keyboard": "native disclosure"},
-      "examples": ["gallery/film-card--collapsed", "gallery/film-card--expanded"],
+      "states": [
+        "collapsed",
+        "expanded",
+        "soon",
+        "overflow",
+        "no-score",
+        "long-title",
+        "time-scoped",
+        "few-times",
+        "venue-named",
+        "mobile-times"
+      ],
+      "tokens": [
+        "--card",
+        "--line",
+        "--radius",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-dim",
+        "--score-imdb",
+        "--score-rt",
+        "--score-mc",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "element": "details/summary",
+        "heading": "h2",
+        "focusVisible": true,
+        "keyboard": "native disclosure"
+      },
+      "examples": [
+        "gallery/film-card--collapsed",
+        "gallery/film-card--expanded"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -32,15 +69,43 @@
       "render": "window.CINEMELB.render.startingSoon",
       "gallery": "cinemelb/web/gallery.html#starting-soon",
       "props": [
-        {"name": "rows", "type": "int[]", "required": true},
-        {"name": "isToday", "type": "boolean", "required": true}
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        },
+        {
+          "name": "isToday",
+          "type": "boolean",
+          "required": true
+        }
       ],
-      "states": ["hidden-empty", "rows", "ticket-link", "no-url", "distance"],
-      "tokens": ["--panel", "--line", "--text", "--text-2", "--text-3",
-                 "--accent", "--accent-2", "--accent-dim", "--focus-ring"],
-      "a11y": {"element": "section/ol", "heading": "Starting soon",
-               "timeLink": "Tickets for <time> at <venue>, <day>"},
-      "examples": ["gallery/starting-soon--today"],
+      "states": [
+        "hidden-empty",
+        "rows",
+        "ticket-link",
+        "no-url",
+        "distance"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-2",
+        "--accent-dim",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "element": "section/ol",
+        "heading": "Starting soon",
+        "timeLink": "Tickets for <time> at <venue>, <day>"
+      },
+      "examples": [
+        "gallery/starting-soon--today"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -51,14 +116,45 @@
       "render": "window.CINEMELB.render.filmTile",
       "gallery": "cinemelb/web/gallery.html#poster-tile",
       "props": [
-        {"name": "filmIdx", "type": "filmRow", "required": true},
-        {"name": "rows", "type": "int[]", "required": true},
-        {"name": "sameDay", "type": "boolean", "required": false, "default": false}
+        {
+          "name": "filmIdx",
+          "type": "filmRow",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        },
+        {
+          "name": "sameDay",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
       ],
-      "states": ["cover", "fallback-initials", "no-scores", "next-not-today"],
-      "tokens": ["--bg-2", "--line", "--text", "--text-3", "--radius-sm"],
-      "a11y": {"element": "a", "name": "film title", "fallbackAriaHidden": true},
-      "examples": ["gallery/poster-tile--cover", "gallery/poster-tile--fallback"],
+      "states": [
+        "cover",
+        "fallback-initials",
+        "no-scores",
+        "next-not-today"
+      ],
+      "tokens": [
+        "--bg-2",
+        "--line",
+        "--text",
+        "--text-3",
+        "--radius-sm"
+      ],
+      "a11y": {
+        "element": "a",
+        "name": "film title",
+        "fallbackAriaHidden": true
+      },
+      "examples": [
+        "gallery/poster-tile--cover",
+        "gallery/poster-tile--fallback"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -68,11 +164,30 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.filmTile",
       "gallery": "cinemelb/web/gallery.html#poster-grid",
-      "props": [{"name": "rows", "type": "int[]", "required": true}],
-      "states": ["3-column-phone", "8-column-desktop", "empty"],
-      "tokens": ["--bg", "--text", "--radius"],
-      "a11y": {"element": "a per film", "name": "film title"},
-      "examples": ["gallery/poster-grid--today"],
+      "props": [
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        }
+      ],
+      "states": [
+        "3-column-phone",
+        "8-column-desktop",
+        "empty"
+      ],
+      "tokens": [
+        "--bg",
+        "--text",
+        "--radius"
+      ],
+      "a11y": {
+        "element": "a per film",
+        "name": "film title"
+      },
+      "examples": [
+        "gallery/poster-grid--today"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -82,12 +197,37 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.scoreChips",
       "gallery": "cinemelb/web/gallery.html#score-chip",
-      "props": [{"name": "film", "type": "filmRow", "required": true}],
-      "states": ["imdb-only", "metacritic-only", "all-sources", "none"],
-      "tokens": ["--bg-2", "--line", "--text", "--score-imdb", "--score-rt", "--score-mc"],
-      "a11y": {"element": "a", "labelPattern": "<source> <score> (opens <source>)",
-               "rel": "noopener noreferrer", "target": "_blank"},
-      "examples": ["gallery/score-chip--all", "gallery/score-chip--none"],
+      "props": [
+        {
+          "name": "film",
+          "type": "filmRow",
+          "required": true
+        }
+      ],
+      "states": [
+        "imdb-only",
+        "metacritic-only",
+        "all-sources",
+        "none"
+      ],
+      "tokens": [
+        "--bg-2",
+        "--line",
+        "--text",
+        "--score-imdb",
+        "--score-rt",
+        "--score-mc"
+      ],
+      "a11y": {
+        "element": "a",
+        "labelPattern": "<source> <score> (opens <source>)",
+        "rel": "noopener noreferrer",
+        "target": "_blank"
+      },
+      "examples": [
+        "gallery/score-chip--all",
+        "gallery/score-chip--none"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -97,17 +237,46 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.sessions",
       "gallery": "cinemelb/web/gallery.html#session-table",
-      "props": [{"name": "rows", "type": "int[]", "required": true}],
-      "states": ["linked", "glyph-cue", "no-url", "sold-out", "soon"],
-      "tokens": ["--card", "--card-2", "--line", "--line-2", "--text", "--text-2",
-                 "--text-3", "--accent", "--accent-2", "--accent-dim", "--warn",
-                 "--focus-ring"],
-      "a11y": {"element": "table", "caption": "Sessions at <venue> on <day>",
-               "headers": "Time, Format & screen",
-               "labelPattern": "Tickets for <time> at <venue>, <day>",
-               "visibleCue": "underlined time + ticket glyph (no text label)",
-               "soldOutLabel": "Sold out"},
-      "examples": ["gallery/session-table--linked", "gallery/session-table--sold-out"],
+      "props": [
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        }
+      ],
+      "states": [
+        "linked",
+        "glyph-cue",
+        "no-url",
+        "sold-out",
+        "soon"
+      ],
+      "tokens": [
+        "--card",
+        "--card-2",
+        "--line",
+        "--line-2",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-2",
+        "--accent-dim",
+        "--warn",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "element": "table",
+        "caption": "Sessions at <venue> on <day>",
+        "headers": "Time, Format & screen",
+        "labelPattern": "Tickets for <time> at <venue>, <day>",
+        "visibleCue": "underlined time + ticket glyph (no text label)",
+        "soldOutLabel": "Sold out"
+      },
+      "examples": [
+        "gallery/session-table--linked",
+        "gallery/session-table--sold-out"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -117,12 +286,37 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.rail",
       "gallery": "cinemelb/web/gallery.html#day-rail",
-      "props": [{"name": "current", "type": "isoDate|null", "required": false, "default": null}],
-      "states": ["idle", "hover", "focus-visible", "current"],
-      "tokens": ["--panel", "--line", "--text-2", "--accent", "--accent-ink",
-                 "--radius-sm", "--tap"],
-      "a11y": {"nav": "Choose a day", "current": "aria-current=date", "element": "a"},
-      "examples": ["gallery/day-rail--today"],
+      "props": [
+        {
+          "name": "current",
+          "type": "isoDate|null",
+          "required": false,
+          "default": null
+        }
+      ],
+      "states": [
+        "idle",
+        "hover",
+        "focus-visible",
+        "current"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text-2",
+        "--accent",
+        "--accent-ink",
+        "--radius-sm",
+        "--tap"
+      ],
+      "a11y": {
+        "nav": "Choose a day",
+        "current": "aria-current=date",
+        "element": "a"
+      },
+      "examples": [
+        "gallery/day-rail--today"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -132,14 +326,40 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.viewBar",
       "gallery": "cinemelb/web/gallery.html#view-bar",
-      "props": [{"name": "kind", "type": "day|film", "required": true}],
-      "states": ["by-film", "by-cinema", "by-time", "grid", "nearest-present",
-                 "cinema-sort-time", "cinema-sort-distance"],
-      "tokens": ["--panel", "--line", "--line-2", "--text-3", "--accent",
-                 "--accent-ink", "--radius-sm", "--focus-ring"],
-      "a11y": {"group": "Group sessions; Sort cinemas", "pressed": "aria-pressed",
-               "select": "Sort films"},
-      "examples": ["gallery/view-bar--day"],
+      "props": [
+        {
+          "name": "kind",
+          "type": "day|film",
+          "required": true
+        }
+      ],
+      "states": [
+        "by-film",
+        "by-cinema",
+        "by-time",
+        "grid",
+        "nearest-present",
+        "cinema-sort-time",
+        "cinema-sort-distance"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--line-2",
+        "--text-3",
+        "--accent",
+        "--accent-ink",
+        "--radius-sm",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "group": "Group sessions; Sort cinemas",
+        "pressed": "aria-pressed",
+        "select": "Sort films"
+      },
+      "examples": [
+        "gallery/view-bar--day"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -150,10 +370,29 @@
       "render": "window.CINEMELB.render.filters",
       "gallery": "cinemelb/web/gallery.html#filter-bar",
       "props": [],
-      "states": ["default", "active", "cinema-type", "place-set", "hidden-search"],
-      "tokens": ["--panel", "--line", "--text-2", "--accent", "--accent-dim", "--radius"],
-      "a11y": {"chip": "aria-pressed", "select": "native", "clear": "button"},
-      "examples": ["gallery/filter-bar--active"],
+      "states": [
+        "default",
+        "active",
+        "cinema-type",
+        "place-set",
+        "hidden-search"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text-2",
+        "--accent",
+        "--accent-dim",
+        "--radius"
+      ],
+      "a11y": {
+        "chip": "aria-pressed",
+        "select": "native",
+        "clear": "button"
+      },
+      "examples": [
+        "gallery/filter-bar--active"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -163,13 +402,39 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.suggest",
       "gallery": "cinemelb/web/gallery.html#search-suggest",
-      "props": [{"name": "query", "type": "string", "required": true}],
-      "states": ["closed", "open", "no-match", "keyboard-selected"],
-      "tokens": ["--card", "--card-2", "--line", "--text", "--text-3", "--accent-2",
-                 "--shadow", "--radius"],
-      "a11y": {"combobox": true, "listbox": "suggest", "activeDescendant": true,
-               "keys": "ArrowDown ArrowUp Enter Escape"},
-      "examples": ["gallery/search-suggest--open", "gallery/search-suggest--empty"],
+      "props": [
+        {
+          "name": "query",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "states": [
+        "closed",
+        "open",
+        "no-match",
+        "keyboard-selected"
+      ],
+      "tokens": [
+        "--card",
+        "--card-2",
+        "--line",
+        "--text",
+        "--text-3",
+        "--accent-2",
+        "--shadow",
+        "--radius"
+      ],
+      "a11y": {
+        "combobox": true,
+        "listbox": "suggest",
+        "activeDescendant": true,
+        "keys": "ArrowDown ArrowUp Enter Escape"
+      },
+      "examples": [
+        "gallery/search-suggest--open",
+        "gallery/search-suggest--empty"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -179,13 +444,38 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.venueBlocks",
       "gallery": "cinemelb/web/gallery.html#venue-block",
-      "props": [{"name": "rows", "type": "int[]", "required": true}],
-      "states": ["icon-actions", "distance", "no-meta", "time-table"],
-      "tokens": ["--text", "--text-2", "--text-3", "--card", "--line", "--line-2",
-                 "--accent", "--accent-dim", "--focus-ring"],
-      "a11y": {"name": "venue", "actions": "Directions, Tickets, Website, Call",
-               "address": "only on the day-by-cinema card"},
-      "examples": ["gallery/venue-block--set"],
+      "props": [
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        }
+      ],
+      "states": [
+        "icon-actions",
+        "distance",
+        "no-meta",
+        "time-table"
+      ],
+      "tokens": [
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--card",
+        "--line",
+        "--line-2",
+        "--accent",
+        "--accent-dim",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "name": "venue",
+        "actions": "Directions, Tickets, Website, Call",
+        "address": "only on the day-by-cinema card"
+      },
+      "examples": [
+        "gallery/venue-block--set"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -196,13 +486,38 @@
       "render": "window.CINEMELB.render.cinemaCard",
       "gallery": "cinemelb/web/gallery.html#cinema-card",
       "props": [
-        {"name": "cinemaIdx", "type": "int", "required": true},
-        {"name": "rows", "type": "int[]", "required": true}
+        {
+          "name": "cinemaIdx",
+          "type": "int",
+          "required": true
+        },
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        }
       ],
-      "states": ["collapsed", "expanded", "distance", "one-film"],
-      "tokens": ["--card", "--line", "--text", "--text-3", "--accent", "--radius"],
-      "a11y": {"element": "details/summary", "heading": "h2"},
-      "examples": ["gallery/cinema-card--today"],
+      "states": [
+        "collapsed",
+        "expanded",
+        "distance",
+        "one-film"
+      ],
+      "tokens": [
+        "--card",
+        "--line",
+        "--text",
+        "--text-3",
+        "--accent",
+        "--radius"
+      ],
+      "a11y": {
+        "element": "details/summary",
+        "heading": "h2"
+      },
+      "examples": [
+        "gallery/cinema-card--today"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -212,11 +527,30 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.dayByTime",
       "gallery": "cinemelb/web/gallery.html#time-section",
-      "props": [{"name": "rows", "type": "int[]", "required": true}],
-      "states": ["open", "collapsed", "empty-bucket-omitted"],
-      "tokens": ["--text", "--text-3", "--line"],
-      "a11y": {"element": "details/summary", "heading": "time of day"},
-      "examples": ["gallery/time-section--today"],
+      "props": [
+        {
+          "name": "rows",
+          "type": "int[]",
+          "required": true
+        }
+      ],
+      "states": [
+        "open",
+        "collapsed",
+        "empty-bucket-omitted"
+      ],
+      "tokens": [
+        "--text",
+        "--text-3",
+        "--line"
+      ],
+      "a11y": {
+        "element": "details/summary",
+        "heading": "time of day"
+      },
+      "examples": [
+        "gallery/time-section--today"
+      ],
       "since": "2026-11-26"
     },
     {
@@ -227,9 +561,24 @@
       "render": "planned",
       "gallery": "cinemelb/web/gallery.html#near-bar",
       "props": [],
-      "states": ["unset", "requesting", "set", "denied", "timeout"],
-      "tokens": ["--panel", "--line", "--text-2", "--accent", "--warn"],
-      "a11y": {"status": "aria-live=polite", "form": "search"},
+      "states": [
+        "unset",
+        "requesting",
+        "set",
+        "denied",
+        "timeout"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text-2",
+        "--accent",
+        "--warn"
+      ],
+      "a11y": {
+        "status": "aria-live=polite",
+        "form": "search"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -241,9 +590,21 @@
       "render": "planned",
       "gallery": "cinemelb/web/gallery.html#film-hero",
       "props": [],
-      "states": ["cover", "no-cover", "scores", "no-scores"],
-      "tokens": ["--text", "--text-2", "--text-3", "--radius"],
-      "a11y": {"heading": "h1"},
+      "states": [
+        "cover",
+        "no-cover",
+        "scores",
+        "no-scores"
+      ],
+      "tokens": [
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--radius"
+      ],
+      "a11y": {
+        "heading": "h1"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -255,9 +616,20 @@
       "render": "planned",
       "gallery": "cinemelb/web/gallery.html#empty-state",
       "props": [],
-      "states": ["no-sessions", "day-over", "filters-hid", "no-results"],
-      "tokens": ["--text-3", "--text-2", "--line"],
-      "a11y": {"heading": "h2"},
+      "states": [
+        "no-sessions",
+        "day-over",
+        "filters-hid",
+        "no-results"
+      ],
+      "tokens": [
+        "--text-3",
+        "--text-2",
+        "--line"
+      ],
+      "a11y": {
+        "heading": "h2"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -269,9 +641,19 @@
       "render": "planned",
       "gallery": "cinemelb/web/gallery.html#error-panel",
       "props": [],
-      "states": ["http-error", "wrong-content-type", "offline"],
-      "tokens": ["--warn", "--card", "--text-2"],
-      "a11y": {"heading": "h2"},
+      "states": [
+        "http-error",
+        "wrong-content-type",
+        "offline"
+      ],
+      "tokens": [
+        "--warn",
+        "--card",
+        "--text-2"
+      ],
+      "a11y": {
+        "heading": "h2"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -283,9 +665,17 @@
       "render": "static",
       "gallery": "cinemelb/web/gallery.html#loading",
       "props": [],
-      "states": ["first-paint"],
-      "tokens": ["--line-2", "--accent", "--text-3"],
-      "a11y": {"status": "text Loading showtimes…"},
+      "states": [
+        "first-paint"
+      ],
+      "tokens": [
+        "--line-2",
+        "--accent",
+        "--text-3"
+      ],
+      "a11y": {
+        "status": "text Loading showtimes…"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -297,10 +687,28 @@
       "render": "static",
       "gallery": "cinemelb/web/gallery.html#app-header",
       "props": [],
-      "states": ["default", "scrolled", "light", "dark", "narrow"],
-      "tokens": ["--bg", "--panel", "--line", "--text", "--accent", "--tap",
-                 "--wrap", "--header-h"],
-      "a11y": {"banner": true, "search": "combobox", "theme": "button"},
+      "states": [
+        "default",
+        "scrolled",
+        "light",
+        "dark",
+        "narrow"
+      ],
+      "tokens": [
+        "--bg",
+        "--panel",
+        "--line",
+        "--text",
+        "--accent",
+        "--tap",
+        "--wrap",
+        "--header-h"
+      ],
+      "a11y": {
+        "banner": true,
+        "search": "combobox",
+        "theme": "button"
+      },
       "examples": [],
       "since": "2026-11-26"
     },
@@ -311,13 +719,35 @@
       "source": "cinemelb/web/app.js",
       "render": "window.CINEMELB.render.cinemas",
       "gallery": "cinemelb/web/gallery.html#cinemas-page",
-      "props": [{"name": "main", "type": "HTMLElement", "required": true}],
-      "states": ["grouped-by-chain", "independent-last", "empty"],
-      "tokens": ["--card", "--line", "--text", "--text-2", "--text-3",
-                 "--accent", "--radius"],
-      "a11y": {"route": "#/cinemas", "heading": "h1 Cinemas, h2 per chain, h3 per venue",
-               "labelledby": "cg-<chain>"},
-      "examples": ["gallery/cinemas-page--all"],
+      "props": [
+        {
+          "name": "main",
+          "type": "HTMLElement",
+          "required": true
+        }
+      ],
+      "states": [
+        "grouped-by-chain",
+        "independent-last",
+        "empty"
+      ],
+      "tokens": [
+        "--card",
+        "--line",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--radius"
+      ],
+      "a11y": {
+        "route": "#/cinemas",
+        "heading": "h1 Cinemas, h2 per chain, h3 per venue",
+        "labelledby": "cg-<chain>"
+      },
+      "examples": [
+        "gallery/cinemas-page--all"
+      ],
       "since": "2026-12-05"
     },
     {
@@ -328,14 +758,34 @@
       "render": "window.CINEMELB.render.chainBadge",
       "gallery": "cinemelb/web/gallery.html#chain-badge",
       "props": [
-        {"name": "chain", "type": "string", "required": true},
-        {"name": "fallback", "type": "string", "required": false}
+        {
+          "name": "chain",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fallback",
+          "type": "string",
+          "required": false
+        }
       ],
-      "states": ["known-chain", "initial-fallback", "empty"],
-      "tokens": ["--text-2", "--bg-2", "--line-2"],
-      "a11y": {"aria": "aria-hidden, the adjacent heading carries the name",
-               "logo": "the chain's own wordmark, inlined; currentColor so it follows the theme"},
-      "examples": ["gallery/chain-badge--all"],
+      "states": [
+        "svg-wordmark",
+        "mask-wordmark",
+        "name-fallback"
+      ],
+      "tokens": [
+        "--text",
+        "--bg-2",
+        "--line-2"
+      ],
+      "a11y": {
+        "aria": "aria-hidden, the adjacent heading carries the name in .sr-only",
+        "logo": "each chain's own wordmark: SVG paths, or a white-on-alpha PNG used as a CSS mask; currentColor in both cases"
+      },
+      "examples": [
+        "gallery/chain-badge--all"
+      ],
       "since": "2026-12-05"
     },
     {
@@ -346,15 +796,36 @@
       "render": "window.CINEMELB.render.travelLine",
       "gallery": "cinemelb/web/gallery.html#travel-line",
       "props": [
-        {"name": "km", "type": "float|null", "required": true,
-         "description": "distance from the place to the venue; null renders nothing"},
-        {"name": "cinemaIdx", "type": "int|null", "required": false,
-         "description": "venue index; with coordinates each estimate links to Maps directions"}
+        {
+          "name": "km",
+          "type": "float|null",
+          "required": true,
+          "description": "distance from the place to the venue; null renders nothing"
+        },
+        {
+          "name": "cinemaIdx",
+          "type": "int|null",
+          "required": false,
+          "description": "venue index; with coordinates each estimate links to Maps directions"
+        }
       ],
-      "states": ["car-first", "pt-adds-wait", "linked-with-venue", "null-empty"],
-      "tokens": ["--text-3", "--accent", "--text"],
-      "a11y": {"aria": "icons are aria-hidden; each link's accessible name is its visible words plus the mode and venue"},
-      "examples": ["gallery/travel-line--three-distances"],
+      "states": [
+        "car-first",
+        "pt-adds-wait",
+        "linked-with-venue",
+        "null-empty"
+      ],
+      "tokens": [
+        "--text-3",
+        "--accent",
+        "--text"
+      ],
+      "a11y": {
+        "aria": "icons are aria-hidden; each link's accessible name is its visible words plus the mode and venue"
+      },
+      "examples": [
+        "gallery/travel-line--three-distances"
+      ],
       "since": "2026-12-05"
     }
   ]

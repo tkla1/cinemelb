@@ -146,10 +146,10 @@ try {
 
   <section class="g-section" id="chain-badge" data-component="chain-badge">
     <h2>chain-badge <code>#chain-badge</code></h2>
-    <p class="g-note">The chain's own wordmark, inlined as path data and drawn in
-      <code>currentColor</code> so one asset serves both themes. Chains without a
-      mark fall back to their name. Decorative, so the neighbouring heading carries
-      the name.</p>
+    <p class="g-note">The chain's own wordmark, drawn in <code>currentColor</code> so
+      one asset serves both themes: SVG paths, or a white-on-alpha PNG used as a CSS
+      mask. Chains without a mark show their name. Decorative, so the neighbouring
+      heading carries the name.</p>
     <div class="g-stage"><div class="g-row" id="g-chain-badge"></div></div>
   </section>
 
@@ -365,7 +365,7 @@ try {
       // Chain badges: the three real wordmarks, then the name fallback.
       var badgeBox = document.getElementById('g-chain-badge');
       if (badgeBox) {
-        badgeBox.innerHTML = ['Village', 'Hoyts', 'Reading', 'Palace', ''].map(function (name) {
+        badgeBox.innerHTML = ['Village', 'Hoyts', 'Reading', 'Palace', 'Acmi', 'IMAX', ''].map(function (name) {
           return '<span class="g-badge">' + C.render.chainBadge(name) +
             '<span class="g-note">' + (name || 'no mark') + '</span></span>';
         }).join('');
