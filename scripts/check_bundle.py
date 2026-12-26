@@ -28,6 +28,8 @@ def main() -> int:
     parser.add_argument("bundle", nargs="?", default="dist/data/bundle.json")
     parser.add_argument("--titles", action="store_true", help="reject programme prefixes")
     parser.add_argument("--against-db", action="store_true", help="compare with the SQLite store")
+    parser.add_argument("--coverage", metavar="STATUS_JSON",
+                        help="assert every active venue has screenings or is ok_empty")
     args = parser.parse_args()
 
     path = Path(args.bundle)
@@ -75,6 +77,47 @@ def main() -> int:
             ):
                 if expected != actual:
                     problems.append(f"{name}: database {expected} != bundle {actual}")
+
+    if args.coverage:
+        status_path = Path(args.coverage)
+        if not status_path.exists():
+            problems.append(f"coverage status not found: {status_path}")
+        else:
+            try:
+                status = json.loads(status_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                problems.append(f"coverage status unreadable: {exc}")
+                status = {}
+            registry_path = ROOT / "data" / "cinemas.json"
+            active_ids = [
+                r["id"] for r in json.loads(registry_path.read_text(encoding="utf-8"))
+                if r.get("active", True)
+            ]
+            db = ROOT / "data" / "cinemelb.sqlite3"
+            covered: set[int] = set()
+            for row in bundle.get("screenings", []):
+                if len(row) >= 4:
+                    covered.add(int(row[3]))
+            status_venues = status.get("venues") or {}
+            try:
+                with Store(db) as store:
+                    ordered = store.cinemas()
+                names = [row[0] for row in bundle.get("cinemas", [])]
+                idx = {c["id"]: i for i, c in enumerate(ordered)}
+                for cid in active_ids:
+                    i = idx.get(cid)
+                    if i is None or i >= len(names) or names[i] != ordered[i]["name"]:
+                        problems.append(f"coverage: venue {cid} missing from bundle cinemas")
+                        continue
+                    if i in covered:
+                        continue
+                    if (status_venues.get(cid) or {}).get("ok_empty"):
+                        continue
+                    problems.append(
+                        f"coverage: venue {cid} has no exported screenings and is not ok_empty"
+                    )
+            except Exception as exc:  # noqa: BLE001
+                problems.append(f"coverage check failed: {exc}")
 
     if problems:
         print("FAIL bundle")

@@ -263,8 +263,12 @@ def refresh(
     ctx: typer.Context,
     only: Optional[list[str]] = typer.Option(None, "--only", "-o",
                                              help="Suburb / venue id / name (repeatable)"),
+    only_id: Optional[list[str]] = typer.Option(None, "--only-id",
+                                                help="Exact venue id (repeatable)"),
     source: Optional[list[str]] = typer.Option(None, "--source", "-s",
                                                help="Adapter name (repeatable)"),
+    run_id: Optional[str] = typer.Option(None, "--run-id",
+                                         help="Identifier written to every scrape_runs row"),
     fresh: bool = typer.Option(False, "--fresh", help="Bypass the HTTP cache"),
 ) -> None:
     """Re-scrape session times into the local database."""
@@ -272,8 +276,8 @@ def refresh(
 
     console.print("[bold]Refreshing…[/bold]")
     report = do_refresh(
-        only=only, sources=source, fresh=fresh,
-        db_path=ctx.obj.get("db"),
+        only=only, only_id=only_id, sources=source, fresh=fresh,
+        db_path=ctx.obj.get("db"), run_id=run_id,
         progress=lambda v: console.print(
             f"  {'[green]ok[/green]' if v.ok else '[red]!![/red]'} "
             f"{v.cinema_id:<32} {v.screenings:>5} screenings"
@@ -939,6 +943,23 @@ def doctor(ctx: typer.Context) -> None:
         console.print(f"[yellow]unimplemented: {', '.join(missing)}[/yellow]")
 
 
+@app.command("availability")
+def availability_cmd(
+    ctx: typer.Context,
+    offline: bool = typer.Option(False, "--offline", help="Reuse cached availability without fetching"),
+) -> None:
+    """Refresh ticket availability for popular films and every IMAX session."""
+    from .availability import refresh_cache
+
+    store = _store(ctx)
+    cache = refresh_cache(store, fetch=not offline)
+    sessions = cache["sessions"]
+    known = sum(1 for e in sessions.values() if e.get("state") != "unknown")
+    console.print(
+        f"[bold]Availability[/bold] {known} observed of {len(sessions)} popular sessions"
+    )
+
+
 @app.command()
 def export(
     ctx: typer.Context,
@@ -967,6 +988,7 @@ def export(
         ratings=_ratings_for(store) if ratings else None,
         posters=_posters_for() if posters else None,
         buzz=_buzz() if buzz else None,
+        availability=_availability_for(),
     )
     path = write_site(bundle, out, force=force)
 
@@ -982,6 +1004,20 @@ def export(
         console.print(f"  ratings {counts.get('rated', 0)} of {counts['films']} films scored")
     if posters:
         console.print(f"  covers  {counts.get('posters', 0)} of {counts['films']} films")
+
+
+def _availability_for() -> dict | None:
+    """Fresh cached ticket availability, or None when the cache is absent/stale."""
+    from .availability import TTL_MINUTES, load_cache, prune
+
+    cache = load_cache()
+    if not cache.get("sessions"):
+        return None
+    fresh = prune(cache, ttl_minutes=TTL_MINUTES)
+    if not fresh["sessions"]:
+        return None
+    fresh["generated_at"] = cache.get("generated_at") or ""
+    return fresh
 
 
 def _ratings_for(store) -> dict[str, dict]:

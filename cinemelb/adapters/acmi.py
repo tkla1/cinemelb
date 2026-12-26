@@ -234,11 +234,11 @@ class AcmiAdapter(Adapter):
             page = http.get(PROGRAMME_URL)
             index = _event_index(_nuxt_payload(page.text))
         except Exception as exc:                                 # noqa: BLE001
-            return AdapterOutput(note=f"ACMI programme payload unreadable: {exc}")
+            return AdapterOutput(error=f"ACMI programme payload unreadable: {exc}")
 
         occurrences = index.get("rawOccurrences") or []
         if not occurrences:
-            return AdapterOutput(note="no rawOccurrences in ACMI payload")
+            return AdapterOutput(error="no rawOccurrences in ACMI payload")
 
         out = AdapterOutput()
         films: dict[str, Film] = {}
@@ -287,7 +287,7 @@ class AcmiAdapter(Adapter):
 
         out.films = list(films.values())
         if not out.screenings:
-            out.note = "ACMI payload held no Film occurrences"
+            out.error = "ACMI payload held no Film occurrences"
         return out
 
     # -- helpers -----------------------------------------------------------

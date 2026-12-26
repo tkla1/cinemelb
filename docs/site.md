@@ -62,10 +62,11 @@ and rows are sorted by date then minute so a day is a contiguous slice.
 The contract is versioned rather than back-compatible: a field change bumps
 `version`. `build_bundle` validates arity, indices, counts, aliases, badges and
 ranges before writing; a failure aborts the export rather than shipping a
-half-valid deploy. Current version is v4: v3's `aliases` map plus `trending`
-(film key → rank 1..5) and `new` (film keys opening this week), both precomputed
-by `cinemelb/buzz.py` so the browser carries no ranking code. `SPEC.md` §5 is the
-authoritative field contract.
+half-valid deploy. Current version is v5: v4 added `trending` (film key → rank
+1..15) and `new` (film keys opening this week), both precomputed by
+`cinemelb/buzz.py` so the browser carries no ranking code; v5 appends each
+screening's availability slot and `availability.rows` (D-037). `SPEC.md` §5 is
+the authoritative field contract.
 
 The UI reads that one file once and then works in memory: a day by day rail,
 accessible-screening, cinema-type and chain filters, per-film pages with every
@@ -95,8 +96,10 @@ has three or fewer. Times are not hidden on a phone, and a session in the next
 hour is highlighted.
 
 **Trending and New.** A film in the build's top five carries a **Trending #N**
-pill beside its title; one that opened this week carries **New**. Both are
-precomputed at export (bundle v4) from `cinemelb/buzz.py`: the rank is 75%
+pill beside its title; the export also ranks up to 15 films for the Trending
+page (`#/trending` lists all ranked cards, but only ranks 1..5 show pills on day
+cards, poster tiles and film pages). A film that opened this week carries **New**.
+Both are precomputed at export (bundle v4/v5) from `cinemelb/buzz.py`: the rank is 75%
 Melbourne demand — venue breadth and session density over the next seven days,
 at three or more venues — and 25% the Flicks Melbourne top ten; *New* is Flicks'
 hand-curated weekly new collection. Chain release dates fill in only when that
@@ -155,10 +158,19 @@ duplicated in the browser. Two session-level filters cut the list down further:
   reachable in that many minutes by car, and only appears once a location is
   set. It stays a car ceiling even when the PT estimate is shown, because a
   second ceiling would double the control for one decision.
+- **Genre** — a native select sourced from the genres already in the bundle's
+  film rows (case-insensitive exact match); it composes with the other filters
+  and Clear resets it to All genres.
 
 "Leaves time to get there" becomes travel-aware when a place is set: it hides
 sessions starting sooner than the drive to the venue plus 20 minutes, not a flat
 20 minutes. Filters are in memory only; grouping and sort are persisted.
+
+**Ticket availability.** Popular films and IMAX sessions carry live seat cues in
+the bundle. A collapsed day card names the earliest scarce session's exact venue
+and time (earliest front-only/accessible-only, otherwise earliest limited), so its
+badge matches that venue's expanded session row instead of showing the globally
+fewest seats at a different screening.
 
 ## Location and travel time
 

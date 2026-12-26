@@ -143,7 +143,7 @@ class ReadingAdapter(Adapter):
             venues = _venues(http, token)
         except Exception as exc:                                 # noqa: BLE001
             for result in out.values():
-                result.note = f"Reading API unavailable: {exc}"
+                result.error = f"Reading API unavailable: {exc}"
             return out
 
         for cinema in cinemas:
@@ -151,7 +151,7 @@ class ReadingAdapter(Adapter):
             try:
                 out[venue_id] = self._fetch_venue(cinema, http, token, venues)
             except Exception as exc:                             # noqa: BLE001
-                out[venue_id] = AdapterOutput(note=f"error: {exc}")
+                out[venue_id] = AdapterOutput(error=f"{exc}")
         return out
 
     # -- internals ---------------------------------------------------------
@@ -187,7 +187,7 @@ class ReadingAdapter(Adapter):
         venue_id = self.venue_id(cinema)
         slug = self._slug(cinema, venues)
         if not slug:
-            return AdapterOutput(note="no Reading cinema id in source_ids and no name match")
+            return AdapterOutput(error="no Reading cinema id in source_ids and no name match")
 
         payload = http.get_json(
             f"{BASE}/films",

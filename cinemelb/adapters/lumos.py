@@ -127,18 +127,18 @@ class LumosAdapter(Adapter):
         site_id = self.source_id(cinema)
         if not site_id:
             return AdapterOutput(
-                note="no United site id in source_ids; add {\"lumos\": \"1004\"} "
+                error="no United site id in source_ids; add {\"lumos\": \"1004\"} "
                      "to data/cinemas.json"
             )
 
         site = str(cinema.get("website") or "").rstrip("/")
         if not site:
-            return AdapterOutput(note="no website on record for this United venue")
+            return AdapterOutput(error="no website on record for this United venue")
 
         environment = self._environment(site, http)
         if not environment:
             return AdapterOutput(
-                note=f"could not read __NEXT_DATA__ environment from {site}"
+                error=f"could not read __NEXT_DATA__ environment from {site}"
             )
 
         try:
@@ -147,14 +147,14 @@ class LumosAdapter(Adapter):
             # A cached page can hold a token that expired while it sat on disk;
             # refresh the token and try the whole crawl once more.
             if exc.status not in (401, 403):
-                return AdapterOutput(note=f"united OCAPI failed: {exc}")
+                return AdapterOutput(error=f"united OCAPI failed: {exc}")
             environment = self._environment(site, http, force=True)
             if not environment:
-                return AdapterOutput(note="united gasToken could not be refreshed")
+                return AdapterOutput(error="united gasToken could not be refreshed")
             try:
                 return self._crawl(cinema_id, site_id, environment, http)
             except Exception as retry_exc:                       # noqa: BLE001
-                return AdapterOutput(note=f"united OCAPI failed: {retry_exc}")
+                return AdapterOutput(error=f"united OCAPI failed: {retry_exc}")
         except Exception as exc:                                 # noqa: BLE001
             return AdapterOutput(note=f"united OCAPI failed: {exc}")
 
@@ -299,13 +299,19 @@ class LumosAdapter(Adapter):
 
         out.films = list(films.values())
         if not out.screenings:
-            out.note = (
-                f"United site {site_id} dates {dates[0]}..{dates[-1]} held no "
-                f"showtimes" + (f" ({len(failures)} day(s) failed: {failures[0]})"
-                                if failures else "")
-            )
+            if failures:
+                out.error = (
+                    f"United site {site_id} dates {dates[0]}..{dates[-1]} held no "
+                    f"showtimes; {len(failures)} day(s) failed: {failures[0]}"
+                )
+                out.partial = True
+            else:
+                out.note = (
+                    f"United site {site_id} dates {dates[0]}..{dates[-1]} held no showtimes"
+                )
         elif failures:
             out.note = f"{len(failures)} day(s) could not be read: {failures[0]}"
+            out.partial = True
         return out
 
     @staticmethod

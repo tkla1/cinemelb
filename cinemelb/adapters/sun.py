@@ -133,7 +133,7 @@ class SunAdapter(Adapter):
 
         out.films = list(films.values())
         if not pages_read:
-            out.note = "could not read any wp-cinema day page"
+            out.error = "could not read any wp-cinema day page"
         elif not out.screenings:
             out.note = "wp-cinema day pages contained no bookable sessions"
         return out

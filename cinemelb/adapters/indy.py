@@ -134,11 +134,11 @@ class IndyAdapter(Adapter):
         site_id = self.source_id(cinema)
         if not site_id:
             return AdapterOutput(
-                note="no indy site id in source_ids; add {\"indy\": \"<numeric id>\"}"
+                error="no indy site id in source_ids; add {\"indy\": \"<numeric id>\"}"
                      " to data/cinemas.json"
             )
         if not site:
-            return AdapterOutput(note="no website on record for this indy-systems venue")
+            return AdapterOutput(error="no website on record for this indy-systems venue")
 
         headers = {
             "Accept": "application/json",
@@ -150,23 +150,23 @@ class IndyAdapter(Adapter):
             resp = http.post_json(ENDPOINT.format(site=site),
                                   {"query": SHOWINGS_QUERY}, headers=headers)
         except Exception as exc:                                # noqa: BLE001
-            return AdapterOutput(note=f"indy GraphQL unavailable: {exc}")
+            return AdapterOutput(error=f"indy GraphQL unavailable: {exc}")
 
         try:
             body = resp.json()
         except json.JSONDecodeError:
             return AdapterOutput(
-                note=f"indy GraphQL returned non-JSON (status {resp.status})"
+                error=f"indy GraphQL returned non-JSON (status {resp.status})"
             )
         if not isinstance(body, dict):
-            return AdapterOutput(note="indy GraphQL returned an unexpected payload")
+            return AdapterOutput(error="indy GraphQL returned an unexpected payload")
 
         # The platform wraps schema/transport problems in either shape; report
         # them verbatim rather than pretending the venue has no sessions.
         problem = body.get("error") or (body.get("errors") or [None])[0]
         if problem:
             message = problem.get("message_to_log") or problem.get("message") or str(problem)
-            return AdapterOutput(note=f"indy GraphQL error: {message}"[:300])
+            return AdapterOutput(error=f"indy GraphQL error: {message}"[:300])
 
         rows = (((body.get("data") or {}).get("showingsForDate") or {}).get("data")) or []
         if not rows:

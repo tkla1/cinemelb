@@ -173,6 +173,8 @@ def build_bundle(
     ratings: dict[str, dict] | None = None,
     posters: dict[str, dict] | None = None,
     buzz: dict[str, Any] | None = None,
+    imax: list[dict[str, Any]] | None = None,
+    availability: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Serialise the store into the index-table bundle the SPA consumes.
 
@@ -305,7 +307,7 @@ def build_bundle(
     # "trending" is a small key->rank map, "new" a key list. Both are derived
     # from evidence the static build already holds plus the Flicks cache, and
     # a missing cache degrades to pure Melbourne demand.
-    badges = buzz_collect(films, rows, buzz or {})
+    badges = buzz_collect(films, rows, buzz or {}, limit=15)
 
     # Published strings that differ from the cleaned title (programme prefixes,
     # venue spellings). Search matches them, so "BFF26" still finds the film it
@@ -321,8 +323,20 @@ def build_bundle(
         if values:
             aliases[f["key"]] = values
 
+    from .availability import bundle_rows as _avail_bundle_rows
+    from .imax import load_imax
+
+    imax_rows = load_imax(cinema_ids=cinema_ids) if imax is None else list(imax)
+    for venue in imax_rows:
+        if venue.get("cinema_id") not in cinema_index:
+            raise SystemExit(f"IMAX metadata references unknown cinema {venue.get('cinema_id')!r}")
+    avail_cache = availability or {}
+    avail_table, avail_slots = _avail_bundle_rows(
+        avail_cache, rows, cinema_index, film_index, date_index
+    )
+
     screening_rows: list[list[int]] = []
-    for r in rows:
+    for i, r in enumerate(rows):
         screening_rows.append([
             date_index[r["local_date"]],
             film_index[r["film_key"]],
@@ -333,6 +347,7 @@ def build_bundle(
             1 if r.get("sold_out") else 0,
             url_index.get(safe_href(r.get("ticket_url")), -1),
             screen_index[r.get("screen") or ""],
+            avail_slots[i],
         ])
 
     # Date first, then minute: a day's slice is contiguous and time-ordered.
@@ -352,7 +367,7 @@ def build_bundle(
     ]
 
     bundle: dict[str, Any] = {
-        "version": 4,
+        "version": 5,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "cinemas": len(cinemas),
@@ -366,11 +381,16 @@ def build_bundle(
         "cinemas": cinema_rows,
         "films": film_rows,
         "aliases": aliases,
-        # Popularity badges: rank 1..5 keyed by film key, and the week's
-        # openings. Both are small and precomputed; see cinemelb/buzz.py.
+        # Popularity badges: rank 1..15 keyed by film key (pills show top five),
+        # and the week's openings. Both are small and precomputed; see cinemelb/buzz.py.
         "trending": badges["trending"],
         "new": badges["new"],
         "screenings": screening_rows,
+        "imax": imax_rows,
+        "availability": {
+            "generated_at": str(avail_cache.get("generated_at") or "") if avail_table else "",
+            "rows": avail_table,
+        },
         "dates": dates,
         "formats": formats,
         "attrs": attr_sets,
@@ -384,7 +404,7 @@ def build_bundle(
 
 def _validate(bundle: dict[str, Any]) -> None:
     """Fail loudly on a dangling index rather than shipping a broken deploy."""
-    if bundle.get("version") != 4:
+    if bundle.get("version") != 5:
         raise SystemExit(f"unexpected bundle version {bundle.get('version')!r}")
     if not bundle.get("places"):
         raise SystemExit("bundle has no places table — the SPA cannot geocode")
@@ -435,8 +455,8 @@ def _validate(bundle: dict[str, Any]) -> None:
                 raise SystemExit(f"alias for {key!r} is longer than 160 characters")
 
     trending = bundle.get("trending")
-    if not isinstance(trending, dict) or len(trending) > 5:
-        raise SystemExit("bundle trending map is missing or longer than five")
+    if not isinstance(trending, dict) or len(trending) > 15:
+        raise SystemExit("bundle trending map is missing or longer than fifteen")
     if sorted(trending.values()) != list(range(1, len(trending) + 1)):
         raise SystemExit(f"trending ranks are not 1..N: {sorted(trending.values())}")
     for key in trending:
@@ -459,9 +479,19 @@ def _validate(bundle: dict[str, Any]) -> None:
         8: len(bundle["screens"]),
     }
     n_urls = len(bundle["urls"])
+    avail = bundle.get("availability")
+    if not isinstance(avail, dict) or not isinstance(avail.get("rows"), list):
+        raise SystemExit("bundle availability table is missing")
+    avail_rows = avail["rows"]
+    for i, entry in enumerate(avail_rows):
+        if (not isinstance(entry, list) or len(entry) != 2 or entry[0] not in (0, 1, 2, 3, 4)
+                or (entry[1] is not None and (not isinstance(entry[1], int) or entry[1] < 0))):
+            raise SystemExit(f"availability row {i} is invalid: {entry!r}")
     for i, row in enumerate(bundle["screenings"]):
-        if len(row) != 9:
-            raise SystemExit(f"screening row {i} has {len(row)} fields, expected 9")
+        if len(row) != 10:
+            raise SystemExit(f"screening row {i} has {len(row)} fields, expected 10")
+        if not -1 <= row[9] < len(avail_rows):
+            raise SystemExit(f"screening row {i} availability slot {row[9]} out of range")
         for pos, limit in limits.items():
             if not 0 <= row[pos] < limit:
                 raise SystemExit(
@@ -473,6 +503,18 @@ def _validate(bundle: dict[str, Any]) -> None:
             raise SystemExit(f"screening row {i} minute {row[2]} out of range")
         if row[6] not in (0, 1):
             raise SystemExit(f"screening row {i} sold flag {row[6]} is not 0/1")
+
+    imax_rows = bundle.get("imax")
+    if not isinstance(imax_rows, list):
+        raise SystemExit("bundle IMAX list is missing")
+    seen_imax: set[str] = set()
+    for venue in imax_rows:
+        if not isinstance(venue, dict):
+            raise SystemExit(f"IMAX venue entry is not an object: {venue!r}")
+        cid = venue.get("cinema_id")
+        if not isinstance(cid, str) or not cid or cid in seen_imax:
+            raise SystemExit(f"IMAX venue {cid!r} is missing or duplicated")
+        seen_imax.add(cid)
 
 
 #: Marker written into every site this tool builds.  Its presence is the only

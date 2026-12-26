@@ -109,17 +109,17 @@ class WaverleyAdapter(Adapter):
             host = self.source_id(cinema).strip().rstrip("/")
             site = host if host.startswith("http") else (f"https://{host}" if host else "")
         if not site:
-            return AdapterOutput(note="no website on record for this venue")
+            return AdapterOutput(error="no website on record for this venue")
 
         try:
             feed = http.get_json(PLAYING_NOW.format(site=site))
         except Exception as exc:                                 # noqa: BLE001
-            return AdapterOutput(note=f"playing-now feed unavailable: {exc}")
+            return AdapterOutput(error=f"playing-now feed unavailable: {exc}")
 
         movies = feed if isinstance(feed, list) else (feed.get("movies") or [])
         if not movies:
             return AdapterOutput(
-                note=f"{site}/api/movie/playing-now returned no films"
+                error=f"{site}/api/movie/playing-now returned no films"
             )
 
         out = AdapterOutput()

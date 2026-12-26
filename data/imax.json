@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "updated": "2026-12-26",
+  "note": "Melbourne IMAX venues. Unknown published specifications are null rather than estimated; confidence records how well each row is sourced.",
+  "venues": [
+    {
+      "cinema_id": "imax-melbourne",
+      "venue": "IMAX Melbourne",
+      "chain": "IMAX",
+      "suburb": "Carlton",
+      "opened": "1998",
+      "screen_width_m": 32.0,
+      "screen_height_m": 23.0,
+      "seats": 461,
+      "projection": "IMAX GT dual 4K laser and IMAX 15/70 film",
+      "laser": true,
+      "film_70mm": true,
+      "sound": "IMAX 12-channel sound",
+      "seating": "Stadium seating; 25 VIP seats",
+      "notes": "Largest IMAX screen in the Southern Hemisphere and one of the few venues that can still screen 15/70 film.",
+      "confidence": "official",
+      "sources": [
+        {"label": "IMAX Melbourne", "url": "https://www.imaxmelbourne.com.au/"},
+        {"label": "Wikipedia: IMAX Melbourne", "url": "https://en.wikipedia.org/wiki/IMAX_Melbourne"}
+      ]
+    },
+    {
+      "cinema_id": "hoyts-chadstone",
+      "venue": "Hoyts Chadstone IMAX",
+      "chain": "Hoyts",
+      "suburb": "Chadstone",
+      "opened": "2025-11",
+      "screen_width_m": null,
+      "screen_height_m": null,
+      "seats": null,
+      "projection": "IMAX with Laser (dual 4K laser projection)",
+      "laser": true,
+      "film_70mm": false,
+      "sound": "IMAX precision sound",
+      "seating": "Standard recliners and premium recliners",
+      "notes": "Opened in mid-November 2025 as part of the Chadstone expansion. Hoyts has not published the IMAX screen dimensions or seat count.",
+      "confidence": "reported",
+      "sources": [
+        {"label": "IF: Chadstone IMAX confirmation", "url": "https://if.com.au/hoyts-confirms-imax-screens-for-melbournes-chadstone-perths-carousel-sydneys-blacktown"},
+        {"label": "Hoyts IMAX", "url": "https://www.hoyts.com.au/imax"}
+      ]
+    },
+    {
+      "cinema_id": "hoyts-melbourne-central",
+      "venue": "Hoyts Melbourne Central IMAX",
+      "chain": "Hoyts",
+      "suburb": "Melbourne",
+      "opened": "2025-12",
+      "screen_width_m": null,
+      "screen_height_m": null,
+      "seats": null,
+      "projection": "IMAX with Laser (dual 4K laser projection)",
+      "laser": true,
+      "film_70mm": false,
+      "sound": "IMAX precision sound",
+      "seating": "Recliners",
+      "notes": "Opened in December 2025 inside HOYTS Melbourne Central, alongside LUX, D-BOX, SCREENX and the separate HOYTS APEX LED screen. Hoyts has not published the IMAX screen dimensions or seat count.",
+      "confidence": "reported",
+      "sources": [
+        {"label": "HOYTS Melbourne Central IMAX with Laser", "url": "https://newshub.medianet.com.au/2025/12/hoyts-melbourne-central-rolls-out-the-red-carpet-for-imax-with-laser/134226/"},
+        {"label": "Q Magazine: IMAX with Laser", "url": "https://qmagazine.media/cinema/experience-imax-with-laser/"}
+      ]
+    },
+    {
+      "cinema_id": "village-fountain-gate",
+      "venue": "Village Fountain Gate IMAX",
+      "chain": "Village",
+      "suburb": "Narre Warren",
+      "opened": "2025-11",
+      "screen_width_m": null,
+      "screen_height_m": null,
+      "seats": null,
+      "projection": "IMAX with Laser (dual 4K laser projection)",
+      "laser": true,
+      "film_70mm": false,
+      "sound": "IMAX precision sound",
+      "seating": "Stadium seating; IMAX Premium Pod",
+      "notes": "Opened in November 2025. Village has not published screen dimensions or seat count.",
+      "confidence": "reported",
+      "sources": [
+        {"label": "Melbourning: Fountain Gate IMAX opens", "url": "https://www.melbourning.com.au/2025/11/20/a-brand-new-imax-cinema-is-now-open-at-fountain-gate/"},
+        {"label": "IF: Fountain Gate IMAX", "url": "https://if.com.au/imax-screen-to-open-at-village-cinemas-fountain-gate/"}
+      ]
+    }
+  ]
+}

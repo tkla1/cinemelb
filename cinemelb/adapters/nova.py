@@ -58,10 +58,10 @@ class NovaAdapter(Adapter):
         try:
             home = http.get(site + "/")
         except Exception as exc:                                 # noqa: BLE001
-            return AdapterOutput(note=f"home page unavailable: {exc}")
+            return AdapterOutput(error=f"home page unavailable: {exc}")
         epochs = list(dict.fromkeys(_EPOCH.findall(home.text)))
         if not epochs:
-            return AdapterOutput(note="no films-by-date links on home page")
+            return AdapterOutput(error="no films-by-date links on home page")
 
         films: dict[str, Film] = {}
         for epoch in epochs:

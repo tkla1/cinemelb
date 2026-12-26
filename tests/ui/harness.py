@@ -44,6 +44,28 @@ def serve(directory: Path = DIST) -> tuple[ThreadingHTTPServer, str]:
     return server, f"http://127.0.0.1:{server.server_address[1]}/"
 
 
+def open_all_lazy(page) -> None:
+    """Open every lazy film disclosure, including groups created by opening parents."""
+    for _ in range(24):
+        state = page.evaluate(
+            "() => {"
+            " const closed = [...document.querySelectorAll('details[data-lazy-key]')]"
+            "   .filter(d => !d.open);"
+            " closed.forEach(d => { d.open = true; });"
+            " const empty = [...document.querySelectorAll("
+            "   'details[data-lazy-key][open] > [data-lazy-body]')]"
+            "   .filter(b => b.getAttribute('data-rendered') !== '1');"
+            " return {closed: closed.length, empty: empty.length};"
+            "}")
+        if state["closed"] == 0 and state["empty"] == 0:
+            return
+        page.wait_for_timeout(20)
+    page.wait_for_function(
+        "() => [...document.querySelectorAll("
+        "'details[data-lazy-key][open] > [data-lazy-body]')]"
+        ".every(b => b.getAttribute('data-rendered') === '1')")
+
+
 def load_bundle() -> dict:
     return json.loads((DIST / "data" / "bundle.json").read_text(encoding="utf-8"))
 

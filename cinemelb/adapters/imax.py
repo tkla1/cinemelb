@@ -204,11 +204,11 @@ class ImaxAdapter(Adapter):
             # 401/403 usually means "stale token", not "blocked".  Re-read the
             # page bypassing the cache and try once more.
             if exc.status not in (401, 403):
-                return AdapterOutput(note=f"IMAX OCAPI failed: {exc}")
+                return AdapterOutput(error=f"IMAX OCAPI failed: {exc}")
             try:
                 return self._crawl(cinema_id, site_id, http, force_token=True)
             except Exception as retry_exc:                       # noqa: BLE001
-                return AdapterOutput(note=f"IMAX OCAPI failed: {retry_exc}")
+                return AdapterOutput(error=f"IMAX OCAPI failed: {retry_exc}")
         except Exception as exc:                                 # noqa: BLE001
             return AdapterOutput(note=f"IMAX OCAPI failed: {exc}")
 
@@ -319,12 +319,17 @@ class ImaxAdapter(Adapter):
 
         out.films = list(films.values())
         if not out.screenings:
-            out.note = (
-                f"IMAX dates {dates[0]}..{dates[-1]} held no showtimes"
-                + (f" ({len(failures)} day(s) failed: {failures[0]})" if failures else "")
-            )
+            if failures:
+                out.error = (
+                    f"IMAX dates {dates[0]}..{dates[-1]} held no showtimes; "
+                    f"{len(failures)} day(s) failed: {failures[0]}"
+                )
+                out.partial = True
+            else:
+                out.note = f"IMAX dates {dates[0]}..{dates[-1]} held no showtimes"
         elif failures:
             out.note = f"{len(failures)} day(s) failed: {failures[0]}"
+            out.partial = True
         return out
 
     @staticmethod

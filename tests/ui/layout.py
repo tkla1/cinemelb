@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import sys
 from datetime import date, datetime, time
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
@@ -347,14 +348,15 @@ def main() -> int:
                 "   pills: pills.length, trendingPills: pills.filter(t => /^Trending #/.test(t)).length,"
                 "   newPills: pills.filter(t => t === 'New').length,"
                 "   inHead: inHead, titleClipped: titleClipped,"
-                "   ranks: rankKeys.map(k => S.trending[k]).sort(),"
+                "   ranks: rankKeys.map(k => S.trending[k])"
+                "     .sort((a, b) => a - b),"
                 "   scroll: document.documentElement.scrollWidth"
                 "     <= document.documentElement.clientWidth + 1}; }")
-            check(pop["trending"] == 5 and pop["fresh"] > 0,
-                  f"390px the build ships trending and new keys "
+            check(1 <= pop["trending"] <= 15 and pop["fresh"] > 0,
+                  f"390px the build ships trending (up to 15) and new keys "
                   f"({pop['trending']}, {pop['fresh']})")
-            check(pop["ranks"] == [1, 2, 3, 4, 5],
-                  f"390px ranks are a gapless 1..5 ({pop['ranks']})")
+            check(pop["ranks"] == list(range(1, pop["trending"] + 1)),
+                  f"390px ranks are a gapless 1..N with N<=15 ({pop['ranks']})")
             check(pop["trendingPills"] >= 1 and pop["newPills"] >= 1,
                   f"390px both pill kinds render as text "
                   f"({pop['trendingPills']} trending, {pop['newPills']} new)")
@@ -635,6 +637,73 @@ def main() -> int:
                   and "pt" not in after_clear["options"],
                   f"clearing the place removes the travel sorts ({after_clear['options']})")
             travel_ctx.close()
+
+            # D-042 / AC-059 / AC-060: every route fits at 320/390/1280, the
+            # new pages carry their exact title/h1 and hide the day chrome,
+            # and focus lands on the h1 after in-app navigation.
+            route_cases = [
+                ("#/", None, None, "Today", False),
+                ("#/day/" + bundle["dates"][1], None, None, "Today", False),
+                ("#/film/" + quote(film[0]), None, None, "Today", False),
+                ("#/search/dune", None, None, "Today", False),
+                ("#/trending", "Trending in Melbourne \u2014 cinemelb",
+                 "Trending in Melbourne", "Trending", True),
+                ("#/trending?view=new", "Trending in Melbourne \u2014 cinemelb",
+                 "Trending in Melbourne", "Trending", True),
+                ("#/trending?view=all", "Trending in Melbourne \u2014 cinemelb",
+                 "Trending in Melbourne", "Trending", True),
+                ("#/stats", "Melbourne cinema stats \u2014 cinemelb",
+                 "Melbourne cinema stats", "Stats", True),
+                ("#/stats?window=30d", "Melbourne cinema stats \u2014 cinemelb",
+                 "Melbourne cinema stats", "Stats", True),
+                ("#/stats?window=all", "Melbourne cinema stats \u2014 cinemelb",
+                 "Melbourne cinema stats", "Stats", True),
+                ("#/cinemas", None, None, "Cinemas", False),
+                ("#/imax", None, None, "IMAX", False),
+            ]
+            routes_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            routes_page = routes_ctx.new_page()
+            routes_page.clock.install(time=fixed)
+            routes_page.goto(base + "#/imax", wait_until="networkidle")
+            routes_page.wait_for_selector("#main h1")
+            for width, height, label in ((320, 800, "320px"), (390, 844, "phone"),
+                                         (1280, 800, "desktop")):
+                routes_page.set_viewport_size({"width": width, "height": height})
+                for hash_, exp_title, exp_h1, nav_label, hidden_chrome in route_cases:
+                    routes_page.evaluate("h => { location.hash = h; }", hash_)
+                    routes_page.wait_for_timeout(60)
+                    routes_page.wait_for_selector("#main h1")
+                    data = routes_page.evaluate(
+                        "() => { const main = document.getElementById('main');"
+                        " const h1 = main.querySelector('h1');"
+                        " const vis = sel => { const el = document.querySelector(sel);"
+                        "   return !!(el && el.getClientRects().length); };"
+                        " const active = document.activeElement;"
+                        " return {doc: document.documentElement.scrollWidth,"
+                        "   client: document.documentElement.clientWidth,"
+                        "   title: document.title, h1: h1 ? h1.textContent.trim() : '',"
+                        "   focus: active ? {tag: active.tagName, isH1: active === h1,"
+                        "     text: active.textContent.trim()} : null,"
+                        "   nav: document.querySelector('#page-nav [aria-current=\"page\"]')"
+                        "     ?.textContent.trim() || '',"
+                        "   navCount: document.querySelectorAll('#page-nav a').length,"
+                        "   rail: vis('#rail'), filters: vis('#filters'),"
+                        "   nearbar: vis('#nearbar')}; }")
+                    check(data["doc"] <= data["client"] + 1,
+                          f"{label} {hash_}: no horizontal scroll ({data['doc']} <= {data['client']})")
+                    check(bool(data["title"]) and (exp_title is None or data["title"] == exp_title),
+                          f"{label} {hash_}: title is exact ({data['title']!r})")
+                    check(bool(data["h1"]) and (exp_h1 is None or data["h1"] == exp_h1),
+                          f"{label} {hash_}: h1 is exact ({data['h1']!r})")
+                    check(data["nav"] == nav_label and data["navCount"] == 5,
+                          f"{label} {hash_}: nav marks {nav_label} ({data['nav']!r}, {data['navCount']} links)")
+                    check(data["focus"] and data["focus"]["isH1"]
+                          and data["focus"]["text"] == data["h1"],
+                          f"{label} {hash_}: focus lands on h1 ({data['focus']})")
+                    if hidden_chrome:
+                        check(not data["rail"] and not data["filters"] and not data["nearbar"],
+                              f"{label} {hash_}: day chrome hidden ({data['rail']}, {data['filters']}, {data['nearbar']})")
+            routes_ctx.close()
 
             prompt_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
             prompt_page = prompt_ctx.new_page()

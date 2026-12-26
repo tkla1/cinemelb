@@ -106,6 +106,17 @@ class TestTrending(unittest.TestCase):
         ranks = buzz.trending(self.rows, self.films, {}, today=TODAY)
         self.assertEqual(sorted(ranks.values()), list(range(1, len(ranks) + 1)))
 
+    def test_limit_fifteen_ranks_and_collect_forwards_it(self):
+        films = [film(f"f{i}", f"Film {i}") for i in range(16)]
+        rows = [screening(f"f{i}", f"c{c}", TODAY)
+                for i in range(16) for c in range(3)]
+        ranks = buzz.trending(rows, films, {}, today=TODAY, limit=15)
+        self.assertEqual(len(ranks), 15)
+        self.assertEqual(sorted(ranks.values()), list(range(1, 16)))
+        out = buzz.collect(films, rows, {}, today=TODAY, limit=15)
+        self.assertEqual(len(out["trending"]), 15)
+        self.assertEqual(sorted(out["trending"].values()), list(range(1, 16)))
+
 
 class TestNew(unittest.TestCase):
     def test_flicks_collection_marks_new(self):

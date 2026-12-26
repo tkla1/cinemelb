@@ -87,7 +87,7 @@ class MovingStoryAdapter(Adapter):
     def fetch(self, cinema: dict, http: Http) -> AdapterOutput:
         site = (cinema.get("website") or "").rstrip("/")
         if not site:
-            return AdapterOutput(note="no website on record")
+            return AdapterOutput(error="no website on record")
 
         today = date.today()
         out = AdapterOutput()
@@ -98,7 +98,7 @@ class MovingStoryAdapter(Adapter):
         try:
             first = http.get(f"{site}/now-showing/{today.isoformat()}")
         except Exception as exc:  # noqa: BLE001
-            return AdapterOutput(note=f"date page fetch failed: {exc}")
+            return AdapterOutput(error=f"date page fetch failed: {exc}")
 
         dates = sorted(set(_DAY_LINK.findall(first.text)))
         # The tab strip often omits today once every session has started, so

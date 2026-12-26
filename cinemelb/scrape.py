@@ -123,6 +123,7 @@ def to_cinema(row: dict) -> Cinema:
 def refresh(
     *,
     only: list[str] | None = None,
+    only_id: list[str] | None = None,
     sources: list[str] | None = None,
     registry_path: Path | None = None,
     db_path: Path | str | None = None,
@@ -130,9 +131,11 @@ def refresh(
     fresh: bool = False,
     prune: bool = True,
     progress=None,
+    run_id: str | None = None,
 ) -> RefreshReport:
     """Fetch sessions for every (selected) venue and write them to the store."""
     started = datetime.now(timezone.utc)
+    run_id = run_id or started.isoformat()
     # ``all_rows`` includes inactive venues so the store's ``active`` flag stays
     # in sync with the registry; ``rows`` is what actually gets scraped.
     all_rows = load_registry(registry_path, include_inactive=True)
@@ -149,8 +152,12 @@ def refresh(
             return any(w.lower() in h or h in w.lower() for w in only for h in haystack if h)
 
         rows = [r for r in rows if matches(r)]
+    if only_id:
+        wanted = {x.strip().lower() for x in only_id if x.strip()}
+        rows = [r for r in rows if r["id"].lower() in wanted]
     if sources:
         rows = [r for r in rows if r.get("source") in set(sources)]
+    selected = bool(only or only_id or sources)
 
     by_source: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
@@ -195,7 +202,7 @@ def refresh(
             if results is None:
                 for row in group:
                     report.venues.append(VenueReport(row["id"], source, False, note=err))
-                    store.log_run(source=source, cinema_id=row["id"], ok=False, detail=err)
+                    store.log_run(source=source, cinema_id=row["id"], ok=False, detail=err, run_id=run_id)
                 continue
 
             # one shared film catalogue per platform call
@@ -212,10 +219,10 @@ def refresh(
                 if out is None:
                     note = "adapter returned nothing for this venue"
                     report.venues.append(VenueReport(cid, source, False, note=note))
-                    store.log_run(source=source, cinema_id=cid, ok=False, detail=note)
+                    store.log_run(source=source, cinema_id=cid, ok=False, detail=note, run_id=run_id)
                     continue
 
-                ok = bool(out.screenings) or not out.note
+                ok = not out.error
                 if out.screenings:
                     # Some feeds list a session twice (e.g. once per sales
                     # channel).  Collapse identical rows rather than showing
@@ -250,9 +257,12 @@ def refresh(
                         seconds=round(elapsed / max(1, len(group)), 2),
                     )
                 )
+                detail = out.error if out.error else out.note
+                if out.error and out.note and out.note not in out.error:
+                    detail = f"{out.error}; note: {out.note}"
                 store.log_run(
-                    source=source, cinema_id=cid, ok=ok, detail=out.note,
-                    n_screenings=len(out.screenings),
+                    source=source, cinema_id=cid, ok=ok, detail=detail,
+                    n_screenings=len(out.screenings), run_id=run_id,
                 )
                 if progress:
                     progress(report.venues[-1])
@@ -265,7 +275,7 @@ def refresh(
             # only safe once every venue has been revisited; a partial refresh
             # would otherwise delete films whose screenings come from the
             # platforms that were skipped this time
-            if not only and not sources:
+            if not selected:
                 store.prune_orphan_films()
 
     return report

@@ -11,8 +11,13 @@ scripts/harvest_registry.py   → data/cinemas.json     (where venues are)
 scripts/enrich_registry.py    → data/cinemas.json     (what platforms call them)
 cinemelb refresh              → data/cinemelb.sqlite3 (what's on)
 cinemelb buzz                 → data/buzz.json        (Flicks chart + new week)
+cinemelb availability         → data/availability.json (seat states for popular films and every IMAX session)
 cinemelb <query>              → answers
 ```
+
+Curated static metadata lives in git beside the generated data: `data/imax.json`
+is the hand-verified Melbourne IMAX venue guide (specs, confidence, sources),
+validated by `cinemelb/imax.py` and exported as bundle key `imax`.
 
 **`data/cinemas.json`** is the master venue registry: name, address, suburb,
 postcode, lat/lon, phone, website, tags, and which adapter owns the venue plus
@@ -173,6 +178,36 @@ listing programme prefixes (`BFF26 Parky`, `JIFF: …`, `Cult Classix: …`,
 automatically; the command exists so a database can be corrected without
 re-scraping.
 
+### `availability` — ticket availability for popular films and every IMAX session
+
+```bash
+python -m cinemelb availability                  # refresh cache, then report
+python -m cinemelb availability --offline        # use cache only
+```
+
+`cinemelb/availability.py` picks up to 12 films in the next three days that
+screen at two or more venues, plus every upcoming IMAX session (there are only
+a few hundred, and they sell out fastest). It queries seat maps on supported
+sources (Village public index, Hoyts ticket seat map, IMAX OCAPI
+seat-availability), and caches results in `data/availability.json` keyed by
+`cinema_id|film_key|local_date|HH:MM`. States are available (0), limited ≤ 12
+seats or under 8% left (1), front rows only (2), sold out (3), accessible seats
+only (4); unknown is omitted and never guessed. Where a provider exposes seat
+types (Hoyts `typeId: wheelchair`/companion; IMAX OCAPI seat-layout endpoint
+`type: Wheelchair`/`Companion`), wheelchair/companion spaces are kept out of
+ordinary seat counts: if only those remain the session is accessible seats only,
+not generally available or sold out. Village's public index does not expose
+seat types, so it cannot report accessible-only. A failed provider fetch leaves
+its rows unknown and keeps any still-fresh prior entry. Front rows are Hoyts
+rows A/B and IMAX seatId rows 1–2 when the provider returns a seat map; IMAX
+future showtimes that only publish summary counts can still be classified by
+remaining seats but cannot split accessible or front-only. IMAX OCAPI calls are paced
+at 1.5 seconds and back off on 429
+because the host allows roughly 50 requests per rolling minute. Cache entries
+expire after 90 minutes; the same 90-minute TTL caps reuse after a failed fetch.
+`refresh` and `export` include availability when the cache exists; the hourly
+CI workflow refreshes it.
+
 ### `serve` — a read-only web page
 
 ```bash
@@ -240,6 +275,32 @@ no confident match keep their venue's poster if it is real (Palace's
 `/poster/` endpoint is always its logo, so it is treated as a placeholder), and
 otherwise render a typographic tile. Cached URLs are requested at 300×444 from
 the IMDb image CDN, roughly 16 KB per cover.
+
+## Automation (GitHub Actions)
+
+Two workflows keep **https://melb.mov** current without a local machine:
+
+- **`.github/workflows/refresh.yml`** (daily 07:15 Melbourne, plus Friday and
+  Saturday 16:00 for weekend listings) scrapes all venues with a single
+  `run_id`, retries failed venues once, gates coverage (every active venue
+  attempted, no missing programme, non-zero sessions, no emptied programme),
+  refreshes ratings/posters/availability, exports,
+  runs the T1 checks, deploys with pinned Wrangler 4.166.0, and writes
+  `data/refresh-status.json` from the write-scoped `record` job.
+- **`.github/workflows/availability.yml`** (hourly 11:00–23:00 Melbourne) shares
+  concurrency group `refresh`, restores the refresh state cache read-only plus
+  its own `data/availability.json` cache, runs `cinemelb availability`,
+  re-exports from cached scrape state, and runs the same checks. It never
+  writes the refresh cache or status file. `scripts/check_noop.py` compares the
+  canonical bundle (all keys except top-level `generated`) and skips the deploy
+  when nothing changed; `scripts/check_live.py` checks the deployed hashes.
+
+Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
+full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare
+secrets are mapped only on the deploy step. See `docs/security-design.md` §10 for
+the trust boundary, and `SPEC.md` D-035/D-037 for the rationale. `scripts/
+refresh_status.py` writes UTC `Z` timestamps; `scripts/security_gate.py`
+publishes its outcome through `GITHUB_OUTPUT` for workflow branching.
 
 ## Adding a venue or platform
 

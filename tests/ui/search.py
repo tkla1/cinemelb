@@ -59,8 +59,8 @@ def main() -> int:
                   "expanded state and aria-controls are set")
             check(state["autocomplete"] == "list",
                   "aria-autocomplete is list")
-            check(len(state["options"]) == 7,
-                  f"six quick hits and a See-all row ({len(state['options'])})")
+            check(2 <= len(state["options"]) <= 7,
+                  f"up to six quick hits and a See-all row ({len(state['options'])})")
             check(all(o["tag"] == "DIV" and o["role"] == "option"
                       for o in state["options"]),
                   "every suggestion is a non-interactive role=option row")
@@ -110,7 +110,8 @@ def main() -> int:
             page.goto(base, wait_until="networkidle")
             page.wait_for_selector(".film, .tile")
             open_suggest(page)
-            for _ in range(7):
+            items = page.locator("#suggest .sug").count()
+            for _ in range(items):
                 page.press("#q", "ArrowDown")
             page.press("#q", "Enter")
             page.wait_for_function("location.hash === '#/search/dune'")

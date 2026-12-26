@@ -89,7 +89,7 @@ class HoytsAdapter(Adapter):
             by_vista, films = _movie_metadata(http)
         except Exception as exc:                                 # noqa: BLE001
             for o in out.values():
-                o.note = f"movies fetch failed: {exc}"
+                o.error = f"movies fetch failed: {exc}"
             return out
         for o in out.values():
             o.films.extend(films)
@@ -98,7 +98,7 @@ class HoytsAdapter(Adapter):
             sessions = http.get_json(f"{BASE}/sessions")
         except Exception as exc:                                 # noqa: BLE001
             for o in out.values():
-                o.note = f"sessions fetch failed: {exc}"
+                o.error = f"sessions fetch failed: {exc}"
             return out
 
         for s in sessions:

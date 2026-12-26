@@ -171,12 +171,12 @@ class VillageAdapter(Adapter):
             out = results[venue_id]
             cinema_id = self.source_id(cinema, "village")
             if not cinema_id:
-                out.note = "no village cinema id in source_ids"
+                out.error = "no village cinema id in source_ids"
                 continue
             try:
                 hits = _cinema_hits(http, cinema_id)
             except Exception as exc:                             # noqa: BLE001
-                out.note = f"session query failed: {exc}"
+                out.error = f"session query failed: {exc}"
                 continue
             self._collect(hits, venue_id, cinema_id, out)
         return results

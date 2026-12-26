@@ -68,7 +68,7 @@ class PalaceAdapter(Adapter):
         ids = cinema.get("source_ids") or {}
         slug = ids.get("palace_slug") or cinema.get("flicks_slug") or ""
         if not slug:
-            return AdapterOutput(note="no palace slug in source_ids")
+            return AdapterOutput(error="no palace slug in source_ids")
 
         build = _build_id(http)
         url = f"{BASE}/_next/data/{build}/cinemas/{slug}.json"

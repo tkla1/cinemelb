@@ -158,12 +158,13 @@ try {
   <section class="g-section" id="popularity-badges" data-component="popularity-badges">
     <h2>popularity-badges <code>#popularity-badges</code></h2>
     <p class="g-note">Two pills beside a film title. <strong>Trending #N</strong> is
-      the build's top five: 75% Melbourne demand (venue breadth and session density
-      over the next week) and 25% the Flicks Melbourne top ten. <strong>New</strong>
-      marks this week's openings from the Flicks new-this-week collection; chain
-      release dates are a fallback only, because a booking date also dates revivals.
-      Both are precomputed at export; a film with neither shows
-      no pills.</p>
+      the build's top five (of up to 15 ranked films): 75% Melbourne demand (venue
+      breadth and session density over the next week) and 25% the Flicks Melbourne
+      top ten. Ranks 6..15 appear on <code>#/trending</code> without a pill.
+      <strong>New</strong> marks this week's openings from the Flicks new-this-week
+      collection; chain release dates are a fallback only, because a booking date
+      also dates revivals. Both are precomputed at export; a film with neither
+      shows no pills.</p>
     <div class="g-stage"><div class="g-row" id="g-popularity-badges"></div></div>
   </section>
 
@@ -219,6 +220,33 @@ try {
         <p>Loading showtimes…</p>
       </div>
     </div>
+  </section>
+
+  <section class="g-section" id="page-nav" data-component="page-nav">
+    <h2>page-nav <code>#page-nav</code></h2>
+    <p class="g-note">Top-level route navigation, with the current route marked
+      <code>aria-current="page"</code>.</p>
+    <div class="g-stage"><div id="g-page-nav"></div></div>
+  </section>
+
+  <section class="g-section" id="trending-card" data-component="trending-card">
+    <h2>trending-card <code>#trending-card</code></h2>
+    <p class="g-note">A trending film card: poster, title, popularity pills and the
+      next upcoming session with a session count.</p>
+    <div class="g-stage"><div id="g-trending-card"></div></div>
+  </section>
+
+  <section class="g-section" id="stats-card" data-component="stats-card">
+    <h2>stats-card <code>#stats-card</code></h2>
+    <p class="g-note">A stats metric card: label, value and optional note.</p>
+    <div class="g-stage"><div class="stats-grid" id="g-stats-card"></div></div>
+  </section>
+
+  <section class="g-section" id="stats-row" data-component="stats-row">
+    <h2>stats-row <code>#stats-row</code></h2>
+    <p class="g-note">A stats bar row: name, count and a bar proportional to its
+      share of the largest value.</p>
+    <div class="g-stage"><div id="g-stats-row"></div></div>
   </section>
 </div>
 
@@ -348,6 +376,9 @@ try {
       var popBox = document.getElementById('g-popularity-badges');
       if (popBox) {
         var rankKeys = Object.keys(S.trending || {});
+        var rankedTop = rankKeys.filter(function (k) {
+          return S.trending[k] >= 1 && S.trending[k] <= 5;
+        }).sort(function (a, b) { return S.trending[a] - S.trending[b]; });
         var freshKeys = S.fresh || [];
         var idxOf = function (key) {
           for (var i = 0; i < S.films.length; i++) {
@@ -355,15 +386,17 @@ try {
           }
           return -1;
         };
-        var freshOnly = freshKeys.find(function (k) { return !S.trending[k]; });
+        var freshOnly = freshKeys.find(function (k) {
+          return !(S.trending[k] >= 1 && S.trending[k] <= 5);
+        });
         var neither = -1;
         for (var pi = 0; pi < S.films.length; pi++) {
-          if (freshKeys.indexOf(S.films[pi][0]) < 0 && !S.trending[S.films[pi][0]]) {
-            neither = pi; break;
-          }
+          var hasPill = freshKeys.indexOf(S.films[pi][0]) >= 0 ||
+            (S.trending[S.films[pi][0]] >= 1 && S.trending[S.films[pi][0]] <= 5);
+          if (!hasPill) { neither = pi; break; }
         }
         var cases = [
-          rankKeys.length ? idxOf(rankKeys[0]) : -1,
+          rankedTop.length ? idxOf(rankedTop[0]) : -1,
           freshOnly ? idxOf(freshOnly) : -1,
           neither,
         ];
@@ -420,6 +453,30 @@ try {
       // The venue index page renders into a main element of its own.
       var cinemasBox = document.getElementById('g-cinemas-page');
       if (cinemasBox) C.render.cinemas(cinemasBox);
+
+      // Page navigation, trending card, stats card and stats row.
+      var pageNavBox = document.getElementById('g-page-nav');
+      if (pageNavBox) pageNavBox.innerHTML = C.render.pageNav('trending');
+      var trendBox = document.getElementById('g-trending-card');
+      if (trendBox) {
+        var trendIdx = -1;
+        for (var ti = 0; ti < S.films.length; ti++) {
+          if ((S.byFilm.get(ti) || []).length) { trendIdx = ti; break; }
+        }
+        if (trendIdx >= 0) {
+          trendBox.innerHTML = '<ol class="trend-list">' +
+            C.render.trendCard(trendIdx, 0) + '</ol>';
+        }
+      }
+      var statsCardBox = document.getElementById('g-stats-card');
+      if (statsCardBox) {
+        statsCardBox.innerHTML = C.render.statCard('Upcoming sessions', rows.length, 'sample');
+      }
+      var statsRowBox = document.getElementById('g-stats-row');
+      if (statsRowBox) {
+        statsRowBox.innerHTML = '<ol class="stat-list">' +
+          C.render.statRow('Sample venue', rows.length, rows.length) + '</ol>';
+      }
 
       // Rail + filters write into their own elements.
       C.render.rail();

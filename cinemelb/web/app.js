@@ -8,6 +8,7 @@
  * shared tables. Routing is hash-based, so the app never asks the server for a
  * path — a Pages SPA fallback answers unknown paths with the shell and a 200,
  * which would turn a mistyped data URL into a silently parsed HTML document.
+ * Each source edit changes the content-hashed asset URL in dist/index.html.
  */
 'use strict';
 
@@ -94,7 +95,7 @@
     byFilm: null,
     today: 0,          // index into bundle.dates
     nowMinute: 0,
-    filters: { accessible: false, kind: '', chain: '', later: false, after: 0, within: 0 },
+    filters: { accessible: false, imax: false, kind: '', chain: '', genre: '', later: false, after: 0, within: 0 },
     group: 'film',       // day view: 'film' | 'cinema' | 'time'
     filmGroup: 'day',    // film view: 'day' | 'cinema' | 'time'
     sort: 'soonest',    // day view: 'soonest' | 'car' | 'pt' | 'rating' | 'title' | 'near'
@@ -105,7 +106,7 @@
     routeKey: '',      // last route, for moving focus only on navigation
     renderedOnce: false,
     place: null,       // { name, lat, lon, source } once a location is set
-    route: { name: 'day', date: null, film: null, q: null }
+    route: { name: 'day', date: null, film: null, q: null, view: null, window: null }
   };
 
   var D = {};
@@ -416,6 +417,40 @@
       ' <button type="button" class="near-clear" data-near-clear>Clear</button>', 'is-on');
   }
 
+  /* One error surface for typed lookups and geolocation. If a place is already
+     active, keep its status and Clear beside the error instead of replacing it. */
+  function showNearError(message) {
+    var input = document.getElementById('near-q');
+    if (input) input.disabled = false;
+    var html = '<span class="near-error">' + esc(message) + '</span>';
+    if (S.place) {
+      html += ' Still showing distances from <strong>' + esc(S.place.name) + '</strong>.' +
+        ' <button type="button" class="near-clear" data-near-clear>Clear</button>';
+    }
+    setNearStatus(html, 'is-error');
+    if (input) input.focus();
+  }
+
+  function nearProgress(message) {
+    var html = esc(message);
+    if (S.place) {
+      html += ' Still showing distances from <strong>' + esc(S.place.name) + '</strong>.' +
+        ' <button type="button" class="near-clear" data-near-clear>Clear</button>';
+    }
+    setNearStatus(html, 'is-on');
+  }
+
+  function lookupErrorMessage(query, err) {
+    var raw = String((err && err.message) || '');
+    if (raw.toLowerCase().indexOf('no match') >= 0 ||
+        raw.toLowerCase().indexOf('not found') >= 0) {
+      return 'Could not find \u201c' + query + '\u201d. ' +
+        'Try a suburb name, or \u201cstreet, suburb\u201d.';
+    }
+    return 'Could not look up \u201c' + query + '\u201d right now. ' +
+      'Try a suburb name, or \u201cstreet, suburb\u201d.';
+  }
+
   function setPlace(place, persist) {
     S.place = place;
     // Sorting by distance is why a location is useful; only do it until the
@@ -436,6 +471,7 @@
   }
 
   function clearPlace() {
+    S.nearRequestSeq = (S.nearRequestSeq || 0) + 1;
     S.place = null;
     if (!S.sortSaved && sortNeedsPlace(S.sort)) S.sort = 'soonest';
     // Distance ordering and the drive-time filter are meaningless without a
@@ -450,7 +486,10 @@
       localStorage.setItem('cinemelb-nolocate', '1');
     } catch (e) { /* private mode */ }
     var input = document.getElementById('near-q');
-    if (input) input.value = '';
+    if (input) {
+      input.value = '';
+      input.disabled = false;
+    }
     renderNear();
     render();
   }
@@ -475,10 +514,10 @@
   function requestLocation() {
     var btn = document.getElementById('near-me');
     var input = document.getElementById('near-q');
+    var seq = S.nearRequestSeq = (S.nearRequestSeq || 0) + 1;
 
     function offerAddress(message) {
-      setNearStatus(esc(message) + ' You can type a suburb or address instead.', 'is-error');
-      if (input) input.focus();
+      showNearError(message + ' You can type a suburb or address instead.');
     }
 
     if (!window.isSecureContext) {
@@ -489,28 +528,31 @@
       offerAddress('This browser has no location support.');
       return;
     }
+    if (input) input.disabled = false;
 
     // A prompt the user never answers can leave the callback pending forever
     // (common in in-app browsers), which looks exactly like a dead button.
     var settled = false;
     var timer = setTimeout(function () {
       if (settled) return;
-      settled = true;
-      if (btn) btn.disabled = false;
+      finish();
+      if (seq !== S.nearRequestSeq) return;
       offerAddress('Still waiting for the browser to answer the location request.' + geoHint());
     }, 15000);
 
     function finish() {
+      if (settled) return false;
       settled = true;
       clearTimeout(timer);
       if (btn) btn.disabled = false;
+      return true;
     }
 
     if (btn) btn.disabled = true;
-    setNearStatus('Asking your browser for your location…', 'is-on');
+    nearProgress('Asking your browser for your location\u2026');
 
     navigator.geolocation.getCurrentPosition(function (pos) {
-      finish();
+      if (!finish() || seq !== S.nearRequestSeq) return;
       setPlace({
         name: 'your location',
         lat: pos.coords.latitude,
@@ -518,7 +560,7 @@
         source: 'geolocation'
       }, false);
     }, function (err) {
-      finish();
+      if (!finish() || seq !== S.nearRequestSeq) return;
       var code = err && err.code;
       if (code === 1) {
         offerAddress('Location permission was denied.' + geoHint());
@@ -565,6 +607,9 @@
     var q = input ? input.value.trim() : '';
     if (!q) return;
 
+    var seq = S.nearRequestSeq = (S.nearRequestSeq || 0) + 1;
+    if (input) input.disabled = false;
+
     var coords = parseLatLon(q);
     if (coords) { setPlace(coords, true); return; }
 
@@ -572,14 +617,15 @@
     if (hit) { setPlace(hit, true); return; }
 
     if (input) input.disabled = true;
-    setNearStatus('Looking up “' + esc(q) + '”…', 'is-on');
+    nearProgress('Looking up \u201c' + q + '\u201d\u2026');
     geocodeRemote(q).then(function (place) {
+      if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
       setPlace(place, true);
     }).catch(function (err) {
+      if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
-      setNearStatus('Could not find “' + esc(q) + '”. ' + esc(err.message || '') +
-        ' Try a suburb name, or “street, suburb”.', 'is-error');
+      showNearError(lookupErrorMessage(q, err));
     });
   }
 
@@ -594,7 +640,8 @@
      javascript: or data: URL, so the scheme is the control. */
   function safeHref(u) {
     u = String(u == null ? '' : u).trim();
-    return /^https?:\/\//i.test(u) ? u : '';
+    if (/^https?:\/\//i.test(u)) return u;
+    return /^#\/day\/\d{4}-\d{2}-\d{2}$/.test(u) ? u : '';
   }
 
   function hasAttrs(row, wanted) {
@@ -702,8 +749,35 @@
     return out;
   }
 
+  function genresFor() {
+    var out = [], seen = Object.create(null);
+    for (var i = 0; i < S.films.length; i++) {
+      var gs = S.films[i][5] || [];
+      for (var j = 0; j < gs.length; j++) {
+        var raw = String(gs[j] || '').trim();
+        var key = raw.toLowerCase();
+        if (raw && !seen[key]) { seen[key] = raw; out.push(raw); }
+      }
+    }
+    out.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    return out;
+  }
+
   function rowPasses(row) {
     if (S.filters.accessible && !hasAttrs(row, ['CC', 'AD', 'Open Captions'])) return false;
+    if (S.filters.genre) {
+      var want = S.filters.genre.toLowerCase();
+      var gs = S.films[S.rowFilm[row]][5] || [];
+      var match = false;
+      for (var g = 0; g < gs.length; g++) {
+        if (String(gs[g] || '').trim().toLowerCase() === want) { match = true; break; }
+      }
+      if (!match) return false;
+    }
+    if (S.filters.imax) {
+      var fmt = S.bundle.formats[S.rowFormat[row]] || '';
+      if (!/imax/i.test(fmt)) return false;
+    }
     if (S.filters.kind && cinemaKind(S.rowCinema[row]) !== S.filters.kind) return false;
     // Cinema rows are arrays: [name, chain, suburb, ...]. Reaching for .chain
     // here silently compared against undefined and hid every row.
@@ -760,6 +834,8 @@
     // a key -> rank map for the top five and the week's openings as a list.
     S.trending = bundle.trending || {};
     S.fresh = bundle.new || [];
+    S.imax = bundle.imax || [];
+    S.availability = bundle.availability || { rows: [] };
 
     // A session after midnight belongs to the previous listing day: the 00:31
     // on the 27th is the 26th's late-night session. Shift those rows onto the
@@ -778,7 +854,7 @@
         dateIdx -= 1;
         minute += 24 * 60;
       }
-      kept.push([dateIdx, r[1], minute, r[3], r[4], r[5], r[6], r[7], r[8]]);
+      kept.push([dateIdx, r[1], minute, r[3], r[4], r[5], r[6], r[7], r[8], r[9] == null ? -1 : r[9]]);
     }
 
     var n = kept.length;
@@ -791,6 +867,7 @@
     S.rowUrl = new Int32Array(n);
     S.rowScreen = new Int32Array(n);
     S.rowSold = new Uint8Array(n);
+    S.rowAvail = new Int32Array(n);
 
     var byDate = new Map();
     var byFilm = new Map();
@@ -805,6 +882,7 @@
       S.rowSold[i2] = row[6];
       S.rowUrl[i2] = row[7];
       S.rowScreen[i2] = row[8];
+      S.rowAvail[i2] = row[9] == null ? -1 : row[9];
 
       var d = byDate.get(row[0]);
       if (!d) byDate.set(row[0], d = []);
@@ -875,6 +953,45 @@
   }
 
   // -------------------------------------------------------------- rendering
+  function pageNav(active) {
+    var items = [
+      ['today', '#/', 'Today'],
+      ['cinemas', '#/cinemas', 'Cinemas'],
+      ['imax', '#/imax', 'IMAX'],
+      ['trending', '#/trending', 'Trending'],
+      ['stats', '#/stats', 'Stats']
+    ];
+    var html = '<nav class="page-nav" id="page-nav" aria-label="Explore">';
+    for (var i = 0; i < items.length; i++) {
+      html += '<a href="' + items[i][1] + '" data-nav="' + items[i][0] + '"' +
+        (items[i][0] === active ? ' aria-current="page"' : '') + '>' +
+        items[i][2] + '</a>';
+    }
+    return html + '</nav>';
+  }
+
+  function navKeyFor(route) {
+    if (!route) return '';
+    if (route.name === 'day' || route.name === 'film' || route.name === 'search') return 'today';
+    if (route.name === 'cinemas' || route.name === 'imax' ||
+        route.name === 'trending' || route.name === 'stats') return route.name;
+    return '';
+  }
+
+  function syncNav(route) {
+    var nav = document.getElementById('page-nav');
+    if (!nav) return;
+    var active = navKeyFor(route);
+    var links = nav.querySelectorAll('a[data-nav]');
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute('data-nav') === active) {
+        links[i].setAttribute('aria-current', 'page');
+      } else {
+        links[i].removeAttribute('aria-current');
+      }
+    }
+  }
+
   function render() {
     var main = document.getElementById('main');
     if (!S.bundle) return;
@@ -885,21 +1002,33 @@
     var route = parseRoute();
     S.route = route;
     var routeKey = route.name + '|' + (route.film || route.q || route.date || '') +
-      (route.time ? '|' + route.time : '');
+      (route.time ? '|' + route.time : '') + (route.history ? '|history' : '') +
+      (route.cinema ? '|cinema=' + route.cinema : '') +
+      (route.view ? '|view=' + route.view : '') + (route.window ? '|window=' + route.window : '');
     var changed = routeKey !== S.routeKey;
+    syncSearchInput(route, changed);
+    syncNav(route);
+    if (changed && route.name !== 'search') closeSuggest();
     renderRail();
     renderFilters();
     // The search page is about films, not sessions; the session filters and
     // the location bar would imply they narrow the results.
     var onSearch = route.name === 'search';
+    var flat = onSearch || route.name === 'cinemas' || route.name === 'imax' ||
+      route.name === 'trending' || route.name === 'stats';
     var filters = document.getElementById('filters');
-    if (filters) filters.hidden = onSearch || route.name === 'cinemas';
+    if (filters) filters.hidden = flat;
     var nearbar = document.getElementById('nearbar');
-    if (nearbar) nearbar.hidden = onSearch || route.name === 'cinemas';
-    if (route.name === 'film') renderFilm(main, route.film, route.time);
-    else if (route.name === 'search') renderSearch(main, route.q);
+    if (nearbar) nearbar.hidden = flat;
+    var rail = document.getElementById('rail');
+    if (rail) rail.hidden = route.name === 'trending' || route.name === 'stats';
+    if (route.name === 'film') renderFilm(main, route.film, route.time, route.history);
+    else if (route.name === 'search') renderSearch(main, route.q, route.history);
+    else if (route.name === 'trending') renderTrending(main, route.view);
+    else if (route.name === 'stats') renderStats(main, route.window);
     else if (route.name === 'cinemas') renderCinemas(main);
-    else renderDay(main, route.date);
+    else if (route.name === 'imax') renderImax(main);
+    else renderDay(main, route.date, route.cinema);
 
     S.routeKey = routeKey;
     // Move focus to the new page's heading on navigation, not on every filter
@@ -918,11 +1047,50 @@
     S.renderedOnce = true;
   }
 
+  function decodeQueryPart(value) {
+    var raw = String(value || '').replace(/\+/g, ' ');
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  function parseQuery(query) {
+    var out = {};
+    var parts = String(query || '').split('&');
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      var eq = parts[i].indexOf('=');
+      var key = decodeQueryPart(eq < 0 ? parts[i] : parts[i].slice(0, eq));
+      var value = decodeQueryPart(eq < 0 ? '' : parts[i].slice(eq + 1));
+      if (key) out[key] = value;
+    }
+    return out;
+  }
+
+  function syncSearchInput(route, routeChanged) {
+    var input = document.getElementById('q');
+    if (!input) return;
+    if (route.name === 'search') {
+      var query = String(route.q || '');
+      if (input.value !== query) input.value = query;
+    } else if (routeChanged) {
+      input.value = '';
+    }
+  }
+
+  function venueIndexByName(name) {
+    var wanted = String(name || '').trim();
+    if (!wanted) return -1;
+    for (var i = 0; i < S.cinemas.length; i++) {
+      if (S.cinemas[i][0] === wanted) return i;
+    }
+    return -1;
+  }
+
   function parseRoute() {
     var h = location.hash.replace(/^#/, '');
     if (h.indexOf('/film/') === 0) {
       var rest = h.slice(6);
       var time = '';
+      var historyFlag = false;
       var qpos = rest.indexOf('?');
       if (qpos >= 0) {
         var params = rest.slice(qpos + 1).split('&');
@@ -930,20 +1098,55 @@
         for (var p = 0; p < params.length; p++) {
           var pair = params[p].split('=');
           if (pair[0] === 'time') time = decodeURIComponent(pair[1] || '');
+          else if (pair[0] === 'history' && pair[1] === '1') historyFlag = true;
         }
       }
       return { name: 'film', film: decodeURIComponent(rest), time: time || null,
-               date: null, q: null };
+               history: historyFlag, date: null, q: null };
     }
     if (h.indexOf('/search/') === 0) {
+      var search = h.slice(8);
+      var searchFlag = false;
+      var spos = search.indexOf('?');
+      if (spos >= 0) {
+        var sparams = search.slice(spos + 1).split('&');
+        search = search.slice(0, spos);
+        for (var sp = 0; sp < sparams.length; sp++) {
+          var spair = sparams[sp].split('=');
+          if (spair[0] === 'history' && spair[1] === '1') searchFlag = true;
+        }
+      }
       return { name: 'search', film: null, date: null,
-               q: decodeURIComponent(h.slice(8)) };
+               q: decodeURIComponent(search), history: searchFlag };
     }
     if (h.indexOf('/day/') === 0) {
-      return { name: 'day', date: h.slice(5), film: null, q: null };
+      var day = h.slice(5), dayQuery = '';
+      var dpos = day.indexOf('?');
+      if (dpos >= 0) {
+        dayQuery = day.slice(dpos + 1);
+        day = day.slice(0, dpos);
+      }
+      var dp = parseQuery(dayQuery);
+      return { name: 'day', date: day, film: null, q: null,
+               cinema: dp.cinema ? dp.cinema.trim() || null : null };
+    }
+    if (h.indexOf('/trending') === 0) {
+      var tq = h.indexOf('?') >= 0 ? parseQuery(h.slice(h.indexOf('?') + 1)) : {};
+      var tv = tq.view;
+      if (tv !== 'new' && tv !== 'all') tv = 'trending';
+      return { name: 'trending', view: tv, film: null, date: null, q: null };
+    }
+    if (h.indexOf('/stats') === 0) {
+      var sq = h.indexOf('?') >= 0 ? parseQuery(h.slice(h.indexOf('?') + 1)) : {};
+      var sw = sq.window;
+      if (sw !== '30d' && sw !== 'all') sw = '7d';
+      return { name: 'stats', window: sw, film: null, date: null, q: null };
     }
     if (h.indexOf('/cinemas') === 0) {
       return { name: 'cinemas', film: null, date: null, q: null };
+    }
+    if (h.indexOf('/imax') === 0) {
+      return { name: 'imax', film: null, date: null, q: null };
     }
     return { name: 'day', date: null, film: null, q: null };
   }
@@ -954,6 +1157,10 @@
     var start = Math.max(0, S.today);
     var end = Math.min(dates.length, start + RAIL_DAYS);
     var current = S.route.name === 'day' ? S.route.date : null;
+    var scopedVenue = current && S.route.cinema
+      ? venueIndexByName(S.route.cinema) : -1;
+    var scope = scopedVenue >= 0
+      ? '?cinema=' + encodeURIComponent(S.cinemas[scopedVenue][0]) : '';
     var html = '';
 
     for (var i = start; i < end; i++) {
@@ -962,7 +1169,7 @@
       var rel = relative(iso);
       var active = (iso === current) || (current === null && i === S.today);
       html += '<a class="rail-day' + (active ? ' is-active' : '') +
-              '" href="#/day/' + iso + '"' +
+              '" href="#/day/' + iso + scope + '"' +
               (active ? ' aria-current="date"' : '') + '>' +
               '<span class="rail-dow">' + (rel || p.dow) + '</span>' +
               '<span class="rail-num">' + p.day + '</span>' +
@@ -978,6 +1185,11 @@
       (S.filters.accessible ? ' is-on' : '') +
       '" data-filter="accessible" aria-pressed="' + S.filters.accessible + '">' +
       'Accessible screenings</button>';
+
+    html += '<button type="button" class="chip' +
+      (S.filters.imax ? ' is-on' : '') +
+      '" data-filter="imax" aria-pressed="' + S.filters.imax + '">' +
+      'IMAX</button>';
 
     html += '<button type="button" class="chip' +
       (S.filters.later ? ' is-on' : '') +
@@ -1006,6 +1218,17 @@
       html += '</select>';
     }
 
+    html += '<select id="genre" class="select" aria-label="Filter by genre">' +
+      '<option value=""' + (S.filters.genre ? '' : ' selected') + '>All genres</option>';
+    var genres = genresFor();
+    for (var g = 0; g < genres.length; g++) {
+      var genre = genres[g];
+      html += '<option value="' + esc(genre) + '"' +
+        (genre.toLowerCase() === S.filters.genre.toLowerCase() ? ' selected' : '') +
+        '>' + esc(genre) + '</option>';
+    }
+    html += '</select>';
+
     html += '<select id="after" class="select" aria-label="Show sessions starting after">';
     for (var a = 0; a < AFTER_PRESETS.length; a++) {
       var ap = AFTER_PRESETS[a];
@@ -1032,8 +1255,9 @@
   }
 
   function filtersActive() {
-    return !!(S.filters.accessible || S.filters.kind || S.filters.chain ||
-      S.filters.later || S.filters.after || S.filters.within);
+    return !!(S.filters.accessible || S.filters.imax || S.filters.kind ||
+      S.filters.chain || S.filters.genre || S.filters.later || S.filters.after ||
+      S.filters.within);
   }
 
   /* The "group by" control. It is rendered into the results, not the filter
@@ -1125,22 +1349,41 @@
     return html + '</select></label>';
   }
 
-  function renderDay(main, dayIso) {
+  function renderDay(main, dayIso, cinemaName) {
     var dates = S.bundle.dates;
     if (!dayIso) dayIso = dates[S.today];
     var dateIdx = dates.indexOf(dayIso);
     if (dateIdx < 0) {
-      main.innerHTML = '<div class="empty"><h2>No screenings on that day</h2>' +
+      main.innerHTML = '<div class="empty"><h1>No screenings on that day</h1>' +
         '<p>This build covers ' + esc(shortDay(dates[0])) + ' to ' +
         esc(shortDay(dates[dates.length - 1])) + '.</p></div>';
+      document.title = 'No screenings on that day — cinemelb';
       return;
     }
 
+    var wantedVenue = String(cinemaName || '').trim();
+    var dayHref = '#/day/' + encodeURIComponent(dayIso);
+    var venueIdx = wantedVenue ? venueIndexByName(wantedVenue) : -1;
+    if (wantedVenue && venueIdx < 0) {
+      main.innerHTML = '<div class="empty"><h1>Cinema not found</h1>' +
+        '<p>No cinema called \u201c' + esc(wantedVenue) + '\u201d in this build. ' +
+        '<a href="#/cinemas">Back to cinemas</a> or ' +
+        '<a href="' + dayHref + '">view every cinema on this day</a>.</p></div>';
+      document.title = 'Cinema not found — cinemelb';
+      return;
+    }
+
+    var venue = venueIdx >= 0 ? S.cinemas[venueIdx] : null;
+    var scopeLabel = venue ? venue[0] : '';
     var all = S.byDate.get(dateIdx) || [];
+    var scoped = [];
+    for (var s = 0; s < all.length; s++) {
+      if (venueIdx < 0 || S.rowCinema[all[s]] === venueIdx) scoped.push(all[s]);
+    }
     var rows = [];
     var films = new Set();
-    for (var i = 0; i < all.length; i++) {
-      var row = all[i];
+    for (var i = 0; i < scoped.length; i++) {
+      var row = scoped[i];
       if (!rowPasses(row)) continue;
       if (isPast(row)) continue;
       rows.push(row);
@@ -1154,44 +1397,55 @@
       '<span class="count" aria-live="polite">' + films.size + ' film' + (films.size === 1 ? '' : 's') +
       '<span class="count-sessions"> · ' + rows.length + ' session' +
       (rows.length === 1 ? '' : 's') + '</span></span>' + viewBar('day') + '</div>';
+    var scopeLine = scopeLabel
+      ? '<p class="day-scope">Sessions at <strong>' + esc(scopeLabel) + '</strong> · ' +
+        '<a href="' + dayHref + '">All cinemas</a></p>'
+      : '';
 
     if (!rows.length) {
       // "Nothing left" and "nothing matched your filters" are different facts,
       // and telling a user their day is over when a chip hid everything is a lie.
       var upcoming = 0;
-      for (var u = 0; u < all.length; u++) if (!isPast(all[u])) upcoming++;
+      for (var u = 0; u < scoped.length; u++) if (!isPast(scoped[u])) upcoming++;
       var body;
-      if (!all.length) {
-        body = '<h2>No screenings on that day</h2>' +
-          '<p>This build covers ' + esc(shortDay(dates[0])) + ' to ' +
-          esc(shortDay(dates[dates.length - 1])) + '.</p>';
+      if (!scoped.length) {
+        if (scopeLabel) {
+          body = '<h2>No screenings at ' + esc(scopeLabel) + ' on ' + esc(shortDay(dayIso)) + '</h2>' +
+            '<p>No sessions listed for this cinema on that day. ' +
+            '<a href="' + dayHref + '">See all cinemas on ' + esc(shortDay(dayIso)) + '</a>.</p>';
+        } else {
+          body = '<h2>No screenings on that day</h2>' +
+            '<p>This build covers ' + esc(shortDay(dates[0])) + ' to ' +
+            esc(shortDay(dates[dates.length - 1])) + '.</p>';
+        }
       } else if (!upcoming) {
-        body = '<h2>Nothing left today</h2>' +
+        body = '<h2>' + (scopeLabel ? 'Nothing left at ' + esc(scopeLabel) : 'Nothing left today') + '</h2>' +
           '<p>Every remaining session has already started. Try tomorrow.</p>';
       } else {
         body = '<h2>No sessions match those filters</h2>' +
           '<p>' + upcoming + ' session' + (upcoming === 1 ? '' : 's') + ' on ' +
-          esc(shortDay(dayIso)) + ' hidden by the current filters. ' +
+          esc(shortDay(dayIso)) + (scopeLabel ? ' at ' + esc(scopeLabel) : '') +
+          ' hidden by the current filters. ' +
           '<button type="button" class="btn" data-clear>Clear filters</button></p>';
       }
-      main.innerHTML = head + '<div class="empty">' + body + '</div>';
-      document.title = shortDay(dayIso) + ' — cinemelb';
+      main.innerHTML = head + scopeLine + '<div class="empty">' + body + '</div>';
+      document.title = shortDay(dayIso) + (scopeLabel ? ' at ' + scopeLabel : '') + ' — cinemelb';
       return;
     }
 
-    var html = head + startingSoon(rows, dateIdx === S.today);
+    var html = head + scopeLine + startingSoon(rows, dateIdx === S.today);
     if (S.group === 'cinema') html += dayByCinema(rows);
     else if (S.group === 'time') html += dayByTime(rows);
     else if (S.layout === 'grid') html += dayByFilmGrid(rows);
     else html += dayByFilm(rows);
     main.innerHTML = html;
-    document.title = shortDay(dayIso) + ' — cinemelb';
+    document.title = shortDay(dayIso) + (scopeLabel ? ' at ' + scopeLabel : '') + ' — cinemelb';
   }
 
   /* The full search page: every match as a poster tile, not just the six in
      the header dropdown. Relevance is the default order; the sort applies to
      the whole result set. */
-  function renderSearch(main, query) {
+  function renderSearch(main, query, includeHistory) {
     var q = String(query || '').trim();
     var lower = q.toLowerCase();
     var input = document.getElementById('q');
@@ -1204,18 +1458,41 @@
       return;
     }
 
-    var results = searchMatches(lower, 2000);
+    var results = searchMatches(lower, 2000, includeHistory);
+    var allMatches = includeHistory ? results : searchMatches(lower, 2000, true);
+    var hiddenPast = 0;
+    if (!includeHistory) {
+      for (var h = 0; h < allMatches.length; h++) {
+        if (!filmHasUpcoming(allMatches[h].i) && filmHasPast(allMatches[h].i)) hiddenPast++;
+      }
+    }
+    var toggle = '<button type="button" class="chip" data-search-history ' +
+      'aria-pressed="' + (includeHistory ? 'true' : 'false') + '">' +
+      'Include past screenings</button>';
     var head = '<div class="day-head search-head">' +
       '<h1>Results for \u201c' + esc(q) + '\u201d</h1>' +
       '<span class="count" aria-live="polite">' + results.length + ' film' +
-      (results.length === 1 ? '' : 's') + '</span>' +
-      (results.length ? '<div class="view-row">' + searchSortSelect() + '</div>' : '') +
+      (results.length === 1 ? '' : 's') +
+      (includeHistory ? ' \u00b7 including past screenings' : '') + '</span>' +
+      '<div class="view-row">' + toggle +
+      (results.length ? searchSortSelect() : '') + '</div>' +
       '</div>';
 
     if (!results.length) {
-      main.innerHTML = head + '<div class="empty"><h2>No films match \u201c' +
-        esc(q) + '\u201d</h2><p>Try a shorter title, or ' +
-        '<a href="#/">browse what is on today</a>.</p></div>';
+      var empty;
+      if (!includeHistory && hiddenPast) {
+        empty = '<h2>No upcoming screenings match \u201c' + esc(q) + '\u201d</h2>' +
+          '<p>' + hiddenPast + ' film' + (hiddenPast === 1 ? '' : 's') +
+          ' match the title only in past screenings. Use ' +
+          '\u201cInclude past screenings\u201d above to see ' +
+          (hiddenPast === 1 ? 'it' : 'them') + ', or ' +
+          '<a href="#/">browse what is on today</a>.</p>';
+      } else {
+        empty = '<h2>No films match \u201c' + esc(q) + '\u201d</h2>' +
+          '<p>Try a shorter title, or ' +
+          '<a href="#/">browse what is on today</a>.</p>';
+      }
+      main.innerHTML = head + '<div class="empty">' + empty + '</div>';
       document.title = 'Search: ' + q + ' — cinemelb';
       return;
     }
@@ -1236,7 +1513,7 @@
     var html = head + '<div class="poster-grid">';
     for (var i = 0; i < list.length; i++) {
       var idx = list[i].i;
-      html += filmTile(idx, S.byFilm.get(idx) || [], false);
+      html += filmTile(idx, S.byFilm.get(idx) || [], false, includeHistory);
     }
     html += '</div>';
     main.innerHTML = html;
@@ -1296,6 +1573,301 @@
     document.title = 'Cinemas — cinemelb';
   }
 
+  function imaxOrUnknown(value) {
+    return value === true ? 'Yes' : value === false ? 'No' : 'Not confirmed';
+  }
+
+  function imaxCard(v, largest) {
+    var w = v.screen_width_m, h = v.screen_height_m;
+    var size = w != null
+      ? (h != null ? w + ' \u00d7 ' + h + ' m' : w + ' m wide')
+      : 'Not published';
+    var seats = v.seats != null ? Number(v.seats).toLocaleString('en-AU') : 'Not published';
+    var tags = '';
+    if (v.film_70mm) tags += '<span class="tag imax-tag">True IMAX \u00b7 15/70 film</span>';
+    else if (v.laser) tags += '<span class="tag imax-tag">IMAX with Laser</span>';
+    else tags += '<span class="tag imax-tag">Digital IMAX</span>';
+    if (largest) tags += '<span class="tag imax-tag is-best">Largest screen</span>';
+    var confidence = { official: 'Official details', reported: 'Reported details',
+                       announced: 'Announced details' }[v.confidence] || 'Curated details';
+    tags += '<span class="tag">' + esc(confidence) + '</span>';
+    var sources = '';
+    for (var i = 0; i < (v.sources || []).length; i++) {
+      var s = v.sources[i];
+      if (!safeHref(s && s.url)) continue;
+      sources += (sources ? ' \u00b7 ' : '') + '<a href="' + esc(safeHref(s.url)) +
+        '" target="_blank" rel="noopener noreferrer">' + esc(s.label || 'Source') + '</a>';
+    }
+    var rows = [
+      ['Screen', size],
+      ['Seats', seats],
+      ['Projection', v.projection || 'Not published'],
+      ['70mm film', imaxOrUnknown(v.film_70mm)],
+      ['Laser', imaxOrUnknown(v.laser)],
+      ['Sound', v.sound || 'Not published'],
+      ['Seating', v.seating || 'Not published']
+    ];
+    var dl = '';
+    for (var j = 0; j < rows.length; j++) {
+      dl += '<div><dt>' + esc(rows[j][0]) + '</dt><dd>' + esc(rows[j][1]) + '</dd></div>';
+    }
+    return '<article class="imax-card">' +
+      '<div class="imax-card-head"><h2>' + esc(v.venue) + '</h2>' +
+      (chainBadge(v.chain) || '') + '</div>' +
+      '<p class="imax-meta">' + esc(v.suburb) + (v.opened ? ' \u00b7 opened ' + esc(v.opened) : '') + '</p>' +
+      '<div class="imax-tags">' + tags + '</div>' +
+      '<dl class="imax-specs">' + dl + '</dl>' +
+      (v.notes ? '<p class="imax-notes">' + esc(v.notes) + '</p>' : '') +
+      (sources ? '<p class="imax-sources">Sources: ' + sources + '</p>' : '') +
+      '</article>';
+  }
+
+  function renderImax(main) {
+    var venues = (S.imax || []).slice();
+    venues.sort(function (a, b) {
+      var aw = a.screen_width_m == null ? -1 : a.screen_width_m;
+      var bw = b.screen_width_m == null ? -1 : b.screen_width_m;
+      return (bw - aw) || String(a.venue || '').localeCompare(String(b.venue || ''));
+    });
+    var html = '<div class="day-head"><h1>IMAX in Melbourne</h1>' +
+      '<span class="badge">' + venues.length + ' venue' + (venues.length === 1 ? '' : 's') + '</span>' +
+      '<button type="button" class="chip" data-filter="imax-go">Show IMAX sessions</button></div>' +
+      '<p class="lede">Screen specifications for every IMAX venue in Melbourne. ' +
+      '&ldquo;True IMAX&rdquo; means a 15/70 film projector and the large-format screen; ' +
+      'Chadstone, Melbourne Central and Fountain Gate are newer IMAX with Laser sites. ' +
+      'Fields venues do not publish are marked &ldquo;Not published&rdquo; rather than estimated.</p>';
+    if (!venues.length) {
+      html += '<div class="empty"><h2>No IMAX data in this build</h2>' +
+        '<p>The venue guide was not included when this bundle was exported.</p></div>';
+    } else {
+      html += '<div class="imax-grid">';
+      for (var i = 0; i < venues.length; i++) {
+        html += imaxCard(venues[i], i === 0 && venues[i].screen_width_m != null);
+      }
+      html += '</div>';
+    }
+    main.innerHTML = html;
+    document.title = 'IMAX in Melbourne — cinemelb';
+  }
+
+  function filmIndexByKey(key) {
+    for (var i = 0; i < S.films.length; i++) {
+      if (S.films[i][0] === key) return i;
+    }
+    return -1;
+  }
+
+  function upcomingInfo(filmIdx) {
+    var rows = S.byFilm.get(filmIdx) || [];
+    var future = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!isPast(rows[i])) future.push(rows[i]);
+    }
+    future.sort(function (a, b) {
+      return S.rowDate[a] - S.rowDate[b] || S.rowMinute[a] - S.rowMinute[b];
+    });
+    return { rows: future, count: future.length, next: future.length ? future[0] : null };
+  }
+
+  function trendCard(filmIdx, position) {
+    var film = S.films[filmIdx];
+    var info = upcomingInfo(filmIdx);
+    var meta = info.count + ' upcoming session' + (info.count === 1 ? '' : 's');
+    if (info.next != null) {
+      var iso = S.bundle.dates[S.rowDate[info.next]];
+      var rel = relative(iso);
+      meta += ' \u00b7 next ' + (rel ? rel + ' ' : '') + clock(S.rowMinute[info.next]);
+    }
+    var rank = typeof position === 'number'
+      ? '<span class="trend-rank">#' + (position + 1) + '</span>' : '';
+    return '<li class="trend-item">' +
+      '<a class="trend-card" href="#/film/' + encodeURIComponent(film[0]) + '">' +
+      posterTile(film, 'trend-thumb') +
+      '<div class="trend-body">' + rank +
+        '<h2 class="trend-title">' + esc(film[1]) + '</h2>' +
+        filmBadges(film) +
+        '<span class="trend-meta">' + esc(meta) + '</span>' +
+      '</div></a></li>';
+  }
+
+  function renderTrending(main, view) {
+    var active = view === 'new' || view === 'all' ? view : 'trending';
+    var list = [], i;
+    if (active === 'new') {
+      var seen = Object.create(null);
+      var fresh = S.fresh || [];
+      for (i = 0; i < fresh.length; i++) {
+        var key = fresh[i];
+        if (seen[key]) continue;
+        seen[key] = 1;
+        var idx = filmIndexByKey(key);
+        if (idx >= 0 && upcomingInfo(idx).count) list.push(idx);
+      }
+    } else if (active === 'all') {
+      var all = [];
+      for (i = 0; i < S.films.length; i++) {
+        var info = upcomingInfo(i);
+        if (info.count) all.push({ idx: i, count: info.count });
+      }
+      all.sort(function (a, b) {
+        return b.count - a.count ||
+          S.films[a.idx][1].toLowerCase().localeCompare(S.films[b.idx][1].toLowerCase()) ||
+          S.films[a.idx][0].localeCompare(S.films[b.idx][0]);
+      });
+      for (i = 0; i < all.length; i++) list.push(all[i].idx);
+    } else {
+      var keys = Object.keys(S.trending || {});
+      keys.sort(function (a, b) {
+        return (S.trending[a] || 0) - (S.trending[b] || 0) || String(a).localeCompare(String(b));
+      });
+      for (i = 0; i < keys.length && list.length < 15; i++) {
+        var tidx = filmIndexByKey(keys[i]);
+        if (tidx >= 0 && upcomingInfo(tidx).count) list.push(tidx);
+      }
+    }
+
+    var tabs = [
+      ['trending', '#/trending', 'Trending'],
+      ['new', '#/trending?view=new', 'New this week'],
+      ['all', '#/trending?view=all', 'All upcoming']
+    ];
+    var sub = '<nav class="subnav" aria-label="Trending view">';
+    for (i = 0; i < tabs.length; i++) {
+      sub += '<a href="' + tabs[i][1] + '"' +
+        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' + tabs[i][2] + '</a>';
+    }
+    sub += '</nav>';
+
+    var html = '<div class="day-head page-head"><h1>Trending in Melbourne</h1>' +
+      '<span class="count" aria-live="polite">' + list.length + ' film' +
+      (list.length === 1 ? '' : 's') + '</span></div>' +
+      '<p class="lede">What Melbourne is watching now, what just opened, and ' +
+      'everything with an upcoming session in this build.</p>' + sub;
+    if (!list.length) {
+      html += '<div class="empty"><h2>No upcoming screenings</h2>' +
+        '<p>There are no upcoming sessions for this view yet.</p></div>';
+    } else {
+      html += '<ol class="trend-list">';
+      for (i = 0; i < list.length; i++) html += trendCard(list[i], i);
+      html += '</ol>';
+    }
+    main.innerHTML = html;
+    document.title = 'Trending in Melbourne \u2014 cinemelb';
+  }
+
+  function statCard(label, value, note) {
+    return '<div class="stat-card">' +
+      '<span class="stat-label">' + esc(label) + '</span>' +
+      '<strong class="stat-value">' + esc(String(value)) + '</strong>' +
+      (note ? '<span class="stat-note">' + esc(note) + '</span>' : '') +
+      '</div>';
+  }
+
+  function statRow(name, count, total, href) {
+    var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(count / total * 100))) : 0;
+    var label = href
+      ? '<a class="stat-name" href="' + esc(safeHref(href)) + '">' + esc(name) + '</a>'
+      : '<span class="stat-name">' + esc(name) + '</span>';
+    return '<li class="stat-row">' + label +
+      '<span class="stat-count">' + Number(count).toLocaleString('en-AU') + '</span>' +
+      '<span class="stat-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
+      '</li>';
+  }
+
+  function renderStats(main, windowKey) {
+    var active = windowKey === '30d' || windowKey === 'all' ? windowKey : '7d';
+    var dates = S.bundle.dates;
+    var start = S.today;
+    var end = active === 'all' ? dates.length
+      : Math.min(dates.length, start + (active === '30d' ? 30 : 7));
+    var daily = [], i;
+    for (i = start; i < end; i++) daily.push(0);
+
+    var total = 0;
+    var filmSet = Object.create(null), cinemaSet = Object.create(null);
+    var chainMap = Object.create(null), venueMap = Object.create(null);
+    for (i = 0; i < S.rowFilm.length; i++) {
+      var di = S.rowDate[i];
+      if (di < start || di >= end || isPast(i)) continue;
+      total++;
+      filmSet[S.rowFilm[i]] = 1;
+      var ci = S.rowCinema[i];
+      cinemaSet[ci] = 1;
+      var cinema = S.cinemas[ci] || [];
+      var chain = cinema[1] || 'Independent';
+      var venue = cinema[0] || 'Unknown venue';
+      chainMap[chain] = (chainMap[chain] || 0) + 1;
+      venueMap[venue] = (venueMap[venue] || 0) + 1;
+      daily[di - start]++;
+    }
+
+    var maxDay = 0, busiestIdx = -1;
+    for (i = 0; i < daily.length; i++) {
+      if (daily[i] > maxDay) { maxDay = daily[i]; busiestIdx = i; }
+    }
+    var busiestValue = busiestIdx >= 0 ? shortDay(dates[start + busiestIdx]) : '\u2014';
+    var busiestNote = busiestIdx >= 0
+      ? maxDay + ' session' + (maxDay === 1 ? '' : 's') : 'No sessions';
+
+    function topEntries(map) {
+      return Object.keys(map).sort(function (a, b) {
+        return map[b] - map[a] || a.toLowerCase().localeCompare(b.toLowerCase());
+      }).slice(0, 5).map(function (k) { return [k, map[k]]; });
+    }
+    var chains = topEntries(chainMap);
+    var venues = topEntries(venueMap);
+    var chainsMax = chains.length ? chains[0][1] : 1;
+    var venuesMax = venues.length ? venues[0][1] : 1;
+
+    var tabs = [
+      ['7d', '#/stats', '7 days'],
+      ['30d', '#/stats?window=30d', '30 days'],
+      ['all', '#/stats?window=all', 'All upcoming']
+    ];
+    var sub = '<nav class="subnav" aria-label="Stats window">';
+    for (i = 0; i < tabs.length; i++) {
+      sub += '<a href="' + tabs[i][1] + '"' +
+        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' + tabs[i][2] + '</a>';
+    }
+    sub += '</nav>';
+
+    var html = '<div class="day-head page-head"><h1>Melbourne cinema stats</h1>' +
+      '<span class="count" aria-live="polite">' + total.toLocaleString('en-AU') +
+      ' upcoming session' + (total === 1 ? '' : 's') + '</span></div>' +
+      '<p class="lede">How much is on across Melbourne cinemas in the selected window.</p>' + sub +
+      '<div class="stats-grid">' +
+        statCard('Upcoming sessions', total.toLocaleString('en-AU'), 'Sessions in this range') +
+        statCard('Films on screen', Object.keys(filmSet).length.toLocaleString('en-AU'), 'Distinct films') +
+        statCard('Cinemas open', Object.keys(cinemaSet).length.toLocaleString('en-AU'), 'Venues with sessions') +
+        statCard('Busiest day', busiestValue, busiestNote) +
+      '</div>';
+
+    if (!total) {
+      html += '<div class="empty"><h2>No sessions in this range</h2>' +
+        '<p>Try a wider window or check back after the next listing update.</p></div>';
+    }
+
+    var dailyRows = '';
+    for (i = 0; i < daily.length; i++) {
+      dailyRows += statRow(shortDay(dates[start + i]), daily[i], maxDay || 1,
+        '#/day/' + encodeURIComponent(dates[start + i]));
+    }
+    var chainRows = '';
+    for (i = 0; i < chains.length; i++) chainRows += statRow(chains[i][0], chains[i][1], chainsMax);
+    var venueRows = '';
+    for (i = 0; i < venues.length; i++) venueRows += statRow(venues[i][0], venues[i][1], venuesMax);
+
+    html += '<section class="stats-section"><h2>Sessions by day</h2>' +
+      '<ol class="stat-list">' + dailyRows + '</ol></section>' +
+      '<section class="stats-section"><h2>Top chains</h2>' +
+      '<ol class="stat-list">' + chainRows + '</ol></section>' +
+      '<section class="stats-section"><h2>Top venues</h2>' +
+      '<ol class="stat-list">' + venueRows + '</ol></section>';
+
+    main.innerHTML = html;
+    document.title = 'Melbourne cinema stats \u2014 cinemelb';
+  }
+
   function cinemaRow(cinemaIdx, nextRow, sessionCount) {
     var c = S.cinemas[cinemaIdx], tags = c[5] || [], tagHtml = '';
     for (var t = 0; t < tags.length && t < 4; t++) {
@@ -1311,8 +1883,12 @@
         sessionCount.toLocaleString('en-AU') + ' session' +
         (sessionCount === 1 ? '' : 's') + ' ahead';
     }
+    var todayHref = '#/day/' + encodeURIComponent(S.bundle.dates[S.today] || '') +
+      '?cinema=' + encodeURIComponent(c[0]);
     return '<li class="cine"><div class="cine-head">' +
-      '<h3 class="cine-name">' + venueNameHtml(c) + '</h3>' +
+      '<h3 class="cine-name"><a class="cine-link" href="' + todayHref +
+      '" aria-label="' + esc('Showtimes at ' + c[0]) + '">' +
+      venueNameHtml(c) + '</a></h3>' +
       (c[2] && !suburbInName(c) ? '<span class="cine-sub">' + esc(c[2]) + '</span>' : '') +
       venueActions(cinemaIdx) + '</div>' +
       (c[3] ? '<p class="cine-addr">' + esc(c[3]) + '</p>' : '') +
@@ -1578,11 +2154,13 @@
     return coverDay(iso) + ' ' + clock(S.rowMinute[row]);
   }
 
-  function filmTile(filmIdx, rows, sameDay) {
+  function filmTile(filmIdx, rows, sameDay, includeHistory) {
     var film = S.films[filmIdx];
     var upcoming = [];
+    var past = [];
     for (var i = 0; i < rows.length; i++) {
-      if (!isPast(rows[i])) upcoming.push(rows[i]);
+      if (isPast(rows[i])) past.push(rows[i]);
+      else upcoming.push(rows[i]);
     }
     var soon = earliestOf(upcoming);
     var n = cinemaCountOf(upcoming);
@@ -1591,11 +2169,22 @@
       meta = '<span class="tile-cinemas">' + n + (n === 1 ? ' cinema · ' : ' cinemas · ') +
         '</span><span class="tile-when">' + esc(nextTimeLabel(soon, sameDay)) +
         '</span>';
+    } else if (past.length) {
+      var lastPast = past[0];
+      for (var pi = 1; pi < past.length; pi++) {
+        var pr = past[pi];
+        if (S.rowDate[pr] > S.rowDate[lastPast] ||
+            (S.rowDate[pr] === S.rowDate[lastPast] &&
+             S.rowMinute[pr] > S.rowMinute[lastPast])) lastPast = pr;
+      }
+      meta = '<span class="tile-when">No upcoming sessions \u00b7 ' + past.length +
+        ' past (last ' + esc(coverDay(S.bundle.dates[S.rowDate[lastPast]])) + ')</span>';
     } else {
       meta = '<span class="tile-when">No upcoming sessions</span>';
     }
     var bits = scoreBits(film);
-    return '<a class="tile" href="#/film/' + encodeURIComponent(film[0]) + '">' +
+    return '<a class="tile" href="#/film/' + encodeURIComponent(film[0]) +
+      (includeHistory ? '?history=1' : '') + '">' +
       posterTile(film, 'tile-poster') +
       '<span class="tile-body">' +
         '<span class="tile-title">' + esc(film[1]) + '</span>' +
@@ -1758,6 +2347,23 @@
     if (distinct.length > shown) {
       times += '<span class="more">+' + (distinct.length - shown) + '</span>';
     }
+    // Flag scarce seats on the collapsed card: the earliest session that is
+    // front-rows-only or accessible-only, else the earliest limited session in
+    // chronological order, so the cue names a real venue/time match.
+    var scarce = null, limited = null;
+    for (var a = 0; a < sorted.length; a++) {
+      var av = availabilityOf(sorted[a]);
+      if (!av) continue;
+      if (av[0] === 2 || av[0] === 4) { scarce = { row: sorted[a], av: av }; break; }
+      if (av[0] === 1 && !limited) limited = { row: sorted[a], av: av };
+    }
+    if (!scarce) scarce = limited;
+    var scarceVenue = scarce ? S.cinemas[S.rowCinema[scarce.row]][0] : '';
+    var availLine = scarce
+      ? '<p class="film-avail">' + availabilityTag(scarce.av) +
+        '<span class="film-avail-time"> at ' + clock(S.rowMinute[scarce.row]) +
+        (scarceVenue ? ' \u00b7 ' + esc(scarceVenue) : '') + '</span></p>'
+      : '';
 
     // Name a venue instead of only counting cinemas: with a place, the nearest
     // one (so the distance matches); without one, the next session's venue.
@@ -1779,23 +2385,16 @@
       (scope ? '?time=' + encodeURIComponent(scope.slug) : '');
     var openLabel = 'Open the film page for ' + film[1] +
       (scope ? ', ' + scope.name + ' sessions' : '');
-    return '<details class="film" data-film="' + filmIdx + '">' +
+    return '<div class="film film-card" data-film="' + filmIdx + '">' +
+      '<details class="film-details">' +
       '<summary>' + poster +
       '<div class="film-main">' +
         '<div class="film-head"><h2 class="film-title">' + esc(film[1]) + '</h2>' +
         filmBadges(film) + '</div>' +
         metaLine(film, meta, near) +
         (times ? '<div class="film-times">' + times + '</div>' : '') +
+        availLine +
       '</div>' +
-      // The film page was only reachable by searching. A card-level arrow is the
-      // obvious affordance; stopPropagation keeps the click from toggling the
-      // <details> as well.
-      '<a class="film-open" href="' + filmHref + '"' +
-        ' aria-label="' + esc(openLabel) + '"' +
-        ' onclick="event.stopPropagation()">' +
-        '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' +
-        '<path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor"' +
-        ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' +
       '</summary>' +
       '<div class="film-body">' +
         scoreChips(film) +
@@ -1805,7 +2404,16 @@
         (scope ? 'All ' + esc(scope.name.toLowerCase()) + ' times for this film →'
                : 'All times for this film →') +
         '</a></p>' +
-      '</div></details>';
+      '</div></details>' +
+      // Separate sibling control, visible even while the details is closed:
+      // the summary discloses, this link navigates. No nested interactive
+      // content and no click conflict.
+      '<a class="film-open" href="' + filmHref + '"' +
+        ' aria-label="' + esc(openLabel) + '">' +
+        '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' +
+        '<path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor"' +
+        ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' +
+      '</div>';
   }
 
   /* A cover is a tile with the fallback letter behind the image: if the remote
@@ -1852,7 +2460,7 @@
   function filmBadges(film) {
     var html = '';
     var rank = S.trending[film[0]];
-    if (rank) {
+    if (rank && rank <= 5) {
       html += '<span class="pbadge pbadge-trending">Trending #' + rank + '</span>';
     }
     if (S.fresh.indexOf(film[0]) >= 0) {
@@ -2141,6 +2749,29 @@
     return 'Sessions at ' + name + ' on ' + longDay(S.bundle.dates[date]);
   }
 
+  function availabilityOf(row) {
+    var slot = S.rowAvail ? S.rowAvail[row] : -1;
+    var table = S.availability && S.availability.rows;
+    if (slot < 0 || !table || !table[slot]) return null;
+    return table[slot];
+  }
+
+  function availabilityText(av) {
+    if (!av) return '';
+    if (av[0] === 1) return av[1] != null ? 'Only ' + av[1] + ' left' : 'Limited seats';
+    if (av[0] === 2) return 'Front rows only';
+    if (av[0] === 3) return 'Sold out';
+    if (av[0] === 4) return 'Accessible seats only';
+    return '';
+  }
+
+  function availabilityTag(av) {
+    var text = availabilityText(av);
+    if (!text) return '';
+    var extra = av[0] === 2 ? ' is-front' : (av[0] === 4 ? ' is-access' : '');
+    return '<span class="st-avail' + extra + '">' + esc(text) + '</span>';
+  }
+
   function sessions(rows) {
     var html = '<table class="session-table">' +
       '<caption class="sr-only">' + esc(sessionTableCaption(rows)) + '</caption>' +
@@ -2149,20 +2780,24 @@
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var minute = S.rowMinute[r];
-      var sold = S.rowSold[r] === 1;
-      var soon = isTooSoon(r);
+      var past = isPast(r);
+      var av = availabilityOf(r);
+      var sold = !past && (S.rowSold[r] === 1 || !!(av && av[0] === 3));
+      var soon = !past && isTooSoon(r);
       var notes = sessionNotes(r);
-      var url = S.rowUrl[r] >= 0 ? safeHref(S.bundle.urls[S.rowUrl[r]]) : '';
+      var url = !past && S.rowUrl[r] >= 0 ? safeHref(S.bundle.urls[S.rowUrl[r]]) : '';
       var cinema = S.cinemas[S.rowCinema[r]];
       var iso = S.bundle.dates[S.rowDate[r]];
+      var availNote = !past && !sold && av && av[0] !== 0 ? availabilityTag(av) : '';
       var cue;
-      if (sold) cue = '<span class="sold-tag">Sold out</span>';
+      if (past) cue = '<span class="st-note">Past</span>';
+      else if (sold) cue = '<span class="sold-tag">Sold out</span>';
       else if (url) {
         // Glyph only: the time itself is underlined, and the link's
         // accessible name carries the "Tickets for ..." action.
-        cue = '<span class="st-buy">' + venueIcon('ticket') + '</span>';
+        cue = '<span class="st-buy">' + venueIcon('ticket') + '</span>' + availNote;
       } else {
-        cue = '<span class="st-note">At venue</span>';
+        cue = '<span class="st-note">At venue</span>' + availNote;
       }
 
       var cell;
@@ -2171,11 +2806,12 @@
           esc(safeHref(url)) +
           '" target="_blank" rel="noopener noreferrer" title="Buy tickets for ' +
           esc(clock(minute)) + ' at ' + esc(cinema[0]) + '" aria-label="Tickets for ' +
-          esc(clock(minute)) + ' at ' + esc(cinema[0]) + ', ' + esc(longDay(iso)) + '">' +
+          esc(clock(minute)) + ' at ' + esc(cinema[0]) + ', ' + esc(longDay(iso)) +
+          (availNote ? ', ' + esc(availabilityText(av)) : '') + '">' +
           '<span class="time">' + clock(minute) + '</span>' + cue + '</a>';
       } else {
         cell = '<span class="session' + (sold ? ' is-sold' : ' is-static') +
-          (soon ? ' is-soon' : '') + '">' +
+          (soon ? ' is-soon' : '') + (past ? ' is-past' : '') + '">' +
           '<span class="time">' + clock(minute) + '</span>' + cue + '</span>';
       }
 
@@ -2187,18 +2823,92 @@
     return html + '</tbody></table>';
   }
 
-  function renderFilm(main, key, scopeSlug) {
+  /* Film groups are built lazily as native <details> disclosures. Summaries
+     stay text-only and each opened body is produced by a semantic callback
+     held in D.filmSchedule, never in HTML or inline JS. */
+  function lazyShellHtml(className, attrs, key, open, summaryHtml, bodyClass) {
+    return '<details class="' + className + '" data-lazy-key="' + esc(key) + '"' +
+      (attrs || '') + (open ? ' open' : '') + '>' +
+      '<summary class="time-head">' + summaryHtml + '</summary>' +
+      '<div class="' + bodyClass + '" data-lazy-body></div></details>';
+  }
+
+  function lazyBodyOf(details) {
+    for (var i = 0; i < details.children.length; i++) {
+      if (details.children[i].hasAttribute('data-lazy-body')) return details.children[i];
+    }
+    return null;
+  }
+
+  function filmVenueRenderer(rows) {
+    return function () { return venueBlocks(rows); };
+  }
+
+  function filmSessionsRenderer(rows) {
+    return function () { return sessions(rows); };
+  }
+
+  function renderLazyGroup(details) {
+    var schedule = D.filmSchedule;
+    if (!schedule || !details || !details.getAttribute) return;
+    var key = details.getAttribute('data-lazy-key');
+    if (!key) return;
+    var body = lazyBodyOf(details);
+    if (!body) return;
+    if (details.open) {
+      schedule.open[key] = true;
+      if (body.getAttribute('data-rendered') === '1') return;
+      var renderer = schedule.renderers[key];
+      if (!renderer) return;
+      body.innerHTML = renderer();
+      body.setAttribute('data-rendered', '1');
+      hydrateLazyOpen(body);
+    } else {
+      delete schedule.open[key];
+      if (body.getAttribute('data-rendered') !== '1' && !body.firstChild) return;
+      body.innerHTML = '';
+      body.removeAttribute('data-rendered');
+    }
+  }
+
+  function hydrateLazyOpen(container) {
+    var schedule = D.filmSchedule;
+    if (!schedule || !container) return;
+    var openGroups = container.querySelectorAll('details[data-lazy-key][open]');
+    for (var i = 0; i < openGroups.length; i++) renderLazyGroup(openGroups[i]);
+  }
+
+  function onFilmToggle(event) {
+    var details = event.target;
+    if (!details || !details.getAttribute || !details.getAttribute('data-lazy-key')) return;
+    var schedule = D.filmSchedule;
+    if (!schedule || !schedule.ready) return;
+    if (details.isConnected === false) return;
+    renderLazyGroup(details);
+  }
+
+  function renderFilm(main, key, scopeSlug, includeHistory) {
+    D.filmSchedule = null;
     var filmIdx = -1;
     for (var i = 0; i < S.films.length; i++) {
       if (S.films[i][0] === key) { filmIdx = i; break; }
     }
     if (filmIdx < 0) {
-      main.innerHTML = '<div class="empty"><h2>Film not found</h2>' +
+      main.innerHTML = '<div class="empty"><h1>Film not found</h1>' +
         '<p>That film is not in this build. <a href="#/">Back to today</a>.</p></div>';
+      document.title = 'Film not found — cinemelb';
       return;
     }
 
     var film = S.films[filmIdx];
+    var schedule = {
+      key: film[0] + '|' + S.filmGroup + '|' + (scopeSlug || '') + '|' +
+        (includeHistory ? 'history' : 'ready'),
+      renderers: Object.create(null),
+      open: Object.create(null),
+      ready: false
+    };
+    D.filmSchedule = schedule;
     var scope = bucketBySlug(scopeSlug);
     var scopeHref = '#/film/' + encodeURIComponent(film[0]);
     // "Late night" on the day page is a section, not a filter. Carry that
@@ -2207,8 +2917,10 @@
     // one explicit, reversible link.
     var allRows = S.byFilm.get(filmIdx) || [];
     var future = [];
+    var pastRows = [];
     for (var a = 0; a < allRows.length; a++) {
-      if (!isPast(allRows[a])) future.push(allRows[a]);
+      if (isPast(allRows[a])) pastRows.push(allRows[a]);
+      else future.push(allRows[a]);
     }
     var scopedRows = scope ? future.filter(function (r) { return inBucket(r, scope); })
                            : future;
@@ -2222,6 +2934,16 @@
       g.push(rows[j]);
     }
     var dayOrder = Array.from(byDate.keys()).sort(function (a, b) { return a - b; });
+
+    var pastByDate = new Map();
+    for (var pj = 0; pj < pastRows.length; pj++) {
+      var pd = S.rowDate[pastRows[pj]];
+      var pg = pastByDate.get(pd);
+      if (!pg) pastByDate.set(pd, pg = []);
+      pg.push(pastRows[pj]);
+    }
+    var pastDayOrder = Array.from(pastByDate.keys()).sort(function (a, b) { return a - b; });
+    var showPast = pastRows.length > 0 && (includeHistory || !future.length);
 
     // Hero facts. The travel chunk is HTML (it carries the two mode icons), so
     // the parts are assembled as HTML and the plain facts are escaped one by
@@ -2252,11 +2974,9 @@
         '" target="_blank" rel="noopener noreferrer">Watch trailer</a></p>' : '') +
       '</div></div>';
 
-    if (!dayOrder.length) {
+    if (!dayOrder.length && future.length) {
       var body;
-      if (!future.length) {
-        body = '<h2>No sessions left</h2><p>This film has no upcoming screenings in this build.</p>';
-      } else if (scope && !scopedRows.length) {
+      if (scope && !scopedRows.length) {
         body = '<h2>No ' + esc(scope.name) + ' sessions</h2>' +
           '<p>This film has no sessions in that part of the day. ' +
           '<a href="' + scopeHref + '">Show all times</a>.</p>';
@@ -2268,42 +2988,84 @@
           (scope ? ' or <a href="' + scopeHref + '">show all times</a>' : '') +
           '</p>';
       }
-      main.innerHTML = html + '<div class="empty">' + body + '</div>';
-      document.title = film[1] + ' — cinemelb';
-      return;
+      html += '<div class="empty">' + body + '</div>';
+    } else if (!dayOrder.length && !showPast) {
+      html += '<div class="empty"><h2>No sessions left</h2>' +
+        '<p>This film has no upcoming screenings in this build.</p></div>';
     }
 
-    html += '<div class="section-head"><h2>' +
-      (scope ? esc(scope.name) + ' sessions' : 'All sessions') + '</h2>' +
-      '<span class="count" aria-live="polite">' +
-      rows.length + ' across ' + dayOrder.length + ' day' +
-      (dayOrder.length === 1 ? '' : 's') + '</span>' +
-      (scope ? '<a class="chip chip-clear scope-clear" href="' + scopeHref +
-        '">Show all times</a>' : '') +
-      viewBar('film') + '</div>';
+    if (dayOrder.length) {
+      html += '<div class="section-head"><h2>' +
+        (scope ? esc(scope.name) + ' sessions' : 'All sessions') + '</h2>' +
+        '<span class="count" aria-live="polite">' +
+        rows.length + ' across ' + dayOrder.length + ' day' +
+        (dayOrder.length === 1 ? '' : 's') + '</span>' +
+        (scope ? '<a class="chip chip-clear scope-clear" href="' + scopeHref +
+          '">Show all times</a>' : '') +
+        viewBar('film') + '</div>';
 
-    if (S.filmGroup === 'cinema') html += filmByCinema(rows);
-    else if (S.filmGroup === 'time') html += filmByTime(rows);
-    else html += filmByDay(rows, byDate, dayOrder);
+      if (S.filmGroup === 'cinema') html += filmByCinema(rows, schedule);
+      else if (S.filmGroup === 'time') html += filmByTime(rows, schedule);
+      else html += filmByDay(rows, byDate, dayOrder, schedule, false);
+    }
+
+    if (showPast) {
+      html += '<div class="section-head history-head"><h2>Past screenings</h2>' +
+        '<span class="count">' + pastRows.length + ' past screening' +
+        (pastRows.length === 1 ? '' : 's') + ' across ' + pastDayOrder.length +
+        ' day' + (pastDayOrder.length === 1 ? '' : 's') + '</span></div>' +
+        '<p class="history-note">Historical screenings shown for reference. ' +
+        'Tickets are closed.</p>' +
+        filmByDay(pastRows, pastByDate, pastDayOrder, schedule, true);
+    }
+
     main.innerHTML = html;
+    hydrateLazyOpen(main);
+    schedule.ready = true;
     document.title = film[1] + ' — cinemelb';
   }
 
-  function filmByDay(rows, byDate, dayOrder) {
+  function filmByDay(rows, byDate, dayOrder, schedule, historyMode) {
     var html = '';
+    var singleDay = dayOrder.length === 1;
+    var prefix = historyMode ? 'past' : 'future';
     for (var k = 0; k < dayOrder.length; k++) {
       var di = dayOrder[k];
       var iso = S.bundle.dates[di];
       var rel = relative(iso);
-      html += '<div class="day-block"><h3>' + esc(longDay(iso)) +
+      var dayRows = byDate.get(di);
+      var key = 'day:' + prefix + ':' + di;
+      schedule.renderers[key] = filmVenueRenderer(dayRows);
+      var summary = esc(longDay(iso)) +
         (rel ? ' <span class="badge">' + esc(rel) + '</span>' : '') +
-        '</h3>' + venueBlocks(byDate.get(di)) + '</div>';
+        '<span class="count">' + dayRows.length + ' session' +
+        (dayRows.length === 1 ? '' : 's') + '</span>';
+      html += lazyShellHtml('day-block', ' data-film-day="' + di + '"',
+        key, singleDay, summary, 'day-sub');
+    }
+    return html;
+  }
+
+  function cinemaDayShells(cinemaIdx, byDate, days, schedule) {
+    var html = '';
+    var singleDay = days.length === 1;
+    for (var dd = 0; dd < days.length; dd++) {
+      var di = days[dd];
+      var dayRows = byDate.get(di);
+      var iso = S.bundle.dates[di];
+      var key = 'cinema:' + cinemaIdx + ':day:' + di;
+      schedule.renderers[key] = filmSessionsRenderer(dayRows);
+      var summary = esc(shortDay(iso)) + '<span class="count">' + dayRows.length +
+        ' session' + (dayRows.length === 1 ? '' : 's') + '</span>';
+      html += '<div class="day-sub">' +
+        lazyShellHtml('cinema-day', ' data-film-day="' + di + '"',
+          key, singleDay, summary, 'sessions') + '</div>';
     }
     return html;
   }
 
   /* Cinema first, then the days it runs on: "where can I see this, and when". */
-  function filmByCinema(rows) {
+  function filmByCinema(rows, schedule) {
     var byCinema = new Map();
     for (var i = 0; i < rows.length; i++) {
       var c = S.rowCinema[rows[i]];
@@ -2325,42 +3087,72 @@
       return firstSessionKey(byCinema.get(a)) - firstSessionKey(byCinema.get(b)) || byName;
     });
 
+    var singleCinema = order.length === 1;
     var html = '';
     for (var k = 0; k < order.length; k++) {
-      var cinema = S.cinemas[order[k]];
-      var nearKm = S.place ? kmTo(order[k]) : null;
+      var cinemaIdx = order[k];
+      var cinema = S.cinemas[cinemaIdx];
+      var nearKm = S.place ? kmTo(cinemaIdx) : null;
       var byDate = new Map();
-      var list = byCinema.get(order[k]);
+      var list = byCinema.get(cinemaIdx);
       for (var j = 0; j < list.length; j++) {
         var d = S.rowDate[list[j]];
-        var g = byDate.get(d);
-        if (!g) byDate.set(d, g = []);
-        g.push(list[j]);
+        var dayGroup = byDate.get(d);
+        if (!dayGroup) byDate.set(d, dayGroup = []);
+        dayGroup.push(list[j]);
       }
       var days = Array.from(byDate.keys()).sort(function (a, b) { return a - b; });
 
-      html += '<div class="cinema-block"><div class="venue-head">' +
+      var daysKey = 'cinema:' + cinemaIdx + ':days';
+      (function (idx, map, dayOrder) {
+        schedule.renderers[daysKey] = function () {
+          return cinemaDayShells(idx, map, dayOrder, schedule);
+        };
+      })(cinemaIdx, byDate, days);
+
+      var daysSummary = esc(days.length + ' day' + (days.length === 1 ? '' : 's')) +
+        '<span class="count">' + list.length + ' session' +
+        (list.length === 1 ? '' : 's') + '</span>';
+      html += '<div class="cinema-block" data-film-cinema="' + cinemaIdx + '">' +
+        '<div class="venue-head">' +
         '<span class="venue-name">' + venueNameHtml(cinema) + '</span>' +
         (cinema[2] && !suburbInName(cinema)
           ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
-        venueActions(order[k]) +
+        venueActions(cinemaIdx) +
         (nearKm != null ? '<span class="venue-dist">' + esc(fmtKm(nearKm)) + ' ' +
-          travelBits(nearKm, order[k]) + '</span>' : '') +
+          travelBits(nearKm, cinemaIdx) + '</span>' : '') +
+        '</div>' +
+        lazyShellHtml('cinema-days', ' data-film-cinema="' + cinemaIdx + '"',
+          daysKey, singleCinema, daysSummary, 'lazy-body') +
         '</div>';
-      for (var dd = 0; dd < days.length; dd++) {
-        var iso = S.bundle.dates[days[dd]];
-        html += '<div class="day-sub"><h4>' + esc(shortDay(iso)) + '</h4>' +
-          '<div class="sessions">' + sessions(byDate.get(days[dd])) + '</div></div>';
-      }
-      html += '</div>';
+    }
+    return html;
+  }
+
+  function timeDayShells(item, schedule) {
+    var html = '';
+    var singleDay = item.days.length === 1;
+    for (var dd = 0; dd < item.days.length; dd++) {
+      var di = item.days[dd];
+      var dayRows = item.byDate.get(di);
+      var iso = S.bundle.dates[di];
+      var rel = relative(iso);
+      var key = 'time:' + item.bucket.slug + ':day:' + di;
+      schedule.renderers[key] = filmVenueRenderer(dayRows);
+      var summary = esc(longDay(iso)) +
+        (rel ? ' <span class="badge">' + esc(rel) + '</span>' : '') +
+        '<span class="count">' + dayRows.length + ' session' +
+        (dayRows.length === 1 ? '' : 's') + '</span>';
+      html += lazyShellHtml('day-block', ' data-film-day="' + di + '"',
+        key, singleDay, summary, 'day-sub');
     }
     return html;
   }
 
   /* Time of day first, then the day: "I want this in the evening — which
      nights and which cinemas". */
-  function filmByTime(rows) {
-    var html = '';
+  function filmByTime(rows, schedule) {
+    var buckets = [];
     for (var b = 0; b < TIME_BUCKETS.length; b++) {
       var bucket = TIME_BUCKETS[b];
       var inBucket = [];
@@ -2373,25 +3165,30 @@
       var byDate = new Map();
       for (var j = 0; j < inBucket.length; j++) {
         var d = S.rowDate[inBucket[j]];
-        var g = byDate.get(d);
-        if (!g) byDate.set(d, g = []);
-        g.push(inBucket[j]);
+        var dayGroup = byDate.get(d);
+        if (!dayGroup) byDate.set(d, dayGroup = []);
+        dayGroup.push(inBucket[j]);
       }
       var days = Array.from(byDate.keys()).sort(function (a, b) { return a - b; });
+      buckets.push({ bucket: bucket, rows: inBucket, byDate: byDate, days: days });
+    }
 
-      html += '<details class="time-block" open><summary class="time-head">' +
-        esc(bucket.name) +
-        '<span class="count">' + inBucket.length + ' session' +
-        (inBucket.length === 1 ? '' : 's') + ' · ' + days.length + ' day' +
-        (days.length === 1 ? '' : 's') + '</span></summary>';
-      for (var dd = 0; dd < days.length; dd++) {
-        var iso = S.bundle.dates[days[dd]];
-        var rel = relative(iso);
-        html += '<div class="day-block"><h3>' + esc(longDay(iso)) +
-          (rel ? ' <span class="badge">' + esc(rel) + '</span>' : '') +
-          '</h3>' + venueBlocks(byDate.get(days[dd])) + '</div>';
-      }
-      html += '</details>';
+    var singleBucket = buckets.length === 1;
+    var html = '';
+    for (var k = 0; k < buckets.length; k++) {
+      var item = buckets[k];
+      var key = 'time:' + item.bucket.slug;
+      (function (entry) {
+        schedule.renderers[key] = function () {
+          return timeDayShells(entry, schedule);
+        };
+      })(item);
+      var summary = esc(item.bucket.name) +
+        '<span class="count">' + item.rows.length + ' session' +
+        (item.rows.length === 1 ? '' : 's') + ' · ' + item.days.length + ' day' +
+        (item.days.length === 1 ? '' : 's') + '</span>';
+      html += lazyShellHtml('time-block', ' data-film-time="' + esc(item.bucket.slug) + '"',
+        key, singleBucket, summary, 'lazy-body');
     }
     return html;
   }
@@ -2407,15 +3204,33 @@
   // ---------------------------------------------------------------- search
   var sugIndex = -1;
 
+  var NUMBER_WORDS = { '0': 'zero', '1': 'one', '2': 'two', '3': 'three',
+    '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight',
+    '9': 'nine', '10': 'ten' };
+
+  /* Map only standalone numerals 0–10 to words ("Dune Part 3" -> "dune part
+     three"). Years, larger numbers and attached ordinals are left untouched. */
+  function spellNumbers(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ')
+      .replace(/(^|[^a-z0-9])(10|[0-9])(?=$|[^a-z0-9])/g,
+        function (match, lead, num) {
+          return lead + (NUMBER_WORDS[num] || num);
+        });
+  }
+
   /* How well one string matches: exact, then a prefix, then a word start, then
      anywhere, then punctuation-insensitive. -1 means no match. */
-  function matchScore(haystack, q) {
+  function matchScore(haystack, q, noNumeralFallback) {
     if (haystack === q) return 100;
     if (haystack.indexOf(q) === 0) return 80;
     if (haystack.indexOf(' ' + q) > 0) return 70;
     if (haystack.indexOf(q) > 0) return 60;
     if (haystack.replace(/[^a-z0-9 ]/g, '').indexOf(q) >= 0) return 40;
-    return -1;
+    if (noNumeralFallback) return -1;
+    var spelledHaystack = spellNumbers(haystack);
+    var spelledQuery = spellNumbers(q);
+    if (spelledHaystack === haystack && spelledQuery === q) return -1;
+    return matchScore(spelledHaystack, spelledQuery, true);
   }
 
   /* Title search, ranked the way a person types. Published aliases are
@@ -2423,7 +3238,23 @@
      under, but a real title match always outranks an alias. Films come back
      in the bundle's own order for equal scores, so the list is stable between
      keystrokes. */
-  function searchMatches(q, limit) {
+  function filmHasUpcoming(filmIdx) {
+    var rows = S.byFilm.get(filmIdx) || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!isPast(rows[i])) return true;
+    }
+    return false;
+  }
+
+  function filmHasPast(filmIdx) {
+    var rows = S.byFilm.get(filmIdx) || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (isPast(rows[i])) return true;
+    }
+    return false;
+  }
+
+  function searchMatches(q, limit, includeHistory) {
     var out = [];
     for (var i = 0; i < S.films.length; i++) {
       var title = S.films[i][1];
@@ -2431,13 +3262,15 @@
       var aliasHit = '';
       var aliases = S.aliases[S.films[i][0]] || [];
       for (var a = 0; a < aliases.length; a++) {
-        var aliasScore = matchScore(String(aliases[a]).toLowerCase(), q);
+        var aliasScore = matchScore(String(aliases[a]).toLowerCase(), q, true);
         if (aliasScore >= 0 && aliasScore - 25 > score) {
           score = aliasScore - 25;
           aliasHit = aliases[a];
         }
       }
-      if (score >= 0) out.push({ i: i, score: score, title: title, alias: aliasHit });
+      if (score >= 0 && (includeHistory || filmHasUpcoming(i))) {
+        out.push({ i: i, score: score, title: title, alias: aliasHit });
+      }
     }
     out.sort(function (a, b) {
       return b.score - a.score || a.title.localeCompare(b.title);
@@ -2468,7 +3301,12 @@
     sugIndex = -1;
     input.removeAttribute('aria-activedescendant');
     if (!all.length) {
-      box.innerHTML = '<div class="sug-empty">No films match \u201c' + esc(raw) + '\u201d</div>';
+      var historical = searchMatches(key, 1, true).length > 0;
+      var emptyText = historical
+        ? 'No upcoming screenings match \u201c' + esc(raw) +
+          '\u201d \u00b7 press Enter for past screenings'
+        : 'No films match \u201c' + esc(raw) + '\u201d';
+      box.innerHTML = '<div class="sug-empty">' + emptyText + '</div>';
       box.hidden = false;
       input.setAttribute('aria-expanded', 'true');
       return;
@@ -2543,15 +3381,23 @@
     location.hash = '#/film/' + encodeURIComponent(key);
   }
 
-  function goSearch(q) {
+  function goSearch(q, includeHistory) {
     var text = String(q || '').trim();
     if (!text) return;
     var input = document.getElementById('q');
     if (input) input.value = text;
     closeSuggest();
-    var hash = '#/search/' + encodeURIComponent(text);
+    var hash = '#/search/' + encodeURIComponent(text) + (includeHistory ? '?history=1' : '');
     if (location.hash === hash) render();
     else location.hash = hash;
+  }
+
+  function onSearchHistory(event) {
+    var btn = event.target.closest('[data-search-history]');
+    if (!btn) return;
+    var on = btn.getAttribute('aria-pressed') !== 'true';
+    var q = S.route && S.route.q ? S.route.q : '';
+    goSearch(q, on);
   }
 
   function submitSearch() {
@@ -2575,6 +3421,11 @@
     var chip = event.target.closest('[data-filter]');
     if (!chip) return;
     var key = chip.getAttribute('data-filter');
+    if (key === 'imax-go') {
+      S.filters.imax = true;
+      location.hash = '#/day/' + (S.bundle.dates[S.today] || '');
+      return;
+    }
     S.filters[key] = !S.filters[key];
     render();
   }
@@ -2587,6 +3438,7 @@
         S.filters.chain = '';
       }
     } else if (id === 'chain') S.filters.chain = event.target.value;
+    else if (id === 'genre') S.filters.genre = event.target.value;
     else if (id === 'after') S.filters.after = parseInt(event.target.value, 10) || 0;
     else if (id === 'within') S.filters.within = parseInt(event.target.value, 10) || 0;
     else return;
@@ -2771,17 +3623,21 @@
 
     document.addEventListener('click', function (event) {
       if (event.target.closest('[data-clear]')) {
-        S.filters = { accessible: false, kind: '', chain: '', later: false, after: 0, within: 0 };
+        S.filters = { accessible: false, imax: false, kind: '', chain: '', genre: '', later: false, after: 0, within: 0 };
         render();
       }
     });
 
     document.getElementById('filters').addEventListener('click', onChip);
     document.getElementById('filters').addEventListener('change', onSelect);
+    document.getElementById('main').addEventListener('click', onChip);
     document.getElementById('main').addEventListener('click', onView);
+    document.getElementById('main').addEventListener('click', onSearchHistory);
     document.getElementById('main').addEventListener('click', onLayout);
     document.getElementById('main').addEventListener('click', onCinemaSort);
     document.getElementById('main').addEventListener('change', onSort);
+    // `toggle` does not bubble, so delegate in the capture phase.
+    document.addEventListener('toggle', onFilmToggle, true);
     document.getElementById('theme').addEventListener('click', onTheme);
     window.addEventListener('hashchange', function () {
       closeSuggest();
@@ -2821,6 +3677,13 @@
         search: renderSearch,
         day: renderDay,
         cinemas: renderCinemas,
+        imax: renderImax,
+        pageNav: pageNav,
+        trendCard: trendCard,
+        statCard: statCard,
+        statRow: statRow,
+        trending: renderTrending,
+        stats: renderStats,
         chainBadge: chainBadge,
         // A travel pair in isolation, so the gallery can render the real chip
         // rather than a copy of the markup.

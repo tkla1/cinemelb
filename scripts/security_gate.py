@@ -409,6 +409,31 @@ def check_bundle(root: Path, env_values: list[tuple[str, str]]) -> list[Finding]
     return findings
 
 
+def check_scan_files(root: Path, env_values: list[tuple[str, str]],
+                     files: list[str]) -> list[Finding]:
+    """Verbatim-value scan over extra build outputs (status.json, etc.)."""
+    findings: list[Finding] = []
+    for item in files:
+        path = Path(item)
+        if not path.is_absolute():
+            path = root / path
+        if not path.exists():
+            findings.append(Finding("secrets/scan", "error", item,
+                                    "scan file not found"))
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            findings.append(Finding("secrets/scan", "error", item,
+                                    f"unreadable: {exc}"))
+            continue
+        for key, offset in value_hits(text, env_values):
+            line = text.count("\n", 0, offset) + 1
+            findings.append(Finding("secrets/scan", "error",
+                                    f"{item}:{line}", f"value of .env key {key}"))
+    return findings
+
+
 def check_env_state(root: Path) -> list[Finding]:
     findings = []
     if root != ROOT:
@@ -434,11 +459,17 @@ def check_env_state(root: Path) -> list[Finding]:
 # ------------------------------------------------------------------------ run
 
 def run(root: Path = ROOT, *, history: bool = True,
-        max_history_seconds: float = MAX_HISTORY_SECONDS
+        max_history_seconds: float = MAX_HISTORY_SECONDS,
+        env_keys: list[str] | None = None,
+        scan_files: list[str] | None = None,
         ) -> tuple[list[Section], list[Finding]]:
     sections: list[Section] = []
     findings: list[Finding] = []
     known_values = env_values(root)
+    for key in env_keys or []:
+        value = os.environ.get(key, "")
+        if len(value) >= 8:
+            known_values.append((key, value))
     files = publishable_files(root)
 
     started = time.monotonic()
@@ -508,10 +539,32 @@ def run(root: Path = ROOT, *, history: bool = True,
                             else "no build",
                             time.monotonic() - started))
 
+    if scan_files:
+        started = time.monotonic()
+        extra = check_scan_files(root, known_values, scan_files)
+        findings += extra
+        sections.append(Section("secrets/scan", "fail" if extra else "pass",
+                                f"{len(scan_files)} file(s)",
+                                time.monotonic() - started))
+
     env = check_env_state(root)
     findings += env
     sections.append(Section("git/env", "fail" if env else "pass", ""))
     return sections, findings
+
+
+def _github_output(result: str, report: Path | None = None) -> None:
+    """Publish the step outcome when running inside GitHub Actions."""
+    target = os.environ.get("GITHUB_OUTPUT", "")
+    if not target:
+        return
+    try:
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write(f"result={result}\n")
+            if report is not None:
+                fh.write(f"report={report}\n")
+    except OSError:
+        pass
 
 
 def main() -> int:
@@ -520,17 +573,25 @@ def main() -> int:
                         help="skip the git object scan (faster, less thorough)")
     parser.add_argument("--max-history-seconds", type=float, default=MAX_HISTORY_SECONDS)
     parser.add_argument("--json", type=Path, help="write a machine-readable report")
+    parser.add_argument("--env-keys", default="",
+                        help="comma-separated env var names whose values to scan for")
+    parser.add_argument("--scan-file", action="append", default=[],
+                        help="extra build output to scan for verbatim values (repeatable)")
     args = parser.parse_args()
 
     started = time.monotonic()
     try:
         sections, findings = run(history=not args.no_history,
-                                 max_history_seconds=args.max_history_seconds)
+                                 max_history_seconds=args.max_history_seconds,
+                                 env_keys=[k.strip() for k in args.env_keys.split(",") if k.strip()],
+                                 scan_files=args.scan_file)
     except GateError as exc:
         print(f"security gate could not complete: {exc}")
+        _github_output("error")
         return 2
     except Exception as exc:  # a broken scanner must never read as clean
         print(f"security gate could not complete: {type(exc).__name__}: {exc}")
+        _github_output("error")
         return 2
 
     errors = [item for item in findings if item.severity == "error"]
@@ -561,6 +622,7 @@ def main() -> int:
             "findings": [asdict(item) for item in findings],
         }, indent=2), encoding="utf-8")
 
+    _github_output("fail" if errors else "pass", args.json)
     return 1 if errors else 0
 
 

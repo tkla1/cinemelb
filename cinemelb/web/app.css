@@ -248,7 +248,7 @@ a:hover { color: var(--accent); }
   display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
 }
 /* The author display rule beats the UA [hidden] default. */
-.filters[hidden], .nearbar[hidden] { display: none; }
+.filters[hidden], .nearbar[hidden], .rail[hidden] { display: none; }
 
 .chip {
   height: 32px; padding: 0 12px;
@@ -425,6 +425,7 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 .day-head h1 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.02em; }
 .search-head h1 { max-width: 46ch; overflow-wrap: anywhere; }
 .search-head .view-row { width: auto; max-width: none; margin-left: auto; }
+.history-note { margin: 0 0 14px; font-size: 13px; color: var(--text-3); }
 
 .badge {
   font-size: 11px; font-weight: 620; text-transform: uppercase; letter-spacing: .06em;
@@ -539,19 +540,22 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .poster-grid .tile .poster-fallback { font-size: 22px; }
 
 .film {
+  position: relative;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--card); overflow: hidden;
 }
 .film:hover { border-color: var(--line-2); }
-.film[open] { border-color: var(--line-2); }
-.film > summary {
+.film[open], .film:has(.film-details[open]) { border-color: var(--line-2); }
+.film > summary, .film-details > summary {
   display: flex; align-items: center; gap: 10px;
-  padding: 6px 10px; min-height: 58px;
+  padding: 6px 40px 6px 10px; min-height: 58px;
   cursor: pointer; list-style: none;
   -webkit-tap-highlight-color: transparent;
 }
-.film > summary::-webkit-details-marker { display: none; }
-.film > summary:focus-visible { outline-offset: -2px; }
+.film > summary::-webkit-details-marker,
+.film-details > summary::-webkit-details-marker { display: none; }
+.film > summary:focus-visible,
+.film-details > summary:focus-visible { outline-offset: -2px; }
 
 .poster {
   position: relative;
@@ -637,7 +641,7 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 /* Card-level entry into the film page: a tap target that does not toggle the
    card. */
 .film-open {
-  flex: 0 0 auto;
+  position: absolute; top: 14px; right: 10px; z-index: 2;
   width: 30px; height: 30px;
   display: grid; place-items: center;
   border-radius: 999px;
@@ -786,6 +790,13 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 }
 .cine-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .cine-name { margin: 0; font-size: 13.5px; font-weight: 620; }
+.cine-link {
+  display: inline-flex; align-items: center; min-height: 24px;
+  color: inherit; text-decoration: none;
+}
+.cine-link:hover { color: var(--accent-2); text-decoration: underline; }
+.day-scope { margin: -4px 0 14px; font-size: 12.5px; color: var(--text-2); }
+.day-scope strong { color: var(--text); font-weight: 620; }
 .cine-sub { font-size: 12px; color: var(--text-3); }
 .cine-addr { margin: 2px 0 0; font-size: 11.5px; color: var(--text-3); }
 .cine-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
@@ -891,6 +902,44 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   font-size: 10px; font-weight: 620; text-transform: uppercase;
   letter-spacing: .05em; color: var(--warn);
 }
+.st-avail {
+  font-size: 10px; font-weight: 620; letter-spacing: .03em;
+  color: var(--accent-2); white-space: nowrap;
+}
+.st-avail.is-front,
+.st-avail.is-access { color: var(--warn); }
+.film-avail {
+  margin: 4px 0 0; font-size: 11px; color: var(--text-3);
+  display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap;
+}
+.film-avail .st-avail { font-size: 11px; }
+.film-avail-time { color: var(--text-2); }
+
+/* ------------------------------------------------------------- IMAX guide */
+.imax-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px; margin-top: 14px;
+}
+.imax-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow);
+}
+.imax-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.imax-card-head h2 { font-size: 15px; margin: 0; }
+.imax-meta { margin: 4px 0 8px; font-size: 12px; color: var(--text-3); }
+.imax-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.imax-tag { border-color: var(--accent); color: var(--accent-2); }
+.imax-tag.is-best { background: var(--accent-dim); color: var(--accent-2); }
+.imax-specs {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 12px;
+  margin: 0 0 10px; font-size: 12.5px;
+}
+.imax-specs > div { display: contents; }
+.imax-specs dt { color: var(--text-3); }
+.imax-specs dd { margin: 0; color: var(--text); }
+.imax-notes { margin: 0 0 8px; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+.imax-sources { margin: 0; font-size: 11.5px; color: var(--text-3); }
+.imax-sources a { color: var(--accent-2); }
 
 .film-link { margin: 14px 0 0; font-size: 13px; }
 .film-link a { text-decoration: none; }
@@ -931,6 +980,8 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   margin: 0 0 9px; font-size: 15px; font-weight: 650; letter-spacing: -.01em;
 }
+.day-block > .time-head { margin-bottom: 9px; }
+.day-block:not([open]) > .time-head { margin-bottom: 0; }
 .day-block .venue { margin-bottom: 10px; }
 .day-block .venue:last-child { margin-bottom: 0; }
 
@@ -955,6 +1006,8 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 }
 .time-block:not([open]) > .time-head { margin-bottom: 0; }
 .time-block:not([open]) > .time-head::after { content: '\25B8'; }
+details[data-lazy-key]:not([open]) > .time-head { margin-bottom: 0; }
+details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 
 /* ------------------------------------------------------ grouped by cinema */
 
@@ -965,6 +1018,10 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 .cinema-block:first-child { padding-top: 2px; }
 .cinema-block:last-child { border-bottom: 0; padding-bottom: 0; }
 .cinema-block .venue-head { margin-bottom: 6px; }
+.cinema-days { margin-top: 2px; }
+.cinema-days > .time-head {
+  margin-bottom: 8px; font-size: 13px; color: var(--text-2);
+}
 .day-sub { margin-top: 9px; }
 .day-sub h4 {
   margin: 0 0 5px;
@@ -972,6 +1029,13 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   text-transform: uppercase; letter-spacing: .06em;
   color: var(--text-3);
 }
+.day-sub > .cinema-day > .time-head {
+  margin: 0 0 5px;
+  font-size: 11px; font-weight: 620;
+  text-transform: uppercase; letter-spacing: .06em;
+  color: var(--text-3);
+}
+.day-sub > .cinema-day:not([open]) > .time-head { margin-bottom: 0; }
 
 /* ------------------------------------------------------------- empty/error */
 
@@ -1019,6 +1083,111 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 .foot .dot { opacity: .5; margin: 0 4px; }
 .foot-note { max-width: 60ch; line-height: 1.45; }
 
+/* ----------------------------------------------------------- page nav */
+/* Top-level routes live one band below the header so the header keeps the
+   brand, search and theme toggle on one line at every width. */
+
+.page-nav {
+  display: flex; flex-wrap: wrap; gap: 6px 14px;
+  max-width: var(--wrap); margin: 0 auto;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.page-nav a {
+  display: inline-flex; align-items: center;
+  min-height: 36px; padding: 0 6px;
+  color: var(--text-2); text-decoration: none;
+  font-size: 13px; border-radius: var(--radius-sm);
+}
+.page-nav a:hover { color: var(--text); }
+.page-nav a[aria-current="page"] { color: var(--accent-2); font-weight: 620; }
+
+/* ------------------------------------------------------------------ subnav */
+/* A route's own view switch, styled like the filter chips rather than the
+   top-level navigation, so it reads as a local control. */
+
+.subnav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+.subnav a {
+  display: inline-flex; align-items: center;
+  min-height: var(--tap); padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text-2);
+  font-size: 13px; text-decoration: none;
+}
+.subnav a:hover { border-color: var(--line-2); color: var(--text); }
+.subnav a[aria-current="page"] {
+  border-color: var(--accent); background: var(--accent-dim); color: var(--accent-2);
+}
+
+.page-head { align-items: baseline; }
+.page-head + .lede { margin-bottom: 4px; }
+
+/* -------------------------------------------------------------- trending */
+
+.trend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.trend-item { margin: 0; }
+.trend-card {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr);
+  gap: 12px; align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); color: var(--text); text-decoration: none;
+}
+.trend-card:hover { border-color: var(--line-2); background: var(--card-2); color: var(--text); }
+.trend-thumb { width: 56px; height: 84px; }
+.trend-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.trend-rank {
+  font-size: 11px; font-weight: 650; color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+.trend-title {
+  margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: -.01em;
+}
+.trend-meta { font-size: 12.5px; color: var(--text-3); }
+
+/* ------------------------------------------------------------------- stats */
+
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px; margin: 14px 0 22px;
+}
+.stat-card {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel);
+}
+.stat-label {
+  font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-3);
+}
+.stat-value {
+  font-size: 26px; line-height: 1.1; font-weight: 650;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+.stat-note { font-size: 12px; color: var(--text-2); }
+.stats-section { margin-top: 22px; }
+.stats-section h2 { margin: 0 0 10px; font-size: 14px; }
+.stat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stat-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px; align-items: baseline; margin: 0;
+}
+.stat-name {
+  color: var(--text); text-decoration: none; font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+a.stat-name:hover { color: var(--accent); }
+.stat-count {
+  font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.stat-bar {
+  grid-column: 1 / -1; height: 6px;
+  background: var(--bg-2); border-radius: 999px; overflow: hidden;
+}
+.stat-bar > span { display: block; height: 100%; background: var(--accent); }
+
 /* ------------------------------------------------------------------ mobile */
 
 @media (max-width: 640px) {
@@ -1027,6 +1196,7 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   .brand-name { display: none; }
   .clock { display: none; }
   .rail { padding: 7px 12px; }
+  .page-nav a, .subnav a { min-height: var(--tap); }
   /* One scrollable row instead of three wrapped ones: the filter bar sits above
      every listing, and every wrapped row costs a film card's worth of space. */
   .filters {
@@ -1052,12 +1222,12 @@ a.session:hover .time { text-decoration-color: var(--accent); }
   .soon-meta { font-size: 11px; }
   .day-head { margin-bottom: 10px; }
   .day-head h1 { font-size: 17px; }
-  .film > summary { padding: 5px 9px; gap: 8px; min-height: 54px; }
+  .film > summary, .film-details > summary { padding: 5px 38px 5px 9px; gap: 8px; min-height: 54px; }
   .poster { width: 34px; height: 51px; }
   .film-title { font-size: 13.5px; }
   .film-meta { font-size: 11px; }
   .film-times .time { font-size: 10px; }
-  .film-open { width: 28px; height: 28px; }
+  .film-open { top: 13px; right: 9px; width: 28px; height: 28px; }
   .count-sessions { display: none; }
   .view-bar { max-width: none; margin: 6px 0 0; }
   .view-row { max-width: none; margin: 6px 0 0; gap: 7px; }

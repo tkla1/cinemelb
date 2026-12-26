@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from playwright.sync_api import sync_playwright
 
-from harness import check, load_bundle, report, serve
+from harness import check, load_bundle, open_all_lazy, report, serve
 
 
 def goto(page, base: str, route: str, selector: str) -> None:
@@ -146,7 +146,9 @@ def main() -> int:
 
             # AC-014: sold out is dashed, struck through, labelled and unlinked.
             if sold_film:
-                goto(page, base, "#/film/" + quote(sold_film[0]), ".sessions")
+                goto(page, base, "#/film/" + quote(sold_film[0]), ".film-hero")
+                open_all_lazy(page)
+                page.wait_for_selector(".sessions")
                 sold = page.evaluate(
                     "() => { const s = document.querySelector('.session.is-sold');"
                     " if (!s) return null;"
@@ -164,7 +166,9 @@ def main() -> int:
                       "sold-out session is labelled Sold out")
 
             if nolink_film:
-                goto(page, base, "#/film/" + quote(nolink_film[0]), ".sessions")
+                goto(page, base, "#/film/" + quote(nolink_film[0]), ".film-hero")
+                open_all_lazy(page)
+                page.wait_for_selector(".sessions")
                 plain = page.evaluate(
                     "() => { const s = [...document.querySelectorAll('span.session')]"
                     ".find(x => !x.classList.contains('is-sold'));"
@@ -176,7 +180,9 @@ def main() -> int:
             # The time display is a table; one link per row. The time is
             # underlined and a ticket glyph is the only visible cue.
             if linked_film:
-                goto(page, base, "#/film/" + quote(linked_film[0]), ".session-table")
+                goto(page, base, "#/film/" + quote(linked_film[0]), ".film-hero")
+                open_all_lazy(page)
+                page.wait_for_selector(".session-table")
                 table = page.evaluate(
                     "() => { const t = document.querySelector('.sessions .session-table');"
                     " if (!t) return null;"
@@ -245,7 +251,9 @@ def main() -> int:
             goto(page, base, f"#/day/{indie_date}", ".films .film")
             page.select_option("#cinema-type", "indie")
             page.wait_for_selector(".films .film")
-            page.evaluate("() => { document.querySelector('.films .film').open = true; }")
+            page.evaluate(
+                "() => { document.querySelector('.films .film .film-details')"
+                ".open = true; }")
             kind = page.evaluate(
                 "() => { const st = window.CINEMELB.state;"
                 " const indie = new Set(st.cinemas"

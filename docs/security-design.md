@@ -163,3 +163,39 @@ Prerequisites: gitleaks 8.28+ (the `dir` command) and ruff, installed as persist
 gitleaks scans every reachable commit; `scripts/audit_secrets.py` remains the deeper audit
 for unreachable objects and local ignored files. The gate checks the operator's `.env`
 values verbatim in the worktree and in every object, which no generic rule can do.
+
+## 10. CI trust boundary (2026-12-26, D-035)
+
+**Untrusted inputs.** Scraped venue pages, ratings sources, seat-map responses and
+Flicks chart pages are untrusted data that become SQLite rows and then bundle JSON. They
+are parsed by adapters (sanitized at the sink as in §2–§5), validated again by
+`export._validate` / `check_bundle.py`, and never interpolated into shell commands or
+workflow expressions. Availability seat counts are integers from known ticket hosts; a
+malformed response counts as unknown and never changes a ticket link.
+
+**Workflow trust.** GitHub Actions runs repository code on hosted `ubuntu-latest`
+runners. `refresh.yml` and `availability.yml` start from `permissions: {}`, grant
+`contents: read` to build/deploy jobs and `contents: write` only to `record`; they use the
+`refresh` `concurrency` group so only one refresh-class run mutates caches/deploys, and
+pin every external action to a full commit SHA. The Cloudflare API token and account id
+are step-scoped secrets mapped only on the deploy step — not exported to scrape, test or
+record steps. Third-party scanners (`gitleaks`, `ruff`) are version-pinned release
+binaries/wheels, installed outside the app venv. `GITHUB_OUTPUT` is written only with
+fixed keys and computed/escaped values; no untrusted page text reaches it.
+
+**Caches.** GitHub Actions caches are keyed by a committed schema prefix and run identity
+(`cinemelb-state-v2-<run_id>-<attempt>`, `cinemelb-avail-v1-<run_id>-<attempt>`) with
+newest-first restore keys, and are restored only by the same-repository workflows. The hourly availability workflow restores
+the refresh state with an exact restore key and restores/updates only
+`data/availability.json`; it never writes `data/refresh-status.json` or the refresh state
+cache. Caches can speed a rebuild but cannot bypass the bundle validation, security gate,
+budget check or unit suite — every deploy job depends on them.
+
+**Deploy integrity.** Deploys go through pinned Wrangler 4.166.0 only from `main` and only
+after the security gate, `check_bundle.py`, budget and unit checks pass. The hourly job
+runs `scripts/check_noop.py` (canonical bundle minus top-level `generated`) and skips the
+deploy when nothing changed; after a deploy, `scripts/check_live.py` verifies the live
+hashed assets before the job succeeds. A failed coverage gate (an active venue not
+attempted, a missing programme without an `ok_empty` note, zero scraped sessions, or an
+emptied programme) blocks deploy, and `check_bundle.py --coverage` re-checks that every
+active venue is present in the exported bundle.

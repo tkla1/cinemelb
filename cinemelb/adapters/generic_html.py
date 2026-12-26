@@ -307,7 +307,7 @@ def _veezi(cinema: dict, http: Http) -> AdapterOutput:
     cinema_id = str(cinema.get("id", ""))
     token = _veezi_token(cinema, http)
     if not token:
-        return AdapterOutput(note="no Veezi siteToken found for this venue")
+        return AdapterOutput(error="no Veezi siteToken found for this venue")
 
     page = http.get(VEEZI_SESSIONS.format(token=token))
     text = page.text
@@ -453,7 +453,7 @@ def _wpcinema(cinema: dict, http: Http) -> AdapterOutput:
     site = _site(cinema)
     if not site:
         return AdapterOutput(
-            note="no website on record; add data/overrides/generic_html.json "
+            error="no website on record; add data/overrides/generic_html.json "
                  "with a site URL for this venue"
         )
     cinema_id = str(cinema.get("id", ""))
@@ -532,7 +532,11 @@ def _wpcinema(cinema: dict, http: Http) -> AdapterOutput:
 
     out.films = _film_rows(films)
     if not out.screenings:
-        out.note = "; ".join(errors) or "wp-cinema day pages held no sessions"
+        if errors:
+            out.error = "; ".join(errors)
+            out.partial = True
+        else:
+            out.note = "wp-cinema day pages held no sessions"
     return out
 
 
@@ -777,7 +781,7 @@ def _generic(cinema: dict, http: Http) -> AdapterOutput:
     cinema_id = str(cinema.get("id", ""))
     site = _site(cinema)
     if not site:
-        return AdapterOutput(note="no website on record; needs a site URL override")
+        return AdapterOutput(error="no website on record; needs a site URL override")
 
     home = http.get(site + "/")
     text = home.text
@@ -826,7 +830,7 @@ def _generic(cinema: dict, http: Http) -> AdapterOutput:
         # unnamed one is a bug report.
         reason = next((label for pattern, label in _JS_ONLY_HINTS if pattern.search(text)), "")
         where = f" ({len(tried)} linked pages also checked)" if tried else ""
-        out.note = (
+        out.error = (
             f"no session times in the server HTML of {site}{where}"
             + (f"; it is {reason}, so the timetable only exists after "
                "JavaScript runs — needs a browser-based scrape" if reason else "")
@@ -891,6 +895,6 @@ class GenericHtmlAdapter(Adapter):
                 # One venue's broken site must never abort a refresh; the
                 # orchestrator records this note against the venue.
                 return AdapterOutput(
-                    note=f"{extractor.__name__.lstrip('_')} failed: {type(exc).__name__}: {exc}"
+                    error=f"{extractor.__name__.lstrip('_')} failed: {type(exc).__name__}: {exc}"
                 )
-        return AdapterOutput(note=f"no strategy matched venue {cinema_id}")
+        return AdapterOutput(error=f"no strategy matched venue {cinema_id}")

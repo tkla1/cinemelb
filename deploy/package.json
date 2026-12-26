@@ -1,0 +1,9 @@
+{
+  "name": "cinemelb-deploy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned Wrangler CLI for Cloudflare Pages Direct Upload",
+  "dependencies": {
+    "wrangler": "4.166.0"
+  }
+}

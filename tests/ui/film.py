@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from playwright.sync_api import sync_playwright
 
-from harness import check, load_bundle, report, serve
+from harness import check, load_bundle, open_all_lazy, report, serve
 
 
 def to_minute(text: str) -> int:
@@ -104,6 +104,50 @@ def main() -> int:
                       for c in chips),
                   f"score chips are safe external links ({len(chips)})")
 
+            # Lazy film groups: closed by default on a multi-day film, with
+            # text-only summaries and no generated venue/session bodies.
+            lazy = page.evaluate(
+                "() => { const days = [...document.querySelectorAll("
+                "   'main details.day-block[data-film-day]')];"
+                " const summaries = [...document.querySelectorAll("
+                "   'main details[data-lazy-key] > summary')];"
+                " return {days: days.length,"
+                "  open: days.filter(d => d.open).length,"
+                "  tables: document.querySelectorAll('.session-table').length,"
+                "  filled: [...document.querySelectorAll("
+                "   'main details[data-lazy-key] > [data-lazy-body]')]"
+                "   .filter(b => b.children.length > 0).length,"
+                "  summaryControls: summaries.filter(s =>"
+                "   s.querySelector('a,button,input,select')).length,"
+                "  allText: summaries.every(s => s.textContent.trim().length > 0)}; }")
+            check(lazy["days"] > 1,
+                  f"fixture: film has several day groups ({lazy['days']})")
+            check(lazy["open"] == 0 and lazy["tables"] == 0 and lazy["filled"] == 0,
+                  "rich film starts with closed day groups and no built session bodies")
+            check(lazy["summaryControls"] == 0 and lazy["allText"],
+                  "film summaries are text-only")
+            first_day = page.locator("main details.day-block[data-film-day]").first
+            first_day.locator(":scope > summary").click()
+            page.wait_for_selector(".session-table")
+            opened = page.evaluate(
+                "() => ({tables: document.querySelectorAll('.session-table').length,"
+                " openDays: document.querySelectorAll("
+                "   'main details.day-block[open]').length,"
+                " rendered: [...document.querySelectorAll("
+                "   'main details[data-lazy-key][open] > [data-lazy-body]')]"
+                "   .filter(b => b.getAttribute('data-rendered') === '1').length})")
+            check(opened["tables"] >= 1 and opened["openDays"] == 1 and opened["rendered"] >= 1,
+                  f"opening one day builds only that day's body ({opened})")
+            first_day.locator(":scope > summary").click()
+            page.wait_for_function("() => document.querySelectorAll('.session-table').length === 0")
+            closed = page.evaluate(
+                "() => [...document.querySelectorAll("
+                "'main details[data-lazy-key] > [data-lazy-body]')]"
+                ".every(b => !b.firstChild && !b.hasAttribute('data-rendered'))")
+            check(closed, "closing a lazy group clears its generated body")
+            first_day.locator(":scope > summary").click()
+            page.wait_for_selector(".session-table")
+
             # Venue actions: named icon buttons, https for the web, tel for the phone.
             links = page.evaluate(
                 "() => [...document.querySelectorAll('.venue-link')].map(a => ({"
@@ -129,6 +173,7 @@ def main() -> int:
             # and the ticket cell stays a 24px target.
             narrow = browser.new_page(viewport={"width": 320, "height": 800})
             narrow.goto(base + "#/film/" + quote(film[0]), wait_until="networkidle")
+            open_all_lazy(narrow)
             narrow.wait_for_selector(".session-table")
             metrics = narrow.evaluate(
                 "() => { const d = document.documentElement;"
@@ -156,6 +201,7 @@ def main() -> int:
                 "{name: 'Melbourne', lat: -37.8136, lon: 144.9631,"
                 " source: 'gazetteer'})); } catch (e) {}")
             placed.goto(base + "#/film/" + quote(film[0]), wait_until="networkidle")
+            open_all_lazy(placed)
             placed.wait_for_selector(".session-table")
             placed_metrics = placed.evaluate(
                 "() => ({scroll: document.documentElement.scrollWidth,"
@@ -176,6 +222,32 @@ def main() -> int:
             page.wait_for_selector(".cinema-block")
             check(not page.query_selector(".day-block"),
                   "Cinemas replaces the day blocks")
+            cinema_lazy = page.evaluate(
+                "() => ({blocks: document.querySelectorAll('.cinema-block').length,"
+                " heads: document.querySelectorAll("
+                "   '.cinema-block > .venue-head').length,"
+                " openDays: [...document.querySelectorAll('details.cinema-days')]"
+                "   .map(d => d.open),"
+                " tables: document.querySelectorAll('.session-table').length})")
+            check(cinema_lazy["blocks"] > 0 and
+                  cinema_lazy["heads"] == cinema_lazy["blocks"],
+                  "cinema blocks keep visible venue headers")
+            if cinema_lazy["blocks"] > 1:
+                check(not any(cinema_lazy["openDays"]) and cinema_lazy["tables"] == 0,
+                      "multi-cinema view starts closed without session tables")
+            first_cinema = page.locator("details.cinema-days").first
+            if not first_cinema.evaluate("d => d.open"):
+                first_cinema.locator(":scope > summary").click()
+                page.wait_for_selector("details.cinema-day")
+            first_cinema_day = first_cinema.locator("details.cinema-day").first
+            check(first_cinema_day.count() == 1,
+                  "opening a cinema builds its lazy day shells")
+            if not first_cinema_day.evaluate("d => d.open"):
+                first_cinema_day.locator(":scope > summary").click()
+            page.wait_for_selector(".session-table")
+            check(page.evaluate(
+                "() => document.querySelectorAll('.session-table').length >= 1"),
+                "opening a cinema day builds its session table")
             page.reload(wait_until="networkidle")
             page.wait_for_selector(".cinema-block")
             persisted = page.evaluate(
@@ -189,8 +261,26 @@ def main() -> int:
                 "() => [...document.querySelectorAll('.time-block')]"
                 ".map(d => ({open: d.open, head: d.querySelector('.time-head')"
                 "  ?.textContent.trim() || ''}))")
-            check(bool(buckets) and all(b["open"] for b in buckets),
-                  f"Times renders open buckets ({[b['head'] for b in buckets]})")
+            if len(buckets) > 1:
+                tables = page.evaluate(
+                    "() => document.querySelectorAll('.session-table').length")
+                check(not any(b["open"] for b in buckets) and tables == 0,
+                      f"Times starts with multi-bucket groups closed "
+                      f"({[b['head'] for b in buckets]})")
+            else:
+                check(bool(buckets) and buckets[0]["open"],
+                      "Times opens a single-bucket group")
+            first_bucket = page.locator(".time-block").first
+            if not first_bucket.evaluate("d => d.open"):
+                first_bucket.locator(":scope > summary").click()
+                page.wait_for_selector("main .time-block details.day-block")
+            first_bucket_day = first_bucket.locator("details.day-block").first
+            if not first_bucket_day.evaluate("d => d.open"):
+                first_bucket_day.locator(":scope > summary").click()
+            page.wait_for_selector(".session-table")
+            check(page.evaluate(
+                "() => document.querySelectorAll('.session-table').length >= 1"),
+                "opening a time bucket and day builds its sessions")
 
             page.reload(wait_until="networkidle")
             page.wait_for_selector(".time-block")
@@ -226,6 +316,7 @@ def main() -> int:
                     check(scope_page.evaluate(
                               "() => document.querySelectorAll('.scope-clear').length") == 1,
                           "scoped film page offers Show all times")
+                    open_all_lazy(scope_page)
                     scoped = scope_page.evaluate(
                         "() => [...document.querySelectorAll("
                         "'.session-table .session .time')]"
@@ -240,6 +331,7 @@ def main() -> int:
                         "document.querySelector('.section-head h2') && "
                         "document.querySelector('.section-head h2')"
                         ".textContent.trim() === 'All sessions'")
+                    open_all_lazy(scope_page)
                     restored = scope_page.evaluate(
                         "() => [...document.querySelectorAll("
                         "'.session-table .session .time')]"
@@ -277,6 +369,7 @@ def main() -> int:
                 " source: 'gazetteer'})); } catch (e) {}")
             sort_page.goto(base + "#/film/" + quote(film[0]), wait_until="networkidle")
             sort_page.wait_for_selector(".film-hero")
+            open_all_lazy(sort_page)
             sort_buttons = sort_page.evaluate(
                 "() => [...document.querySelectorAll('[data-cinema-sort]')]"
                 ".map(b => ({value: b.getAttribute('data-cinema-sort'),"
@@ -324,6 +417,7 @@ def main() -> int:
             sort_page.wait_for_function(
                 "document.querySelector('[data-cinema-sort=\"distance\"]')"
                 ".getAttribute('aria-pressed') === 'true'")
+            open_all_lazy(sort_page)
             after = venues()
             distances = [to_km(v["dist"]) for v in after]
             check(distances == sorted(distances),

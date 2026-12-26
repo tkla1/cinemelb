@@ -1,0 +1,741 @@
+"""Feature checks: IMAX guide/filter and ticket availability badges.
+
+Run: uv run python tests/ui/features.py
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections import Counter
+from datetime import date, datetime, time as dtime
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import sync_playwright
+
+from harness import check, load_bundle, open_all_lazy, report, serve
+
+
+def main() -> int:
+    bundle = load_bundle()
+    dates = bundle["dates"]
+    imax = bundle.get("imax") or []
+    check(len(imax) >= 3, f"fixture: IMAX metadata lists {len(imax)} venues")
+    widths = [float(v.get("screen_width_m") or 0) for v in imax]
+    check(max(widths) > 0 and widths.count(max(widths)) == 1,
+          "fixture: one IMAX venue has the largest screen")
+    today = date.today().isoformat()
+    check(today in dates, f"fixture: today {today} is in the bundle")
+    di = dates.index(today)
+    formats = bundle.get("formats") or []
+    imax_formats = {i for i, f in enumerate(formats) if "imax" in f.lower()}
+    imax_days = []
+    for d in range(len(dates)):
+        rows_d = [r for r in bundle["screenings"] if r[0] == d]
+        has_imax = any(r[4] in imax_formats for r in rows_d)
+        has_other = any(r[4] not in imax_formats for r in rows_d)
+        if has_imax and has_other:
+            imax_days.append((d, len({r[1] for r in rows_d})))
+    filter_day = max(imax_days)[0] if imax_days else di
+    filter_date = dates[filter_day]
+    avail = (bundle.get("availability") or {}).get("rows") or []
+    limited = [r for r in bundle["screenings"]
+               if r[0] == di and r[9] >= 0 and r[9] < len(avail) and avail[r[9]][0] in (1, 2)]
+    check(bool(limited), "fixture: today has a limited/front-only session")
+    future_avail = [r for r in bundle["screenings"]
+                    if r[0] > di and r[9] >= 0 and r[9] < len(avail)
+                    and avail[r[9]][0] in (0, 1, 2)]
+
+    # Expected Trending/Stats models from the bundle at a fixed midnight.
+    # Mirrors the client's late-night row shift: a session before 3am belongs
+    # to the previous listing day, and day 0's late rows are dropped.
+    LATE = 180
+    kept = []
+    for raw in bundle["screenings"]:
+        day_i, fi, minute, ci = raw[0], raw[1], raw[2], raw[3]
+        if minute < LATE:
+            if day_i == 0:
+                continue
+            day_i -= 1
+            minute += 1440
+        kept.append((day_i, fi, minute, ci))
+    upcoming = [r for r in kept if r[0] * 1440 + r[2] >= di * 1440]
+    check(bool(upcoming), "fixture: upcoming sessions exist at fixed midnight")
+    upcoming_counts = Counter(r[1] for r in upcoming)
+    films = bundle["films"]
+    key_by_film = {i: f[0] for i, f in enumerate(films)}
+    film_by_key = {f[0]: i for i, f in enumerate(films)}
+    title_by_film = {i: f[1] for i, f in enumerate(films)}
+    ranks = bundle.get("trending") or {}
+    expected_views = {
+        "trending": [k for k in sorted(ranks, key=lambda k: (ranks[k], k))
+                     if film_by_key.get(k) is not None
+                     and upcoming_counts[film_by_key[k]] > 0],
+        "new": [],
+        "all": [key_by_film[i] for i in sorted(
+            upcoming_counts,
+            key=lambda i: (-upcoming_counts[i], title_by_film[i].lower(), key_by_film[i]))],
+    }
+    seen_new = set()
+    for k in bundle.get("new") or []:
+        if k in seen_new:
+            continue
+        seen_new.add(k)
+        fi_new = film_by_key.get(k)
+        if fi_new is not None and upcoming_counts[fi_new] > 0:
+            expected_views["new"].append(k)
+
+    def clock_text(minute: int) -> str:
+        m = ((minute % 1440) + 1440) % 1440
+        h, mm = m // 60, m % 60
+        suffix = "pm" if h >= 12 else "am"
+        h12 = h % 12 or 12
+        return f"{h12}" + (f":{mm:02d}" if mm else "") + suffix
+
+    def short_day(iso: str) -> str:
+        d = date.fromisoformat(iso)
+        return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
+
+    def expected_meta(key: str) -> str:
+        fi = film_by_key[key]
+        rows = sorted([r for r in upcoming if r[1] == fi],
+                      key=lambda r: (r[0], r[2]))
+        n = len(rows)
+        first = rows[0]
+        meta = f"{n} upcoming session{'s' if n != 1 else ''}"
+        delta = first[0] - di
+        rel = "Today" if delta == 0 else "Tomorrow" if delta == 1 else ""
+        return meta + " \u00b7 next " + (rel + " " if rel else "") + clock_text(first[2])
+
+    def expected_stats(end: int) -> dict:
+        start = di
+        rows = [r for r in upcoming if start <= r[0] < end]
+        daily = [0] * (end - start)
+        chains = Counter()
+        venues = Counter()
+        for day_i, fi, minute, ci in rows:
+            daily[day_i - start] += 1
+            c = bundle["cinemas"][ci]
+            chains[c[1] or "Independent"] += 1
+            venues[c[0] or "Unknown venue"] += 1
+        max_day = max(daily) if daily else 0
+        if max_day:
+            busiest_i = daily.index(max_day)
+            busiest = short_day(dates[start + busiest_i])
+            note = f"{max_day} session{'s' if max_day != 1 else ''}"
+        else:
+            busiest, note = "\u2014", "No sessions"
+        top_chains = sorted(chains.items(),
+                            key=lambda kv: (-kv[1], kv[0].lower()))[:5]
+        top_venues = sorted(venues.items(),
+                            key=lambda kv: (-kv[1], kv[0].lower()))[:5]
+        return {
+            "total": len(rows),
+            "films": len({r[1] for r in rows}),
+            "cinemas": len({r[3] for r in rows}),
+            "busiest": busiest,
+            "note": note,
+            "daily": daily,
+            "daily_names": [short_day(dates[start + i]) for i in range(end - start)],
+            "chains": top_chains,
+            "venues": top_venues,
+            "max_day": max_day,
+        }
+
+    server, base = serve()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+
+            # IMAX guide.
+            page.goto(base + "#/imax", wait_until="networkidle")
+            page.wait_for_selector(".imax-card")
+            guide = page.evaluate(
+                "() => ({cards: document.querySelectorAll('.imax-card').length,"
+                " title: document.querySelector('h1')?.textContent || '',"
+                " best: [...document.querySelectorAll('.imax-tag.is-best')].map(e => e.textContent),"
+                " specs: document.querySelectorAll('.imax-card .imax-specs dt').length,"
+                " sources: document.querySelectorAll('.imax-sources a[target=_blank]').length,"
+                " filters: getComputedStyle(document.querySelector('.filters')).display,"
+                " chip: !!document.querySelector('[data-filter=imax-go]')})")
+            check(guide["cards"] == len(imax), f"IMAX guide renders every venue ({guide['cards']})")
+            check("IMAX" in guide["title"], f"IMAX page has its own title ({guide['title']!r})")
+            check(guide["best"] == ["Largest screen"], "IMAX guide marks the largest screen")
+            check(guide["specs"] >= 4 * len(imax), f"IMAX cards show specs ({guide['specs']} rows)")
+            check(guide["sources"] >= len(imax), "IMAX cards cite source links")
+            check(guide["filters"] == "none", "IMAX guide hides the day filter bar")
+            check(guide["chip"], "IMAX guide offers Show IMAX sessions")
+
+            # The IMAX guide CTA turns the filter on and opens today.
+            page.click("[data-filter=imax-go]")
+            page.wait_for_function(
+                "() => location.hash === '#/day/' + %r && "
+                "document.querySelector('.chip[data-filter=imax]')"
+                "?.getAttribute('aria-pressed') === 'true' && "
+                "document.querySelectorAll('.films .film').length > 0" % today)
+            cta = page.evaluate(
+                "() => ({pressed: document.querySelector('.chip[data-filter=imax]')"
+                "  ?.getAttribute('aria-pressed') || '',"
+                " state: window.CINEMELB.state.filters.imax,"
+                " films: document.querySelectorAll('.films .film').length,"
+                " imaxChip: !!document.querySelector('.chip[data-filter=imax]')})")
+            check(cta["imaxChip"] and cta["pressed"] == "true" and cta["state"],
+                  f"IMAX CTA presses the IMAX filter ({cta})")
+            check(cta["films"] > 0, f"IMAX CTA opens today's IMAX sessions ({cta['films']})")
+            page.click(".chip[data-filter=imax]")
+            page.wait_for_function(
+                "() => document.querySelector('.chip[data-filter=imax]')"
+                "?.getAttribute('aria-pressed') === 'false'")
+            check(page.evaluate("() => window.CINEMELB.state.filters.imax") is False,
+                  "IMAX filter clears again")
+
+            # Filter chip on a day that has both IMAX and non-IMAX films.
+            page.goto(base + f"#/day/{filter_date}", wait_until="networkidle")
+            page.wait_for_selector(".films .film")
+            before = page.evaluate("() => document.querySelectorAll('.films .film').length")
+            page.click(".chip[data-filter=imax]")
+            page.wait_for_function(
+                "() => document.querySelector('.chip[data-filter=imax]')?.getAttribute('aria-pressed') === 'true'")
+            after = page.evaluate(
+                "() => ({n: document.querySelectorAll('.films .film').length,"
+                " pressed: document.querySelector('.chip[data-filter=imax]').getAttribute('aria-pressed')})")
+            check(after["pressed"] == "true", "IMAX chip reports pressed")
+            check(0 < after["n"] <= before, f"IMAX filter narrows the day ({before} -> {after['n']})")
+
+            # Availability badges on the day view (fresh bundle with slots).
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.goto(base + f"#/day/{today}", wait_until="networkidle")
+            page.wait_for_selector(".films .film")
+            tags = page.evaluate(
+                "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
+            check(any(t == "Limited seats" or t.startswith("Only ") for t in tags),
+                  f"availability badges render on sessions ({len(tags)} tags)")
+
+            # Film page shows the same availability cue on a limited film.
+            row = limited[0]
+            film_key = bundle["films"][row[1]][0]
+            page.evaluate("() => { location.hash = '#/film/' + %r; }" % quote(film_key))
+            page.wait_for_selector(".film-hero")
+            open_all_lazy(page)
+            page.wait_for_selector(".session-table")
+            film_tags = page.evaluate(
+                "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
+            check(any(t == "Limited seats" or t.startswith("Only ") for t in film_tags),
+                  f"availability badges render on the film page ({len(film_tags)} tags)")
+
+            # Accessible-only sessions get their own wording (state code 4).
+            # Patch one future session in the served bundle so the check is
+            # independent of whether today's live data has such a session.
+            check(bool(future_avail), "fixture: a future session has availability")
+            row = future_avail[0]
+            film_key = bundle["films"][row[1]][0]
+
+            def patch_bundle(route):
+                response = route.fetch()
+                data = response.json()
+                slot = len(data["availability"]["rows"])
+                data["availability"]["rows"].append([4, 2])
+                for candidate in data["screenings"]:
+                    if candidate[:4] == row[:4]:
+                        candidate[9] = slot
+                        break
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            access_page = browser.new_page(viewport={"width": 390, "height": 844})
+            access_page.route("**/data/bundle.json", patch_bundle)
+            access_page.goto(base + "#/film/" + quote(film_key), wait_until="networkidle")
+            access_page.wait_for_selector(".film-hero")
+            open_all_lazy(access_page)
+            access_page.wait_for_selector(".session-table")
+            access_tags = access_page.evaluate(
+                "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
+            check("Accessible seats only" in access_tags,
+                  f"accessible-only badge renders on the film page ({access_tags[:4]})")
+            access_page.close()
+
+            # Collapsed scarcity cue names the exact venue/time it means:
+            # an earlier venue with 8 left must win over a later venue with 1,
+            # and the expanded rows must carry their own per-session badges.
+            check(len(bundle["cinemas"]) >= 2 and len(dates) > di + 1,
+                  "fixture: two venues and a future day for availability patch")
+            avail_day = len(dates) - 1
+            avail_film = upcoming[0][1]
+            template = next(r for r in bundle["screenings"]
+                            if r[1] == avail_film and r[0] > di and r[9] >= 0)
+            slot_a = len(bundle["availability"]["rows"])
+            slot_b = slot_a + 1
+            cin_a, cin_b = 0, 1
+            check(bundle["cinemas"][cin_a][0] != bundle["cinemas"][cin_b][0],
+                  "fixture: two distinct venue names for availability patch")
+            row_a = list(template)
+            row_a[0], row_a[2], row_a[3], row_a[6], row_a[9] = (
+                avail_day, 600, cin_a, 0, slot_a)
+            row_b = list(template)
+            row_b[0], row_b[2], row_b[3], row_b[6], row_b[9] = (
+                avail_day, 900, cin_b, 0, slot_b)
+
+            def patch_two_venues(route):
+                response = route.fetch()
+                data = response.json()
+                data["screenings"] = [
+                    r for r in data["screenings"]
+                    if not (r[0] == avail_day and r[1] == avail_film)
+                ]
+                data["screenings"].extend([row_a, row_b])
+                data["availability"]["rows"].extend([[1, 8], [1, 1]])
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            avail_page = browser.new_page(viewport={"width": 390, "height": 844})
+            avail_page.route("**/data/bundle.json", patch_two_venues)
+            avail_page.goto(base + f"#/day/{dates[avail_day]}", wait_until="networkidle")
+            card_sel = f'.film[data-film="{avail_film}"]'
+            avail_page.wait_for_selector(card_sel)
+            cue = avail_page.locator(card_sel + " .film-avail").inner_text()
+            name_a, name_b = bundle["cinemas"][cin_a][0], bundle["cinemas"][cin_b][0]
+            check("Only 8 left" in cue and clock_text(600) in cue
+                  and name_a in cue and "Only 1 left" not in cue
+                  and name_b not in cue,
+                  f"collapsed cue names earliest scarce venue/time ({cue!r})")
+            avail_page.locator(card_sel + " summary").click()
+            avail_page.wait_for_selector(card_sel + " .film-body .venue")
+            venues = avail_page.locator(card_sel).evaluate(
+                "el => [...el.querySelectorAll('.film-body .venue')].map(v => ({"
+                " name: v.querySelector('.venue-name')?.textContent.trim() || '',"
+                " times: [...v.querySelectorAll('.session-table .time')]"
+                "   .map(t => t.textContent.trim()),"
+                " tags: [...v.querySelectorAll('.session-table .st-avail')]"
+                "   .map(t => t.textContent.trim())}))")
+            va = next((v for v in venues if name_a in v["name"]), None)
+            vb = next((v for v in venues if name_b in v["name"]), None)
+            check(va is not None and clock_text(600) in va["times"]
+                  and "Only 8 left" in va["tags"]
+                  and vb is not None and clock_text(900) in vb["times"]
+                  and "Only 1 left" in vb["tags"],
+                  f"expanded rows match per-venue availability ({venues})")
+            avail_page.close()
+
+            # D-043 / AC-061: genre filter narrows the day, resets cleanly,
+            # escapes labels, and applies on the film route too.
+            genre_page = browser.new_page(viewport={"width": 390, "height": 844})
+            genre_page.goto(base + f"#/day/{today}", wait_until="networkidle")
+            genre_page.wait_for_selector(".films .film")
+            genre_pick = genre_page.evaluate(
+                "() => { const S = window.CINEMELB.state;"
+                " const cards = [...document.querySelectorAll('.films .film')]"
+                "   .map(c => +c.dataset.film);"
+                " const counts = {};"
+                " for (const fi of cards) for (const raw of (S.films[fi][5] || [])) {"
+                "   const k = String(raw).trim(); if (!k) continue;"
+                "   const key = k.toLowerCase();"
+                "   if (!counts[key]) counts[key] = {label: k, n: 0};"
+                "   counts[key].n++; }"
+                " const pick = Object.values(counts)"
+                "   .filter(x => x.n > 0 && x.n < cards.length)"
+                "   .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))[0];"
+                " return {pick: pick ? pick.label : '', n: pick ? pick.n : 0,"
+                "   total: cards.length,"
+                "   aria: document.getElementById('genre')?.getAttribute('aria-label') || '',"
+                "   options: document.querySelectorAll('#genre option').length,"
+                "   scroll: document.documentElement.scrollWidth"
+                "     <= document.documentElement.clientWidth + 1}; }")
+            check(genre_pick["aria"] == "Filter by genre"
+                  and genre_pick["options"] > 1 and genre_pick["scroll"],
+                  f"genre select is labelled and fits ({genre_pick})")
+            check(genre_pick["pick"] and genre_pick["n"] < genre_pick["total"],
+                  f"fixture: today has a genre that narrows films ({genre_pick})")
+            genre_page.select_option("#genre", genre_pick["pick"])
+            genre_page.wait_for_function(
+                "() => window.CINEMELB.state.filters.genre !== ''")
+            genre_page.wait_for_timeout(60)
+            narrowed = genre_page.evaluate(
+                "want => { const S = window.CINEMELB.state;"
+                " const cards = [...document.querySelectorAll('.films .film')]"
+                "   .map(c => +c.dataset.film);"
+                " const allMatch = cards.every(fi => (S.films[fi][5] || [])"
+                "   .some(g => String(g).trim().toLowerCase() === want.toLowerCase()));"
+                " return {n: cards.length, allMatch: allMatch,"
+                "   clear: !!document.querySelector('[data-clear]'),"
+                "   state: S.filters.genre}; }", genre_pick["pick"])
+            check(narrowed["n"] == genre_pick["n"] and narrowed["allMatch"],
+                  f"genre filter keeps only matching films "
+                  f"({narrowed['n']}/{genre_pick['n']}, {narrowed})")
+            check(narrowed["clear"] and narrowed["state"] == genre_pick["pick"],
+                  "genre filter shows Clear and stores its state")
+            genre_page.set_viewport_size({"width": 320, "height": 844})
+            genre_page.wait_for_timeout(60)
+            check(genre_page.evaluate(
+                "() => document.documentElement.scrollWidth"
+                " <= document.documentElement.clientWidth + 1"),
+                  "320px genre filter adds no horizontal scroll")
+            genre_page.set_viewport_size({"width": 390, "height": 844})
+            genre_page.click("[data-clear]")
+            genre_page.wait_for_function(
+                "() => window.CINEMELB.state.filters.genre === ''")
+            check(genre_page.evaluate(
+                "() => document.querySelectorAll('.films .film').length")
+                  == genre_pick["total"],
+                  "Clear resets the genre filter")
+            # Film route: a non-matching genre empties the session list.
+            film_idx = genre_page.evaluate(
+                "() => +document.querySelector('.films .film').dataset.film")
+            genre_page.goto(
+                base + "#/film/" + quote(bundle["films"][film_idx][0]),
+                wait_until="networkidle")
+            genre_page.wait_for_selector(".film-hero")
+            nonmatch = genre_page.evaluate(
+                "key => { const S = window.CINEMELB.state;"
+                " const fi = S.films.findIndex(f => f[0] === key);"
+                " const gs = (S.films[fi][5] || [])"
+                "   .map(g => String(g).trim().toLowerCase());"
+                " const opts = [...document.querySelectorAll('#genre option')]"
+                "   .map(o => o.value).filter(Boolean);"
+                " return opts.find(o => !gs.includes(o.toLowerCase())) || ''; }",
+                bundle["films"][film_idx][0])
+            check(bool(nonmatch), "fixture: a genre excludes the film")
+            genre_page.select_option("#genre", nonmatch)
+            genre_page.wait_for_function(
+                "() => (document.querySelector('.empty h2')?.textContent || '')"
+                ".includes('No sessions match those filters')")
+            empty = genre_page.evaluate(
+                "() => ({tables: document.querySelectorAll('.session-table').length,"
+                " empty: document.querySelector('.empty h2')?.textContent.trim() || ''})")
+            check(empty["tables"] == 0 and "No sessions match those filters" in empty["empty"],
+                  f"film route applies the genre filter ({empty})")
+            genre_page.close()
+
+            # D-042 / AC-059: Trending views and their exact contracts.
+            fixed_midnight = datetime.combine(
+                date.fromisoformat(today), dtime(0, 0),
+                tzinfo=ZoneInfo("Australia/Melbourne"))
+            trend_page = browser.new_page(viewport={"width": 390, "height": 844})
+            trend_page.clock.install(time=fixed_midnight)
+            trend_page.goto(base + "#/trending", wait_until="networkidle")
+            trend_page.wait_for_selector("#main h1")
+            # Match the page's Intl order for all-upcoming: Python's codepoint
+            # sort differs from localeCompare for accents and punctuation.
+            expected_views["all"] = trend_page.evaluate(
+                "items => items.sort((a, b) => b[2] - a[2]"
+                " || a[1].toLowerCase().localeCompare(b[1].toLowerCase())"
+                " || a[0].localeCompare(b[0])).map(x => x[0])",
+                [[key_by_film[i], title_by_film[i], upcoming_counts[i]]
+                 for i in upcoming_counts])
+
+            def trend_state(hash_: str) -> dict:
+                trend_page.evaluate("h => { location.hash = h; }", hash_)
+                trend_page.wait_for_timeout(60)
+                trend_page.wait_for_function(
+                    "() => (document.querySelector('#main h1')?.textContent || '')"
+                    ".includes('Trending')")
+                return trend_page.evaluate(
+                    "() => { const main = document.getElementById('main');"
+                    " const vis = sel => { const el = document.querySelector(sel);"
+                    "   return !!(el && el.getClientRects().length); };"
+                    " const active = main.querySelector('.subnav [aria-current=\"page\"]');"
+                    " return {title: document.title,"
+                    "   h1: main.querySelector('h1')?.textContent.trim() || '',"
+                    "   active: active ? active.textContent.trim() : '',"
+                    "   cards: [...main.querySelectorAll('.trend-item')].map(li => ({"
+                    "     href: li.querySelector('a.trend-card')?.getAttribute('href') || '',"
+                    "     title: li.querySelector('.trend-title')?.textContent.trim() || '',"
+                    "     rank: li.querySelector('.trend-rank')?.textContent.trim() || '',"
+                    "     meta: li.querySelector('.trend-meta')?.textContent.trim() || '',"
+                    "     thumb: !!li.querySelector('a.trend-card .trend-thumb'),"
+                    "     badges: li.querySelectorAll('.trend-body .pbadge').length})),"
+                    "   empty: main.querySelector('.empty h2')?.textContent.trim() || '',"
+                    "   nav: document.querySelector('#page-nav [aria-current=\"page\"]')"
+                    "     ?.textContent.trim() || '',"
+                    "   rail: vis('#rail'), filters: vis('#filters'),"
+                    "   nearbar: vis('#nearbar')}; }")
+
+            def js_encode(value: str) -> str:
+                return quote(value, safe="!'()*-._~")
+
+            check(1 <= len(ranks) <= 15
+                  and sorted(ranks.values()) == list(range(1, len(ranks) + 1)),
+                  f"fixture: bundle trending ranks are gapless 1..N<=15 ({ranks})")
+            expected_badges = {k: (1 if 1 <= ranks.get(k, 0) <= 5 else 0)
+                               + (1 if k in (bundle.get("new") or []) else 0)
+                               for k in set(expected_views["all"])}
+            for view, hash_, active_label in (
+                ("trending", "#/trending", "Trending"),
+                ("new", "#/trending?view=new", "New this week"),
+                ("all", "#/trending?view=all", "All upcoming"),
+            ):
+                state = trend_state(hash_)
+                keys = expected_views[view]
+                got_keys = [c["href"].removeprefix("#/film/") for c in state["cards"]]
+                check(state["title"] == "Trending in Melbourne \u2014 cinemelb"
+                      and state["h1"] == "Trending in Melbourne",
+                      f"trending/{view}: exact title and h1 ({state['title']!r}, {state['h1']!r})")
+                check(state["active"] == active_label,
+                      f"trending/{view}: subnav marks {active_label} ({state['active']!r})")
+                check(got_keys == [js_encode(k) for k in keys],
+                      f"trending/{view}: card order and only upcoming films ({len(got_keys)}/{len(keys)})")
+                check(len(state["cards"]) == len(keys),
+                      f"trending/{view}: every expected card renders ({len(state['cards'])}/{len(keys)})")
+                check(all(c["rank"] == f"#{i + 1}" for i, c in enumerate(state["cards"])),
+                      f"trending/{view}: ranks run #1..#n")
+                check(all(c["thumb"] for c in state["cards"]),
+                      f"trending/{view}: every card has the poster tile")
+                check(all(c["title"] == title_by_film[film_by_key[k]]
+                          for c, k in zip(state["cards"], keys)),
+                      f"trending/{view}: titles match the bundle")
+                check(all(c["meta"] == expected_meta(k)
+                          for c, k in zip(state["cards"], keys)),
+                      f"trending/{view}: meta states upcoming count and next time")
+                check(all(c["badges"] == expected_badges.get(k, 0)
+                          for c, k in zip(state["cards"], keys)),
+                      f"trending/{view}: film badges match rank/new membership")
+                check(not state["rail"] and not state["filters"] and not state["nearbar"],
+                      f"trending/{view}: day chrome hidden")
+                check(state["nav"] == "Trending",
+                      f"trending/{view}: page nav marks Trending ({state['nav']!r})")
+                check(state["empty"] == "",
+                      f"trending/{view}: no empty state when cards exist")
+            past_only = [k for k, fi in film_by_key.items()
+                         if upcoming_counts.get(fi, 0) == 0]
+            if past_only:
+                check(all(k not in expected_views[v] for v in expected_views
+                          for k in past_only),
+                      f"fixture: {len(past_only)} past-only film(s) excluded from all views")
+
+            # Unknown query values fall back to the default view/window.
+            fallback_trend = trend_state("#/trending?view=bogus")
+            check(fallback_trend["active"] == "Trending"
+                  and [c["href"].removeprefix("#/film/") for c in fallback_trend["cards"]]
+                  == [js_encode(k) for k in expected_views["trending"]],
+                  "trending: unknown view falls back to Trending")
+
+            # Deterministic 16-rank fixture: client caps at 15 cards, pills
+            # stay top five only, and rank 6 carries no pill anywhere.
+            rank_keys = expected_views["all"][:16]
+            check(len(rank_keys) == 16, "fixture: at least 16 upcoming films")
+            patched_ranks = {k: i + 1 for i, k in enumerate(rank_keys)}
+
+            def patch_ranks(route):
+                response = route.fetch()
+                data = response.json()
+                data["trending"] = patched_ranks
+                data["new"] = []
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            rank_page = browser.new_page(viewport={"width": 390, "height": 844})
+            rank_page.route("**/data/bundle.json", patch_ranks)
+            rank_page.goto(base + "#/trending", wait_until="networkidle")
+            rank_page.wait_for_selector(".trend-item")
+            capped = rank_page.evaluate(
+                "() => [...document.querySelectorAll('.trend-item')].map(li => ({"
+                " href: li.querySelector('a.trend-card')?.getAttribute('href') || '',"
+                " rank: li.querySelector('.trend-rank')?.textContent.trim() || '',"
+                " badges: [...li.querySelectorAll('.pbadge')]"
+                "   .map(b => b.textContent.trim())}))")
+            check(len(capped) == 15
+                  and [c["href"].removeprefix("#/film/") for c in capped]
+                  == [js_encode(k) for k in rank_keys[:15]]
+                  and [c["rank"] for c in capped]
+                  == [f"#{i + 1}" for i in range(15)],
+                  f"trending: client caps display at 15 ranked cards ({len(capped)})")
+            check(capped[0]["badges"] == ["Trending #1"]
+                  and all(len(c["badges"]) == 0 for c in capped[5:]),
+                  f"trending: pills stay top five only ({capped[:7]})")
+            rank_page.goto(base + "#/film/" + quote(rank_keys[5]),
+                           wait_until="networkidle")
+            rank_page.wait_for_selector(".film-hero")
+            check(rank_page.evaluate(
+                "() => document.querySelectorAll('.film-hero .pbadge-trending').length")
+                  == 0, "rank 6 carries no pill on the film hero")
+            rank_page.goto(base + "#/film/" + quote(rank_keys[0]),
+                           wait_until="networkidle")
+            rank_page.wait_for_selector(".film-hero")
+            check(rank_page.evaluate(
+                "() => [...document.querySelectorAll('.film-hero .pbadge')]"
+                ".map(b => b.textContent.trim())") == ["Trending #1"],
+                  "rank 1 carries its pill on the film hero")
+            rank_page.close()
+
+            # D-042 / AC-060: Stats windows and their exact contract.
+            def stat_state(hash_: str) -> dict:
+                trend_page.evaluate("h => { location.hash = h; }", hash_)
+                trend_page.wait_for_timeout(60)
+                trend_page.wait_for_function(
+                    "() => (document.querySelector('#main h1')?.textContent || '')"
+                    ".includes('Melbourne cinema stats')")
+                return trend_page.evaluate(
+                    "() => { const main = document.getElementById('main');"
+                    " const vis = sel => { const el = document.querySelector(sel);"
+                    "   return !!(el && el.getClientRects().length); };"
+                    " return {title: document.title,"
+                    "   h1: main.querySelector('h1')?.textContent.trim() || '',"
+                    "   active: main.querySelector('.subnav [aria-current=\"page\"]')"
+                    "     ?.textContent.trim() || '',"
+                    "   cards: [...main.querySelectorAll('.stat-card')].map(c => ({"
+                    "     label: c.querySelector('.stat-label')?.textContent.trim() || '',"
+                    "     value: c.querySelector('.stat-value')?.textContent.trim() || '',"
+                    "     note: c.querySelector('.stat-note')?.textContent.trim() || ''})),"
+                    "   sections: [...main.querySelectorAll('.stats-section')].map(sec => ({"
+                    "     h2: sec.querySelector('h2')?.textContent.trim() || '',"
+                    "     rows: [...sec.querySelectorAll('.stat-row')].map(row => ({"
+                    "       name: row.querySelector('.stat-name')?.textContent.trim() || '',"
+                    "       href: row.querySelector('.stat-name')?.getAttribute('href') || '',"
+                    "       count: row.querySelector('.stat-count')?.textContent.trim() || '',"
+                    "       bar: row.querySelector('.stat-bar > span')?.style.width || ''}))})),"
+                    "   empty: main.querySelector('.empty h2')?.textContent.trim() || '',"
+                    "   nav: document.querySelector('#page-nav [aria-current=\"page\"]')"
+                    "     ?.textContent.trim() || '',"
+                    "   rail: vis('#rail'), filters: vis('#filters'),"
+                    "   nearbar: vis('#nearbar')}; }")
+
+            def js_pct(count: int, total: int) -> str:
+                pct = 0 if total <= 0 else max(0, min(100, int(count / total * 100 + 0.5)))
+                return f"{pct}%"
+
+            def check_stats(state: dict, exp: dict, window: str, hash_: str) -> None:
+                check(state["title"] == "Melbourne cinema stats \u2014 cinemelb"
+                      and state["h1"] == "Melbourne cinema stats",
+                      f"stats/{window}: exact title and h1 ({state['title']!r}, {state['h1']!r})")
+                labels = ["Upcoming sessions", "Films on screen",
+                          "Cinemas open", "Busiest day"]
+                expected_cards = [
+                    (labels[0], f"{exp['total']:,}", "Sessions in this range"),
+                    (labels[1], f"{exp['films']:,}", "Distinct films"),
+                    (labels[2], f"{exp['cinemas']:,}", "Venues with sessions"),
+                    (labels[3], exp["busiest"], exp["note"]),
+                ]
+                got_cards = [(c["label"], c["value"], c["note"]) for c in state["cards"]]
+                check(got_cards == expected_cards,
+                      f"stats/{window}: four metric cards match the bundle ({got_cards})")
+                check([s["h2"] for s in state["sections"]]
+                      == ["Sessions by day", "Top chains", "Top venues"],
+                      f"stats/{window}: section headings match")
+                daily = state["sections"][0]["rows"] if len(state["sections"]) > 0 else []
+                check(len(daily) == len(exp["daily"]),
+                      f"stats/{window}: one daily row per date in range ({len(daily)}/{len(exp['daily'])})")
+                check([r["name"] for r in daily] == exp["daily_names"]
+                      and all(r["count"] == f"{n:,}" for r, n in zip(daily, exp["daily"]))
+                      and all(r["bar"] == js_pct(n, exp["max_day"] or 1)
+                              for r, n in zip(daily, exp["daily"])),
+                      f"stats/{window}: daily names, counts and bars match")
+                check(all(r["href"] == "#/day/" + dates[di + i]
+                          for i, r in enumerate(daily)),
+                      f"stats/{window}: each daily row links to its day")
+                for sec_i, (expected_top, max_key) in enumerate((
+                    (exp["chains"], "chains"), (exp["venues"], "venues")
+                ), start=1):
+                    rows = state["sections"][sec_i]["rows"] if len(state["sections"]) > sec_i else []
+                    top_total = expected_top[0][1] if expected_top else 1
+                    check([(r["name"], r["count"]) for r in rows]
+                          == [(name, f"{count:,}") for name, count in expected_top],
+                          f"stats/{window}: {max_key} top 5 ordering matches")
+                    check(all(r["bar"] == js_pct(count, top_total)
+                              for r, (_, count) in zip(rows, expected_top)),
+                          f"stats/{window}: {max_key} bars scale to the top row")
+                check(not state["rail"] and not state["filters"] and not state["nearbar"],
+                      f"stats/{window}: day chrome hidden")
+                check(state["nav"] == "Stats",
+                      f"stats/{window}: page nav marks Stats ({state['nav']!r})")
+                check(state["empty"] == "",
+                      f"stats/{window}: no empty state when sessions exist")
+
+            stats_windows = [
+                ("7d", "#/stats", min(len(dates), di + 7)),
+                ("30d", "#/stats?window=30d", min(len(dates), di + 30)),
+                ("all", "#/stats?window=all", len(dates)),
+            ]
+            expected_stats_cache = {}
+            for window, hash_, end in stats_windows:
+                exp = expected_stats(end)
+                expected_stats_cache[window] = exp
+                state = stat_state(hash_)
+                check(state["active"] == {"7d": "7 days", "30d": "30 days",
+                                          "all": "All upcoming"}[window],
+                      f"stats/{window}: subnav marks the active window ({state['active']!r})")
+                check_stats(state, exp, window, hash_)
+            fallback_stats = stat_state("#/stats?window=2y")
+            check(fallback_stats["active"] == "7 days"
+                  and fallback_stats["cards"][0]["value"]
+                  == f"{expected_stats_cache['7d']['total']:,}",
+                  "stats: unknown window falls back to 7 days")
+
+            # Zero-upcoming fixture: every screening is moved to today at 00:00,
+            # so with a noon clock every row is past and both new pages empty.
+            zero_page = browser.new_page(viewport={"width": 390, "height": 844})
+            zero_page.clock.install(time=datetime.combine(
+                date.fromisoformat(today), dtime(12, 0),
+                tzinfo=ZoneInfo("Australia/Melbourne")))
+
+            def patch_zero(route):
+                response = route.fetch()
+                data = response.json()
+                for candidate in data["screenings"]:
+                    candidate[0] = di
+                    candidate[2] = 0
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            zero_page.route("**/data/bundle.json", patch_zero)
+            zero_page.goto(base + "#/trending?view=all", wait_until="networkidle")
+            zero_page.wait_for_function("() => !!document.querySelector('#main h1')")
+            for hash_, active_label in (
+                ("#/trending", "Trending"),
+                ("#/trending?view=new", "New this week"),
+                ("#/trending?view=all", "All upcoming"),
+            ):
+                zero_page.evaluate("h => { location.hash = h; }", hash_)
+                zero_page.wait_for_timeout(60)
+                z = zero_page.evaluate(
+                    "() => { const main = document.getElementById('main');"
+                    " return {cards: main.querySelectorAll('.trend-item').length,"
+                    "  empty: main.querySelector('.empty h2')?.textContent.trim() || '',"
+                    "  active: main.querySelector('.subnav [aria-current=\"page\"]')"
+                    "    ?.textContent.trim() || ''}; }")
+                check(z["cards"] == 0 and z["empty"] == "No upcoming screenings"
+                      and z["active"] == active_label,
+                      f"zero fixture trending/{active_label}: empty state ({z})")
+            for hash_, days in (("#/stats", min(len(dates), di + 7) - di),
+                                ("#/stats?window=30d", min(len(dates), di + 30) - di),
+                                ("#/stats?window=all", len(dates) - di)):
+                zero_page.evaluate("h => { location.hash = h; }", hash_)
+                zero_page.wait_for_timeout(60)
+                z = zero_page.evaluate(
+                    "() => { const main = document.getElementById('main');"
+                    " return {cards: [...main.querySelectorAll('.stat-card')].map(c => ({"
+                    "    label: c.querySelector('.stat-label')?.textContent.trim() || '',"
+                    "    value: c.querySelector('.stat-value')?.textContent.trim() || '',"
+                    "    note: c.querySelector('.stat-note')?.textContent.trim() || ''})),"
+                    "  empty: main.querySelector('.empty h2')?.textContent.trim() || '',"
+                    "  daily: [...main.querySelectorAll('.stats-section')[0]"
+                    "    .querySelectorAll('.stat-row')].map(r => ({"
+                    "      count: r.querySelector('.stat-count')?.textContent.trim() || '',"
+                    "      bar: r.querySelector('.stat-bar > span')?.style.width || ''})),"
+                    "  sections: [...main.querySelectorAll('.stats-section')].map("
+                    "    sec => sec.querySelectorAll('.stat-row').length)}; }")
+                check([(c["label"], c["value"]) for c in z["cards"][:3]]
+                      == [("Upcoming sessions", "0"), ("Films on screen", "0"),
+                          ("Cinemas open", "0")]
+                      and z["cards"][3]["value"] == "\u2014"
+                      and z["cards"][3]["note"] == "No sessions",
+                      f"zero fixture stats {hash_}: zero cards and em dash ({z['cards']})")
+                check(z["empty"] == "No sessions in this range",
+                      f"zero fixture stats {hash_}: empty heading ({z['empty']!r})")
+                check(len(z["daily"]) == days
+                      and all(r["count"] == "0" and r["bar"] == "0%" for r in z["daily"]),
+                      f"zero fixture stats {hash_}: daily zero rows ({len(z['daily'])}/{days})")
+                check(z["sections"][1:] == [0, 0],
+                      f"zero fixture stats {hash_}: no top chain/venue rows ({z['sections']})")
+            zero_page.close()
+            trend_page.close()
+
+            browser.close()
+    finally:
+        server.shutdown()
+
+    return report()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

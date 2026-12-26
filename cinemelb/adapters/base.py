@@ -35,8 +35,12 @@ from ..models import Film, Screening
 class AdapterOutput:
     screenings: list[Screening] = field(default_factory=list)
     films: list[Film] = field(default_factory=list)
-    #: non-fatal note surfaced in `cinemelb stats` / refresh report
+    #: diagnostic note surfaced in `cinemelb stats` / refresh report
     note: str = ""
+    #: non-empty means this fetch is not trustworthy
+    error: str = ""
+    #: some day pages failed; screenings are a subset
+    partial: bool = False
 
 
 class Adapter(ABC):
@@ -71,7 +75,7 @@ class Adapter(ABC):
             try:
                 return self.venue_id(cinema), self.fetch(cinema, http)
             except Exception as exc:                            # noqa: BLE001
-                return self.venue_id(cinema), AdapterOutput(note=f"error: {exc}")
+                return self.venue_id(cinema), AdapterOutput(error=f"{exc}")
 
         # Venues on one platform are independent, and `Http` throttles per
         # host and keeps thread-local sessions, so a small pool is both safe

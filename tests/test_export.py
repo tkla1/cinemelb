@@ -39,7 +39,7 @@ class TestBundleAliases(unittest.TestCase):
 
     def test_bundle_v4_ships_aliases(self):
         bundle = build_bundle(self.store, buzz={"chart": [], "new": []})
-        self.assertEqual(bundle["version"], 4)
+        self.assertEqual(bundle["version"], 5)
         self.assertEqual(bundle["aliases"], {"parky": ["BFF26 Parky"]})
         film = next(row for row in bundle["films"] if row[0] == "parky")
         self.assertEqual(film[1], "Parky")
@@ -130,6 +130,29 @@ class TestBundleAliases(unittest.TestCase):
         broken["trending"] = {"parky": 2}
         with self.assertRaises(SystemExit):
             _validate(broken)
+
+    def test_trending_map_allows_up_to_fifteen_ranks(self):
+        self.store.upsert_films([Film(key=f"f{i}", title=f"Film {i}")
+                                 for i in range(16)])
+        rows = [
+            Screening(
+                id=f"rank-{i}", cinema_id="nova", film_key=f"f{i}",
+                film_title=f"Film {i}",
+                starts_at=datetime(2027, 1, 2, 8, 30, tzinfo=timezone.utc),
+                local_date=date(2027, 1, 2), local_time=time(19, 30),
+                source="t",
+            )
+            for i in range(16)
+        ]
+        self.store.replace_screenings("nova", rows)
+        bundle = build_bundle(self.store)
+        full = dict(bundle)
+        full["trending"] = {f"f{i}": i + 1 for i in range(15)}
+        _validate(full)
+        too_many = dict(bundle)
+        too_many["trending"] = {f"f{i}": i + 1 for i in range(16)}
+        with self.assertRaises(SystemExit):
+            _validate(too_many)
 
     def test_dangling_new_key_fails_validation(self):
         bundle = build_bundle(self.store)

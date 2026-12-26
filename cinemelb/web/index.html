@@ -48,7 +48,6 @@ try {
     </form>
 
     <div class="top-meta">
-      <a class="nav-link" href="#/cinemas">Cinemas</a>
       <span class="clock" id="clock" title="Time in Melbourne"></span>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme" title="Switch colour theme">
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
@@ -59,6 +58,14 @@ try {
     </div>
   </div>
 </header>
+
+<nav class="page-nav" id="page-nav" aria-label="Explore">
+  <a href="#/" data-nav="today" aria-current="page">Today</a>
+  <a href="#/cinemas" data-nav="cinemas">Cinemas</a>
+  <a href="#/imax" data-nav="imax">IMAX</a>
+  <a href="#/trending" data-nav="trending">Trending</a>
+  <a href="#/stats" data-nav="stats">Stats</a>
+</nav>
 
 <nav class="rail" id="rail" aria-label="Choose a day"></nav>
 

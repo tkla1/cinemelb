@@ -17,16 +17,42 @@ for each, and expose a tool that answers:
 |---|---|
 | Registry | 63 rows in `data/cinemas.json` (58 active) |
 | Venues with live data | **58 of 58 active** |
-| Screenings | 16,397 (2026-12-05 refresh; 366 films, 131 dates) |
-| Coverage window | 5 Dec 2026 – 11 Aug 2027 |
+| Screenings | 16,714 (2026-12-26 refresh; 230 films, 117 dates, 58 cinemas) |
+| Coverage window | 26 Dec 2026 – 11 Aug 2027 |
 | Working adapters | hoyts, village, palace, reading, movingstory, nova, sun, acmi, imax, indy, lumos, waverley, generic_html |
 | Missing adapters | none |
-| CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,normalise,map,ratings,posters,serve,export}` |
+| CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,availability,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
 | Static site | **https://melb.mov** (custom domain) · https://cinemelb.pages.dev — `python -m cinemelb export` → Cloudflare Pages |
-| Tests | 186 pass (1 skipped); `uv run python -m unittest discover -s tests` |
+| Tests | 210 tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
+
+### CI, IMAX guide and ticket availability (2026-12-26, D-035–D-037)
+
+- `.github/workflows/refresh.yml` — daily 07:15 + Fri/Sat 16:00 Melbourne full
+  scrape/export/deploy with coverage gate, retry pass and pinned Wrangler
+  4.166.0. `.github/workflows/availability.yml` — hourly 11:00–23:00 Melbourne,
+  same `refresh` concurrency group, restores refresh state read-only, refreshes
+  only `data/availability.json`, re-exports and skips deploy when
+  `scripts/check_noop.py` sees the canonical bundle unchanged. CI helpers
+  (`scripts/refresh_status.py`, `scripts/check_noop.py`, `scripts/check_live.py`)
+  and workflows are tested in `tests/test_ci.py`.
+- IMAX: `data/imax.json` holds 4 curated Melbourne venues (screen size, seats,
+  projection, 70mm, laser, confidence, sources); `#/imax` guide ranks screens and
+  day filter has an IMAX chip. See SPEC D-036 / AC-053.
+- Availability: `cinemelb availability` refreshes seat states for up to 12
+  popular films in the next 3 days plus every upcoming IMAX session into
+  `data/availability.json` (Village/Hoyts public seat maps; IMAX seat map with
+  summary fallback; limited / front rows only / sold out / accessible seats only).
+  Hoyts wheelchair seats and IMAX seat-layout `Wheelchair`/`Companion` seats
+  are tracked separately so an accessible-only session is never shown as
+  generally available; Village does not expose seat types, and IMAX
+  summary-only future showtimes cannot split accessible counts.
+  Bundle v5 appends the slot per screening; cards and film rows show the badge;
+  `tests/ui/features.py` covers both features.
+- Docs: SPEC D-035–D-037, AC-053–054; `docs/security-design.md` §10;
+  `docs/reference.md` Automation + availability command.
 
 ### Static site
 

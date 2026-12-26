@@ -2338,6 +2338,11 @@ def enrich(
             return index_state["index"]
         index_state["loaded"] = True
         present = (basics_path.exists(), akas_path.exists(), ratings_path.exists())
+        if os.environ.get("CINEMELB_NO_IMDB_BULK") == "1" and not all(present):
+            index_state["error"] = IMDbDatasetError(
+                "IMDb bulk download disabled by CINEMELB_NO_IMDB_BULK=1"
+            )
+            return None
         if not (present[0] and present[1]):
             # Basics and akas are the join; ratings alone is the original
             # offline shape and should not cause a 700 MB download.  A real
@@ -2371,6 +2376,11 @@ def enrich(
         if ratings_state["loaded"]:
             return ratings_state["map"]
         ratings_state["loaded"] = True
+        if os.environ.get("CINEMELB_NO_IMDB_BULK") == "1" and not ratings_path.exists():
+            ratings_state["error"] = IMDbDatasetError(
+                "IMDb bulk download disabled by CINEMELB_NO_IMDB_BULK=1"
+            )
+            return ratings_state["map"]
         if not ratings_path.exists() and not isinstance(sess, requests.Session):
             ratings_state["error"] = IMDbDatasetError(
                 "no local IMDb ratings file; download skipped for a custom session"

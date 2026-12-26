@@ -1,7 +1,7 @@
 {
   "$schema": "./components.schema.json",
   "version": 1,
-  "updated": "2026-12-05",
+  "updated": "2026-12-27",
   "components": [
     {
       "id": "film-card",
@@ -33,7 +33,8 @@
         "time-scoped",
         "few-times",
         "venue-named",
-        "mobile-times"
+        "mobile-times",
+        "separate-open-link"
       ],
       "tokens": [
         "--card",
@@ -50,10 +51,12 @@
         "--focus-ring"
       ],
       "a11y": {
-        "element": "details/summary",
+        "element": "details/summary + sibling a.film-open",
         "heading": "h2",
         "focusVisible": true,
-        "keyboard": "native disclosure"
+        "keyboard": "native disclosure toggles; separate sibling link navigates without toggling",
+        "summaryInteractiveDescendants": false,
+        "openLink": "direct child of details.film, not inside summary; >=24x24, no overlap"
       },
       "examples": [
         "gallery/film-card--collapsed",
@@ -131,13 +134,20 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        {
+          "name": "includeHistory",
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       ],
       "states": [
         "cover",
         "fallback-initials",
         "no-scores",
-        "next-not-today"
+        "next-not-today",
+        "past-only"
       ],
       "tokens": [
         "--bg-2",
@@ -249,7 +259,8 @@
         "glyph-cue",
         "no-url",
         "sold-out",
-        "soon"
+        "soon",
+        "past"
       ],
       "tokens": [
         "--card",
@@ -374,6 +385,7 @@
         "default",
         "active",
         "cinema-type",
+        "genre",
         "place-set",
         "hidden-search"
       ],
@@ -413,7 +425,8 @@
         "closed",
         "open",
         "no-match",
-        "keyboard-selected"
+        "keyboard-selected",
+        "past-only-match"
       ],
       "tokens": [
         "--card",
@@ -732,6 +745,7 @@
       "states": [
         "grouped-by-chain",
         "independent-last",
+        "venue-showtimes-link",
         "empty"
       ],
       "tokens": [
@@ -746,7 +760,8 @@
       "a11y": {
         "route": "#/cinemas",
         "heading": "h1 Cinemas, h2 per chain, h3 per venue",
-        "labelledby": "cg-<chain>"
+        "labelledby": "cg-<chain>",
+        "venueShowtimesLink": "Showtimes at <venue>, exact-name day route ?cinema=, >=24px target"
       },
       "examples": [
         "gallery/cinemas-page--all"
@@ -850,6 +865,7 @@
         "trending-and-new",
         "trending-only",
         "new-only",
+        "rank-outside-top-five",
         "neither"
       ],
       "tokens": [
@@ -865,6 +881,182 @@
         "gallery/popularity-badges--ranked-and-new"
       ],
       "since": "2026-12-05"
+    },
+    {
+      "id": "page-nav",
+      "name": "Page navigation",
+      "status": "stable",
+      "source": "cinemelb/web/app.js#pageNav + cinemelb/web/index.html",
+      "render": "window.CINEMELB.render.pageNav",
+      "gallery": "cinemelb/web/gallery.html#page-nav",
+      "props": [
+        {
+          "name": "active",
+          "type": "string",
+          "required": true,
+          "description": "active nav key: today, cinemas, imax, trending or stats"
+        }
+      ],
+      "states": [
+        "default",
+        "current"
+      ],
+      "tokens": [
+        "--bg",
+        "--bg-2",
+        "--line",
+        "--text",
+        "--text-2",
+        "--accent-2",
+        "--radius-sm",
+        "--wrap",
+        "--tap"
+      ],
+      "a11y": {
+        "aria": "nav has aria-label Explore; current route link has aria-current=page"
+      },
+      "examples": [
+        "gallery/page-nav--trending"
+      ],
+      "since": "2026-12-27"
+    },
+    {
+      "id": "trending-card",
+      "name": "Trending card",
+      "status": "stable",
+      "source": "cinemelb/web/app.js#trendCard",
+      "render": "window.CINEMELB.render.trendCard",
+      "gallery": "cinemelb/web/gallery.html#trending-card",
+      "props": [
+        {
+          "name": "filmIdx",
+          "type": "int",
+          "required": true,
+          "description": "film index in the hydrated bundle"
+        },
+        {
+          "name": "position",
+          "type": "int|null",
+          "required": false,
+          "description": "zero-based list position; number shows rank"
+        }
+      ],
+      "states": [
+        "ranked",
+        "new",
+        "plain"
+      ],
+      "tokens": [
+        "--card",
+        "--card-2",
+        "--line",
+        "--line-2",
+        "--text",
+        "--text-2",
+        "--accent",
+        "--accent-ink",
+        "--radius"
+      ],
+      "a11y": {
+        "aria": "poster is decorative; link's accessible name is title, badges and session meta"
+      },
+      "examples": [
+        "gallery/trending-card--ranked"
+      ],
+      "since": "2026-12-27"
+    },
+    {
+      "id": "stats-card",
+      "name": "Stats card",
+      "status": "stable",
+      "source": "cinemelb/web/app.js#statCard",
+      "render": "window.CINEMELB.render.statCard",
+      "gallery": "cinemelb/web/gallery.html#stats-card",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "string|number",
+          "required": true
+        },
+        {
+          "name": "note",
+          "type": "string|null",
+          "required": false
+        }
+      ],
+      "states": [
+        "populated",
+        "zero"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text",
+        "--text-2",
+        "--accent-2",
+        "--radius"
+      ],
+      "a11y": {
+        "aria": "text content; the label is visible and the value is a strong element"
+      },
+      "examples": [
+        "gallery/stats-card--upcoming"
+      ],
+      "since": "2026-12-27"
+    },
+    {
+      "id": "stats-row",
+      "name": "Stats row",
+      "status": "stable",
+      "source": "cinemelb/web/app.js#statRow",
+      "render": "window.CINEMELB.render.statRow",
+      "gallery": "cinemelb/web/gallery.html#stats-row",
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "required": true
+        },
+        {
+          "name": "total",
+          "type": "int",
+          "required": true
+        },
+        {
+          "name": "href",
+          "type": "string|null",
+          "required": false
+        }
+      ],
+      "states": [
+        "populated",
+        "zero"
+      ],
+      "tokens": [
+        "--bg-2",
+        "--line",
+        "--text",
+        "--text-2",
+        "--accent",
+        "--radius-sm"
+      ],
+      "a11y": {
+        "aria": "bar is aria-hidden; the visible name and count carry the value"
+      },
+      "examples": [
+        "gallery/stats-row--sample"
+      ],
+      "since": "2026-12-27"
     }
   ]
 }

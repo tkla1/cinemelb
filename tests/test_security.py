@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cinemelb.export import SITE_MARKER, write_site
-from cinemelb.models import Cinema, Film, Screening
+from cinemelb.models import MELBOURNE_TZ, Cinema, Film, Screening
 from cinemelb.sanitize import clean_text, json_for_script, safe_href
 from cinemelb.serve import make_server
 from cinemelb.store import Store
@@ -203,13 +203,14 @@ class TestCliOutput(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             db = Path(tmp) / "cli.sqlite3"
             now = datetime.now(timezone.utc)
+            local = now.astimezone(MELBOURNE_TZ)
             with Store(db) as store:
                 store.upsert_cinemas([Cinema(id="v", name="V", latitude=-37.7,
                                              longitude=144.9)])
                 store.upsert_films([Film(key="f", title="F")])
                 store.replace_screenings("v", [Screening(
                     id="s", cinema_id="v", film_key="f", film_title="F",
-                    starts_at=now, local_date=now.date(), local_time=now.time())])
+                    starts_at=now, local_date=local.date(), local_time=local.time())])
                 # Simulate rows written before the ingestion strip existed.
                 store.conn.execute(
                     "UPDATE films SET title=? WHERE key='f'",

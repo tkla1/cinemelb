@@ -201,7 +201,7 @@ def main() -> int:
         run(name, command)
 
     # Chromium writes debug.log into its working directory; scratch/ is ignored.
-    for name in ("layout", "states", "search", "film", "alias"):
+    for name in ("layout", "states", "search", "film", "alias", "search_history", "features"):
         run(f"ui {name}", [PY, str(ROOT / "tests" / "ui" / f"{name}.py")], cwd=SCRATCH)
 
     if args.dry_run:
