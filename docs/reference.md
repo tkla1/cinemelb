@@ -305,6 +305,17 @@ Two workflows keep **https://melb.mov** current without a local machine:
   canonical bundle (all keys except top-level `generated`) and skips the deploy
   when nothing changed; `scripts/check_live.py` checks the deployed hashes.
 
+- **Egress proxy (`egress/`).** Village (Cloudflare) and Reading
+  (CloudFront/WAF) answer non-Australian IPs with 403, so GitHub's US runners
+  cannot fetch them directly. `cinemelb-egress` is a small Cloudflare Worker
+  whose Durable Object is pinned to the Oceania location hint (`oc`) so it runs
+  in an Australian colo for any caller. `cinemelb/http.py` rewrites those two
+  hosts to `https://cinemelb-egress.thomasklash.workers.dev/<source>/…` when
+  `CINEMELB_EGRESS_URL` (environment variable) and `CINEMELB_EGRESS_KEY`
+  (production secret) are set; local runs without them go direct. Deploy with
+  `cd egress && npx wrangler@4.166.0 deploy`; set the `EGRESS_KEY` secret with
+  `wrangler secret put EGRESS_KEY`.
+
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare
 secrets are mapped only on the deploy step. See `docs/security-design.md` §10 for

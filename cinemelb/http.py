@@ -31,6 +31,14 @@ from .config import CACHE_DIR, USER_AGENT
 #: Headers that change *what* a URL returns, and so belong in the cache key.
 KEYED_HEADERS = ("is-ajax-call", "accept")
 
+#: Hosts that refuse non-Australian clients, mapped to their egress-proxy path
+#: prefix (see ``egress/``). Only used when ``CINEMELB_EGRESS_URL`` and
+#: ``CINEMELB_EGRESS_KEY`` are set; otherwise the request goes direct.
+EGRESS_HOSTS = {
+    "villagecinemas.com.au": "village",
+    "prod-api.readingcinemas.com.au": "reading",
+}
+
 
 class FetchError(RuntimeError):
     """A request failed in a way the caller should surface per-venue."""
@@ -135,6 +143,23 @@ class Http:
         )
         return resp
 
+    def _egress(self, url: str) -> tuple[str, dict[str, str]]:
+        """Rewrite an allowlisted host through the Australian egress proxy."""
+        base = os.environ.get("CINEMELB_EGRESS_URL", "").rstrip("/")
+        key = os.environ.get("CINEMELB_EGRESS_KEY", "")
+        if not base or not key:
+            return url, {}
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(url)
+        prefix = EGRESS_HOSTS.get(parts.netloc.lower())
+        if not prefix:
+            return url, {}
+        target = f"{base}/{prefix}{parts.path or '/'}"
+        if parts.query:
+            target += "?" + parts.query
+        return target, {"X-Egress-Key": key}
+
     def _throttle(self, url: str) -> None:
         host = url.split("/")[2] if "//" in url else url
         with self._lock:
@@ -170,11 +195,15 @@ class Http:
                 if cached is not None:
                     return cached
 
+        request_url, egress_headers = self._egress(url)
         last_err: Exception | None = None
         for attempt in range(self.max_retries + 1):
             self._throttle(url)
             try:
-                r = self._session().get(url, headers=headers, timeout=self.timeout)
+                r = self._session().get(
+                    request_url, headers={**headers, **egress_headers},
+                    timeout=self.timeout,
+                )
             except requests.RequestException as exc:  # network-level
                 last_err = exc
                 time.sleep(0.6 * (attempt + 1) + random.random() * 0.3)

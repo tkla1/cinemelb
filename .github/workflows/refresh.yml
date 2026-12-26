@@ -95,6 +95,9 @@ jobs:
           uv run python -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())" > run-start.txt
 
       - name: Refresh sessions
+        env:
+          CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}
+          CINEMELB_EGRESS_KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             RUN_ID="dry-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -109,6 +112,9 @@ jobs:
             --since "$(cat run-start.txt)" --out failed-ids.txt
 
       - name: Retry failed venues once
+        env:
+          CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}
+          CINEMELB_EGRESS_KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}
         run: |
           if [ -s failed-ids.txt ]; then
             if [ "${{ inputs.dry_run }}" = "true" ]; then
@@ -145,6 +151,9 @@ jobs:
 
       - name: Refresh ticket availability (popular films)
         if: success()
+        env:
+          CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}
+          CINEMELB_EGRESS_KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}
         run: uv run python -m cinemelb availability
 
       - name: Export static bundle

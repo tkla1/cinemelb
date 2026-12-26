@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tempfile
@@ -57,6 +58,88 @@ class CiHelperTests(unittest.TestCase):
         self.assertIn("scripts/check_noop.py", text)
         self.assertNotIn("cinemelb refresh", text)
         self.assertNotIn("refresh-status.json", text.replace("never writes refresh-status", ""))
+        self.assertIn("secrets.CINEMELB_EGRESS_KEY", text)
+
+    def test_refresh_workflow_wires_egress_secret_only_on_fetch_steps(self):
+        text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("CINEMELB_EGRESS_KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}"), 3)
+        self.assertIn("CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}", text)
+
+
+class _Resp:
+    ok = True
+    status_code = 200
+    text = '{"nbHits": 0, "hits": []}'
+    headers = {"Content-Type": "application/json"}
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class _Session:
+    def __init__(self):
+        self.calls = []
+
+    def get(self, url, headers=None, timeout=None):
+        self.calls.append((url, dict(headers or {})))
+        return _Resp()
+
+
+class EgressTests(unittest.TestCase):
+    def test_http_routes_allowlisted_hosts_through_proxy(self):
+        from cinemelb.http import Http
+
+        class ProbeHttp(Http):
+            def __init__(self, tmp):
+                super().__init__(cache_dir=tmp)
+                self.delay = 0
+                self.session = _Session()
+
+            def _session(self):
+                return self.session
+
+        names = ("CINEMELB_EGRESS_URL", "CINEMELB_EGRESS_KEY")
+        old = {name: os.environ.get(name) for name in names}
+        os.environ["CINEMELB_EGRESS_URL"] = "https://egress.example/"
+        os.environ["CINEMELB_EGRESS_KEY"] = "test-key"
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                http = ProbeHttp(Path(tmp))
+                http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
+                         params={"f.c": "303"})
+                url, headers = http.session.calls[0]
+                self.assertEqual(
+                    url,
+                    "https://egress.example/village/api/algolia/sessions/hits?f.c=303",
+                )
+                self.assertEqual(headers.get("X-Egress-Key"), "test-key")
+                # The cache stays keyed on the original URL, not the proxy URL.
+                http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
+                         params={"f.c": "303"})
+                self.assertEqual(len(http.session.calls), 1)
+
+                http.get("https://prod-api.readingcinemas.com.au/settings/1", fresh=True)
+                self.assertEqual(http.session.calls[1][0],
+                                 "https://egress.example/reading/settings/1")
+
+                http.get("https://example.com/x", fresh=True)
+                self.assertEqual(http.session.calls[2][0], "https://example.com/x")
+                self.assertNotIn("X-Egress-Key", http.session.calls[2][1])
+
+                os.environ.pop("CINEMELB_EGRESS_URL")
+                http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
+                         params={"f.c": "303"}, fresh=True)
+                self.assertEqual(
+                    http.session.calls[3][0],
+                    "https://villagecinemas.com.au/api/algolia/sessions/hits?f.c=303",
+                )
+                self.assertNotIn("X-Egress-Key", http.session.calls[3][1])
+        finally:
+            for name, value in old.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
 
 
 if __name__ == "__main__":

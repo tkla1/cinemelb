@@ -28,6 +28,18 @@ for each, and expose a tool that answers:
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
 
+### CI egress proxy (2026-12-27)
+
+- GitHub's US runners are 403 from Village (Cloudflare) and Reading
+  (CloudFront/WAF); Australian IPs get 200. `egress/` deploys
+  `cinemelb-egress`, a Cloudflare Worker whose Durable Object is pinned to
+  Oceania (`locationHint: "oc"`), with an `EGRESS_KEY` secret and an allowlist
+  of the two origins (GET only).
+- `cinemelb/http.py` rewrites those two hosts through it when
+  `CINEMELB_EGRESS_URL` (production variable) and `CINEMELB_EGRESS_KEY`
+  (production secret, fetch steps only) are set. Local runs without them go
+  direct.
+
 ### Metadata confidence fix (2026-12-27, D-044, phase 24)
 
 - Recent-release runtime tolerance: ±10 minutes when either side is 2025+ (base ±5);

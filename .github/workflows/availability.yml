@@ -94,6 +94,9 @@ jobs:
 
       - name: Refresh availability
         if: steps.state.outputs.ready == 'true'
+        env:
+          CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}
+          CINEMELB_EGRESS_KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}
         run: uv run python -m cinemelb availability
 
       - name: Export static bundle

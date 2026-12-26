@@ -964,3 +964,22 @@ Verification of revision 4 (frozen `0e959906…a8c94a`, 774 lines): 1 blocker,
 Verification pass: none left — the budget is two passes and both are used.
 Remaining risk is recorded in §8 and the two unverified items (bot commits and
 runner-IP blocking) are what §6's soak exists to settle.
+
+## 15. Runner-IP blocking resolved — Australian egress proxy (2026-12-27)
+
+The first real run (52026070204, cold cache) failed the coverage gate:
+14 Village venues (`403` Cloudflare HTML from
+`villagecinemas.com.au/api/algolia/sessions/hits`) and 7 Reading venues (`403`
+`{"message":"Forbidden"}` from `prod-api.readingcinemas.com.au/settings/1`).
+A probe workflow on the runner confirmed both block every header/UA variant
+(and even the Village home page) while an Australian IP gets 200; GeoNode
+proxies confirmed the block is geo-based (AU datacenter allowed, US rejected).
+
+Fix: `egress/` is a Cloudflare Worker (`cinemelb-egress`) with a Durable
+Object pinned by `locationHint: "oc"`, which executes in a Melbourne colo
+regardless of caller location. It requires `X-Egress-Key`, accepts GET only,
+and forwards only to Village and Reading. `cinemelb/http.py` rewrites those
+two hosts when `CINEMELB_EGRESS_URL` (production environment variable) and
+`CINEMELB_EGRESS_KEY` (production secret, mapped only on fetch steps) are set,
+so local runs are unchanged. The temporary probe workflow and worker were
+removed.

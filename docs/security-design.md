@@ -183,6 +183,16 @@ record steps. Third-party scanners (`gitleaks`, `ruff`) are version-pinned relea
 binaries/wheels, installed outside the app venv. `GITHUB_OUTPUT` is written only with
 fixed keys and computed/escaped values; no untrusted page text reaches it.
 
+**Egress proxy (2026-12-27).** To reach Village and Reading, which 403
+non-Australian IPs, `cinemelb/http.py` rewrites exactly those two hosts through
+`egress/` (`cinemelb-egress`, a Worker with a Durable Object pinned to Oceania).
+The worker requires `X-Egress-Key` (Cloudflare secret `EGRESS_KEY`), accepts
+GET only, forwards only to the two fixed origins, and returns the upstream
+status/body. The matching GitHub secret `CINEMELB_EGRESS_KEY` is mapped only on
+the refresh and availability fetch steps (the URL is the non-secret
+`CINEMELB_EGRESS_URL` environment variable); it is not exported to deploy, test
+or record steps, and the proxy cannot reach any other host.
+
 **Caches.** GitHub Actions caches are keyed by a committed schema prefix and run identity
 (`cinemelb-state-v2-<run_id>-<attempt>`, `cinemelb-avail-v1-<run_id>-<attempt>`) with
 newest-first restore keys, and are restored only by the same-repository workflows. The hourly availability workflow restores
