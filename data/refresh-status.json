@@ -1,0 +1,496 @@
+{
+  "aged": [],
+  "attention": false,
+  "consecutive_gate_failures": 1,
+  "deploy_ok": false,
+  "dry": false,
+  "emptied": [],
+  "future_screenings": 6248,
+  "last_run_at": "2026-12-26T23:41:00Z",
+  "missing": [
+    "village-airport-west",
+    "reading-millers-junction",
+    "reading-burwood-brickworks",
+    "village-southland",
+    "reading-chirnside-park",
+    "village-m-city-clayton",
+    "village-coburg-drive-in",
+    "reading-dandenong",
+    "village-doncaster",
+    "village-rivoli",
+    "reading-epping",
+    "village-karingal",
+    "village-century-city",
+    "reading-melton",
+    "village-plenty-valley",
+    "village-fountain-gate",
+    "village-crown",
+    "reading-sunbury",
+    "village-sunshine",
+    "village-knox",
+    "village-werribee"
+  ],
+  "new": [
+    "palace-balwyn",
+    "cameo-cinemas",
+    "metro-boronia",
+    "palace-brighton-bay",
+    "palace-church-street",
+    "hoyts-broadmeadows",
+    "brunswick-picture-house",
+    "fomo-cinemas-east-brunswick",
+    "cinema-nova-melbourne",
+    "imax-melbourne",
+    "hoyts-chadstone",
+    "pentridge-cinema",
+    "eclipse-cinema",
+    "united-craigieburn",
+    "hoyts-docklands",
+    "classic-elsternwick",
+    "hoyts-forest-hill",
+    "hoyts-frankston",
+    "hoyts-greensborough",
+    "lido-cinemas-hawthorn",
+    "hoyts-highpoint-and-imax",
+    "acmi-australia-centre-for-the-moving-image",
+    "chinatown-cinema-melbourne",
+    "hoyts-melbourne-central",
+    "palace-kino-cinemas",
+    "palace-penny-lane",
+    "waverley-cinemas",
+    "palace-westgarth",
+    "hoyts-northland",
+    "hoyts-victoria-gardens",
+    "hoyts-eastland-ringwood",
+    "moonlight-cinema-melbourne",
+    "palace-cinema-como",
+    "astor-theatre-st-kilda",
+    "hoyts-water-gardens",
+    "thornbury-picture-house",
+    "sun-theatre-yarraville"
+  ],
+  "ok": false,
+  "ok_empty": [],
+  "partial": [],
+  "reason": "venues_missing > 0",
+  "run_screenings": 6248,
+  "schema": 1,
+  "shrunk": [],
+  "stale": [],
+  "store_screenings": 6248,
+  "updated_at": "2026-12-26T23:41:00Z",
+  "venues": {
+    "acmi-australia-centre-for-the-moving-image": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "astor-theatre-st-kilda": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "brunswick-picture-house": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "cameo-cinemas": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "chinatown-cinema-melbourne": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "cinema-nova-melbourne": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "classic-elsternwick": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "eclipse-cinema": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "fomo-cinemas-east-brunswick": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-broadmeadows": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-chadstone": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-docklands": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-eastland-ringwood": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-forest-hill": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-frankston": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-greensborough": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-highpoint-and-imax": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-melbourne-central": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-northland": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-victoria-gardens": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "hoyts-water-gardens": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "imax-melbourne": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "lido-cinemas-hawthorn": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "metro-boronia": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "moonlight-cinema-melbourne": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-balwyn": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-brighton-bay": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-church-street": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-cinema-como": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-kino-cinemas": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-penny-lane": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "palace-westgarth": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "pentridge-cinema": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "reading-burwood-brickworks": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-chirnside-park": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-dandenong": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-epping": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-melton": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-millers-junction": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "reading-sunbury": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "sun-theatre-yarraville": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "thornbury-picture-house": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "united-craigieburn": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    },
+    "village-airport-west": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-century-city": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-coburg-drive-in": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-crown": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-doncaster": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-fountain-gate": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-karingal": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-knox": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-m-city-clayton": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-plenty-valley": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-rivoli": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-southland": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-sunshine": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "village-werribee": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 1
+    },
+    "waverley-cinemas": {
+      "dates": {},
+      "last_future_date": null,
+      "last_ok_at": null,
+      "last_ok_count": 0,
+      "stale_streak": 0
+    }
+  },
+  "venues_active": 58,
+  "venues_attempted": 58,
+  "venues_missing": 21,
+  "venues_ok": 37,
+  "venues_ok_empty": 0,
+  "venues_stale": 0
+}
