@@ -542,6 +542,77 @@ class TestImdbIndex(unittest.TestCase):
         self.assertIsNone(match)
 
 
+class TestMetadataRegressions(unittest.TestCase):
+    @staticmethod
+    def _candidate(tconst: str, year: int | None, runtime: int | None,
+                   method: str = "exact", score: float = 1.0) -> dict:
+        return {"tconst": tconst, "year": year, "runtime": runtime,
+                "method": method, "score": score}
+
+    def test_recent_runtime_disambiguation_table(self):
+        cases = [
+            (
+                "Minotaur", None, 141,
+                [
+                    self._candidate("tt0415160", 2006, 93),
+                    self._candidate("tt37118301", 2026, 135),
+                ],
+                {"tt0415160": (5.2, 5662), "tt37118301": (6.8, 2854)},
+                "tt37118301", 2026, 135,
+            ),
+            (
+                "Hexed", None, 109,
+                [
+                    self._candidate("tt0107107", 1993, 90),
+                    self._candidate("tt38077943", 2026, 103),
+                ],
+                {"tt0107107": (5.1, 1950), "tt38077943": (6.4, 221)},
+                "tt38077943", 2026, 103,
+            ),
+            (
+                "Behemoth!", 2026, 127,
+                [
+                    self._candidate("tt1566486", 2011, 90),
+                    self._candidate("tt36415529", 2026, 124),
+                ],
+                {"tt1566486": (4.8, 9000), "tt36415529": (7.2, 800)},
+                "tt36415529", 2026, 124,
+            ),
+        ]
+        for title, year, runtime, pool, votes, imdb_id, cyear, cruntime in cases:
+            with self.subTest(title=title):
+                match = ratings._gate(
+                    pool, year=year, runtime=runtime,
+                    ratings=votes, arthouse=True,
+                )
+                self.assertIsNotNone(match)
+                self.assertEqual(match.imdb_id, imdb_id)
+                self.assertEqual(match.candidate_year, cyear)
+                self.assertEqual(match.candidate_runtime, cruntime)
+                self.assertFalse(match.needs_review)
+
+    def test_runtime_mismatch_single_fuzzy_candidate_is_rejected(self):
+        match = ratings._gate(
+            [self._candidate("tt39950835", 2026, 180, "fuzzy", 0.95)],
+            year=None, runtime=195,
+            ratings={"tt39950835": (6.0, 5200)}, arthouse=True,
+        )
+        self.assertIsNone(match)
+
+    def test_eugene_onegin_old_vote_leader_needs_review(self):
+        match = ratings._gate(
+            [
+                self._candidate("tt0939609", 1988, 117),
+                self._candidate("tt42385282", 2026, None),
+            ],
+            year=None, runtime=200,
+            ratings={"tt0939609": (7.8, 120), "tt42385282": (7.5, 20)},
+            arthouse=True,
+        )
+        self.assertIsNotNone(match)
+        self.assertTrue(match.needs_review)
+
+
 # ---------------------------------------------------------------------------
 # OMDb and RT/MC parsers
 # ---------------------------------------------------------------------------
@@ -926,6 +997,50 @@ class TestEnrich(unittest.TestCase):
             self.assertIsNone(entry["rt"])
             self.assertIsNone(entry["mc"])
             self.assertEqual(entry["confidence"], "low")
+
+    def test_stale_review_row_with_scores_is_rechecked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _tiny_imdb_dir(root)
+            cache_path = root / "ratings.json"
+            stale = {
+                "imdb_id": "tt0080339",
+                "imdb": 8.2,
+                "imdb_votes": 200000,
+                "rt": 93,
+                "rt_url": "https://www.rottentomatoes.com/m/akira",
+                "mc": 70,
+                "mc_url": "https://www.metacritic.com/movie/akira",
+                "confidence": "low",
+                "source": ["imdb-basics"],
+                "fetched_at": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"),
+                "match_method": "exact",
+                "match_score": 1.0,
+                "match_margin": 0.0,
+                "needs_review": True,
+            }
+            cache_path.write_text(
+                json.dumps({ratings.cache_key("AKIRA", None): stale}),
+                encoding="utf-8",
+            )
+            result = ratings.enrich(
+                [{"key": "akira", "title": "AKIRA", "arthouse": False}],
+                cache_path=cache_path,
+                session=FakeSession(lambda url, kw: {}),
+                pace=0,
+            )
+            entry = result["cache"][ratings.cache_key("AKIRA", None)]
+            self.assertEqual(result["stats"].get("cached"), 0)
+            self.assertEqual(entry["match_version"], ratings._MATCH_VERSION)
+            self.assertTrue(entry["needs_review"])
+            self.assertEqual(entry["confidence"], "low")
+            self.assertIsNone(entry["imdb"])
+            self.assertIsNone(entry["rt"])
+            self.assertIsNone(entry["mc"])
+            self.assertIsNone(entry["imdb_votes"])
+            self.assertEqual(entry["rt_url"], "")
+            self.assertEqual(entry["mc_url"], "")
 
     def test_empty_title_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -345,6 +345,16 @@ def resolve(film: Mapping[str, Any], session: requests.Session,
     return entry
 
 
+def is_stale_cover(entry: Mapping[str, Any] | None,
+                   verified_imdb_id: str) -> bool:
+    """True when a ratings-derived cover points at a rejected rating id."""
+    if not isinstance(entry, Mapping) or entry.get("status") != "ok":
+        return False
+    if entry.get("match_method") != "ratings-id":
+        return False
+    return str(entry.get("imdb_id") or "") != str(verified_imdb_id or "")
+
+
 def enrich(
     films: list[Mapping[str, Any]],
     *,
@@ -386,9 +396,31 @@ def enrich(
         if not key or not title:
             stats["skipped"] += 1
             continue
+        imdb_id = (imdb_ids or {}).get(key, "")
         entry = cache.get(key)
+        stale_cover = is_stale_cover(entry, imdb_id)
+        if stale_cover and not imdb_id:
+            # The rating was withdrawn or hidden. A title-only lookup could
+            # pick the same wrong film again, so drop to the venue fallback.
+            entry = {
+                "url": "",
+                "source": "",
+                "imdb_id": "",
+                "matched_title": "",
+                "matched_year": None,
+                "confidence": "",
+                "match_method": "",
+                "status": "miss",
+                "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }
+            cache[key] = entry
+            stats["looked"] += 1
+            stats["miss"] += 1
+            if progress:
+                progress(key, entry)
+            continue
         stale_miss = bool(retry_misses and entry and entry.get("status") != "ok")
-        if entry and _fresh(entry, ttl_days) and not stale_miss:
+        if entry and _fresh(entry, ttl_days) and not stale_miss and not stale_cover:
             stats["cached"] += 1
             if entry.get("status") == "ok":
                 stats["ok"] += 1
@@ -406,7 +438,6 @@ def enrich(
             stats["skipped"] += 1
             continue
 
-        imdb_id = (imdb_ids or {}).get(key, "")
         entry = resolve(film, session, imdb_id=imdb_id)
         cache[key] = entry
         stats["looked"] += 1
@@ -432,17 +463,27 @@ def enrich(
 
 
 def poster_for(film: Mapping[str, Any],
-               cache: Mapping[str, Mapping[str, Any]]) -> tuple[str, bool]:
+               cache: Mapping[str, Mapping[str, Any]],
+               *, verified_imdb_id: str = "",
+               allow_resolver: bool = True) -> tuple[str, bool]:
     """The cover to ship, and whether it came from the resolver.
 
-    A cache hit wins. Otherwise the venue's own poster is kept unless it is a
-    known placeholder, so an unr matched opera broadcast still shows something
-    rather than the house logo.
+    A cache hit wins only when its id agrees with an accepted rating. A hidden
+    or wrong rating cannot smuggle an old cover through the resolver; the
+    venue's own poster is still kept unless it is a known placeholder, so an
+    unmatched opera broadcast shows something rather than the house logo.
     """
     entry = cache.get(str(film.get("key") or "")) or {}
     url = str(entry.get("url") or "")
-    if url:
-        return url, True
+    if allow_resolver and url:
+        entry_id = str(entry.get("imdb_id") or "")
+        verified = str(verified_imdb_id or "")
+        if entry.get("match_method") == "ratings-id" and not verified:
+            url = ""
+        elif verified and entry_id and entry_id != verified:
+            url = ""
+        if url:
+            return url, True
     original = str(film.get("poster_url") or "")
     if original and not is_placeholder(original):
         return original, False

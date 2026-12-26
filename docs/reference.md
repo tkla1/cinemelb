@@ -245,8 +245,15 @@ Build-time only: the browser never sees a key or calls a ratings service. Titles
 are normalised (`- IMAX 70MM`, `JFF26 …`, `(2003)`, `, The`, `Se7en`) and matched
 against the official IMDb bulk files, with Wikidata as a fallback for IDs. The
 confidence gate stores ambiguous matches as `needs_review` and never displays
-them; runtime and vote count outrank recency, so a repertory screening of
-*AKIRA* resolves to the 1988 film rather than the remake.
+them; export only accepts rows with `confidence == "high"` and `needs_review`
+false, hiding scores, links and IMDb ids on low/review rows even if an old cache
+entry carried them. Runtime and vote count share the decision: a repertory
+screening of *AKIRA* resolves to the 1988 film rather than the remake, while
+recent (2025+) releases use a ±10-minute runtime window (older titles ±5) and a
+2025+ candidate with at least 50 votes is accepted only when its known runtime
+is compatible. A chosen candidate whose known runtime is outside the window is
+marked for review instead of trusting its vote lead. Cached review rows are
+rechecked once via `match_version`.
 
 IMDb scores come from `title.ratings.tsv.gz`. OMDb's free key (1,000
 requests/day) returns IMDb and Metacritic scores, but it stopped returning
@@ -270,11 +277,14 @@ python -m cinemelb posters --refresh        # ignore the cache
 Build-time only, like ratings. IMDb's public search-suggestion endpoint returns
 a poster URL with each candidate; the gate accepts an exact normalised title,
 a near-exact title with a release year within one, or the IMDb id the ratings
-pass resolved. Nothing looser — a wrong cover is worse than no cover. Films with
-no confident match keep their venue's poster if it is real (Palace's
+pass resolved. A resolver cover is shown only when its cached `imdb_id` matches
+the accepted high-confidence rating id; a mismatched or stale `ratings-id` entry
+is re-resolved, and a hidden review/low rating never exposes a resolver cover.
+Films with no confident match keep their venue's poster if it is real (Palace's
 `/poster/` endpoint is always its logo, so it is treated as a placeholder), and
-otherwise render a typographic tile. Cached URLs are requested at 300×444 from
-the IMDb image CDN, roughly 16 KB per cover.
+otherwise render a typographic tile. Venue posters are exempt from the rating-id
+check. Cached URLs are requested at 300×444 from the IMDb image CDN, roughly
+16 KB per cover.
 
 ## Automation (GitHub Actions)
 

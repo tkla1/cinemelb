@@ -238,12 +238,18 @@ No logo file is requested, bundled or hotlinked.
 
 **Ratings.** IMDb, Rotten Tomatoes and Metacritic chips come from
 `data/ratings.json`, baked in at export time by `python -m cinemelb ratings`;
-the browser never calls a ratings API and holds no key. Scores are printed on
-the collapsed film card (`IMDb 7.5 · RT 83% · MC 55`) as well as in its
-expanded body and on the film page, so the Top rated sort has something visible
-to order by. A missing score is not rendered — never a dash or a zero — and
-each chip links to its source. See `docs/api-reference/` for the matching rules
-and the terms behind each source.
+the browser never calls a ratings API and holds no key. Only high-confidence
+rows without `needs_review` are exported: review and low-confidence rows
+contribute no score, source link or IMDb id, so a wrong guess stays hidden even
+if an older cache held one. The matcher uses a ±10-minute runtime window for
+2025+ releases (±5 for older titles), prefers a compatible recent release over
+an older vote leader, and marks a vote-leading candidate with a mismatched known
+runtime for review. Scores are printed on the collapsed film card
+(`IMDb 7.5 · RT 83% · MC 55`) as well as in its expanded body and on the film
+page, so the Top rated sort has something visible to order by. A missing score
+is not rendered — never a dash or a zero — and each chip links to its source.
+See `docs/api-reference/` for the matching rules and the terms behind each
+source.
 
 **Covers.** Posters are resolved at build time by `python -m cinemelb posters`
 and cached in `data/posters.json`. Venue feeds were the original source, but
@@ -251,10 +257,13 @@ Palace answers every `/poster/<name>` request with the same Palace Cinemas logo,
 so a third of the catalogue was wearing the house advert as a cover. The
 resolver asks IMDb's public search-suggestion endpoint and accepts only an
 exact normalised-title match, a near-exact match with a year within one, or a
-candidate whose id is the one the ratings pass already resolved. A film with no
-confident match keeps its venue poster when that poster is real, and otherwise
-gets a typographic tile in the UI. The image is requested at 300×444, so a
-cover costs ~16 KB and the full-size original is never downloaded.
+candidate whose id matches the accepted high-confidence rating. A resolver
+cover with a mismatched `ratings-id` is ignored and re-resolved; a hidden rating
+never exposes a resolver cover. A film with no confident match keeps its venue
+poster when that poster is real (venue posters are exempt from the rating-id
+check), and otherwise gets a typographic tile in the UI. The image is requested
+at 300×444, so a cover costs ~16 KB and the full-size original is never
+downloaded.
 
 ## Design system
 

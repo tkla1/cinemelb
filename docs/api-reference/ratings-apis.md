@@ -115,13 +115,22 @@ fallback for IDs.
    `difflib` on `key_loose` at ≥ 0.88 → Wikidata → unmatched.
 3. **Gate on confidence** (runtime and vote count beat recency; a repertory
    calendar makes recency actively wrong — `AKIRA` is the 1988 film, not the
-   2016 remake):
-   - **A**: one candidate and (year ±1 **or** runtime ±2 **or** 2025+ with ≥50
-     votes) → display.
-   - **B**: several candidates, exactly one within ±1 year → display.
-   - **C**: margin < 0.15, or runtime/votes disagree → store `needs_review`,
-     don't display.
+   2016 remake; recent 2025+ releases get a ±10-minute runtime window, older
+   titles ±5):
+   - **A**: one candidate and (year ±1 **or** compatible runtime **or** 2025+
+     with ≥50 votes) → display. For a 2025+ candidate the known runtime must be
+     compatible (an unknown runtime is allowed); a single fuzzy candidate whose
+     runtime is outside the window is rejected.
+   - **B**: several candidates, exactly one within ±1 year → display; otherwise
+     choose a unique runtime match. A chosen candidate whose known runtime is
+     outside the window is marked `needs_review`, even if it leads on votes.
+   - **C**: margin < 0.15, runtime/votes disagree, or chosen known runtime
+     outside the window → store `needs_review`, don't display.
    - **D**: none → hide the badge.
+
+   Only rows with `confidence == "high"` and `needs_review` false are exported;
+   hidden rows contribute no scores, URLs, IMDb id or resolver poster. Stale
+   review rows (`match_version` old or carrying scores) are rechecked once.
 4. **Fetch scores by tconst** — IMDb from the bulk TSV; MC from OMDb when keyed,
    else the keyless finder below. RT has no OMDb path any more: map `P345` to
    `P1258` in one batched Wikidata query, then parse the RT page only under

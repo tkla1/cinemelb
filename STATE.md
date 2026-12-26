@@ -24,9 +24,33 @@ for each, and expose a tool that answers:
 | CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,availability,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
 | Static site | **https://melb.mov** (custom domain) · https://cinemelb.pages.dev — `python -m cinemelb export` → Cloudflare Pages |
-| Tests | 210 tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
+| Tests | 218 tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
+
+### Metadata confidence fix (2026-12-27, D-044, phase 24)
+
+- Recent-release runtime tolerance: ±10 minutes when either side is 2025+ (base ±5);
+  a 2025+ candidate with ≥50 votes is accepted only when its known runtime is
+  compatible. A chosen candidate whose known runtime is outside the window becomes
+  `needs_review`, even if it leads on votes. Cached review rows recheck once via
+  `match_version=2`.
+- Export displays only `confidence == "high"` rows with `needs_review` false; hidden
+  review/low rows export null/empty scores, links and IMDb id, and no resolver cover.
+  Resolver posters are accepted only when their `imdb_id` equals the accepted rating
+  id; stale `ratings-id` entries are re-resolved. Venue posters remain exempt.
+- Data repaired from backups in `scratch/backups/metadata-fix-2026-12-27/`:
+  Minotaur → tt37118301 (IMDb 7.6, MC 90), Hexed/Disney’s Hexed → tt38077943
+  (6.6/RT 68/MC 57), Behemoth! → tt36415529 (7.2/MC 71), Fatherland, Look Back and
+  Sense and Sensibility corrected; BTS Arirang, Chopin, La Scala Otello, Opéra de
+  Paris Eugene Onegin and Grey Gardens stay hidden (no scores). Metadata audit shows
+  16 benign legacy/aka/runtime-difference or hidden rows and no low-confidence scores.
+- Verified: `tests.test_ratings tests.test_posters tests.test_export` 96 tests green;
+  full unit suite 218 tests, 1 skipped; `node --check`, `check_tokens --coverage
+  --literals`, `check_contrast`, `check_manifest`, `security_gate` PASS; export
+  16,714 sessions · 230 films · 58 cinemas · 117 dates; `check_bundle --against-db
+  --titles` OK; budgets OK (203.8 KB gz bundle); all 7 UI suites pass. Rollback:
+  restore the two cache backups and revert the code/docs/tests; no DB/schema change.
 
 ### CI, IMAX guide and ticket availability (2026-12-26, D-035–D-037)
 

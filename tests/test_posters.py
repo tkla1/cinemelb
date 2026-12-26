@@ -130,6 +130,34 @@ class TestPosterFor(unittest.TestCase):
         self.assertEqual(posters.poster_for(film, cache),
                          ("https://img/cover.jpg", True))
 
+    def test_minotaur_old_ratings_id_cover_is_stale(self) -> None:
+        old = {"status": "ok", "match_method": "ratings-id",
+               "imdb_id": "tt0415160", "url": "https://img/old.jpg"}
+        self.assertTrue(posters.is_stale_cover(old, "tt37118301"))
+        self.assertTrue(posters.is_stale_cover(old, ""))
+        self.assertFalse(posters.is_stale_cover(old, "tt0415160"))
+
+    def test_rejects_mismatched_resolver_cover_and_keeps_venue(self) -> None:
+        film = {"key": "minotaur",
+                "poster_url": "https://www.cinemanova.com.au/media/minotaur.jpg"}
+        cache = {"minotaur": {
+            "url": "https://img/old.jpg",
+            "imdb_id": "tt0415160",
+            "match_method": "ratings-id",
+        }}
+        self.assertEqual(
+            posters.poster_for(film, cache, verified_imdb_id="tt37118301"),
+            ("https://www.cinemanova.com.au/media/minotaur.jpg", False),
+        )
+        self.assertEqual(
+            posters.poster_for(film, cache, allow_resolver=False),
+            ("https://www.cinemanova.com.au/media/minotaur.jpg", False),
+        )
+        self.assertEqual(
+            posters.poster_for(film, cache),
+            ("https://www.cinemanova.com.au/media/minotaur.jpg", False),
+        )
+
     def test_falls_back_to_a_real_venue_poster(self) -> None:
         film = {"key": "nova-film",
                 "poster_url": "https://www.cinemanova.com.au/media/x.jpg"}

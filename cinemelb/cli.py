@@ -1086,6 +1086,8 @@ def posters(
 
     imdb_ids: dict[str, str] = {}
     for key, entry in _ratings_for(store).items():
+        if entry.get("needs_review") or entry.get("confidence") == "low":
+            continue
         imdb_id = str(entry.get("imdb_id") or "")
         if imdb_id:
             imdb_ids[key] = imdb_id

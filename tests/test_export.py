@@ -97,6 +97,94 @@ class TestBundleAliases(unittest.TestCase):
         self.assertEqual(film[13], "")
         self.assertEqual(film[14], "")
 
+    def test_hidden_review_and_low_confidence_rows_export_nothing(self):
+        self.store.upsert_films([
+            Film(key="venue-film", title="Venue Film",
+                 poster_url="https://www.cinemanova.com.au/media/venue.jpg"),
+        ])
+        self.store.replace_screenings("nova", [
+            Screening(
+                id=f"hidden-{key}", cinema_id="nova", film_key=key,
+                film_title=title,
+                starts_at=datetime(2026, 11, 26, 8, 30, tzinfo=timezone.utc),
+                local_date=date(2026, 11, 26), local_time=time(19, 30),
+                source="t",
+            )
+            for key, title in (
+                ("parky", "BFF26 Parky"),
+                ("dune", "Dune: Part Three"),
+                ("venue-film", "Venue Film"),
+            )
+        ])
+        bundle = build_bundle(
+            self.store,
+            ratings={
+                "parky": {
+                    "imdb_id": "tt0415160", "imdb": 6.2, "rt": 15,
+                    "mc": 55, "rt_url": "https://www.rottentomatoes.com/m/old",
+                    "mc_url": "https://www.metacritic.com/movie/old",
+                    "confidence": "low", "needs_review": True,
+                },
+                "dune": {
+                    "imdb_id": "tt9999999", "imdb": 8.0, "rt": 90,
+                    "mc": 80, "rt_url": "https://www.rottentomatoes.com/m/x",
+                    "mc_url": "https://www.metacritic.com/movie/x",
+                    "confidence": "low", "needs_review": False,
+                },
+                "venue-film": {
+                    "imdb_id": "tt0415160", "imdb": 6.0,
+                    "rt_url": "https://www.rottentomatoes.com/m/old",
+                    "confidence": "low", "needs_review": True,
+                },
+            },
+            posters={
+                "parky": {
+                    "url": "https://img/old.jpg",
+                    "imdb_id": "tt0415160", "match_method": "ratings-id",
+                },
+                "dune": {
+                    "url": "https://img/dune-old.jpg",
+                    "imdb_id": "tt9999999", "match_method": "ratings-id",
+                },
+                "venue-film": {
+                    "url": "https://img/old.jpg",
+                    "imdb_id": "tt0415160", "match_method": "ratings-id",
+                },
+            },
+        )
+        rows = {row[0]: row for row in bundle["films"]}
+        for key in ("parky", "dune"):
+            row = rows[key]
+            self.assertEqual(row[6], "")
+            self.assertEqual(row[9], "")
+            self.assertIsNone(row[10])
+            self.assertIsNone(row[11])
+            self.assertIsNone(row[12])
+            self.assertEqual(row[13], "")
+            self.assertEqual(row[14], "")
+        self.assertEqual(
+            rows["venue-film"][6],
+            "https://www.cinemanova.com.au/media/venue.jpg",
+        )
+
+    def test_mismatched_resolver_cover_is_rejected(self):
+        bundle = build_bundle(
+            self.store,
+            ratings={"parky": {
+                "imdb_id": "tt37118301", "imdb": 7.6, "confidence": "high",
+                "needs_review": False,
+            }},
+            posters={"parky": {
+                "url": "https://img/old.jpg",
+                "imdb_id": "tt0415160",
+                "match_method": "ratings-id",
+            }},
+        )
+        row = next(row for row in bundle["films"] if row[0] == "parky")
+        self.assertEqual(row[6], "")
+        self.assertEqual(row[9], "tt37118301")
+        self.assertEqual(row[10], 7.6)
+
     def test_missing_independent_tag_fails_validation(self):
         bundle = build_bundle(self.store)
         broken = dict(bundle)

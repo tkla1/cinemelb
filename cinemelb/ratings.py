@@ -107,11 +107,17 @@ _BROWSER_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
 }
 
-#: Front films are often upscaled from a lower-resolution master; the
-#: difference is usually more than a minute or two.
-_RUNTIME_TOLERANCE = 2
+#: Front films are often upscaled from a lower-resolution master, so recent
+#: releases and old prints can differ by a few minutes.  Recent films (2025+)
+#: get a slightly wider window because festival/IMAX runtimes drift more.
+_RUNTIME_TOLERANCE = 5
+_RECENT_RUNTIME_TOLERANCE = 10
+_RECENT_YEAR = 2025
 _YEAR_TOLERANCE = 1
 _FUZZY_CUTOFF = 0.88
+#: Bumped when the gate or review-row shape changes so cached review rows are
+#: rechecked once instead of silently keeping an old match.
+_MATCH_VERSION = 2
 
 _NUM_WORDS = {
     "1": "one", "2": "two", "3": "three", "4": "four", "5": "five",
@@ -533,6 +539,7 @@ def _empty_entry() -> dict[str, Any]:
         "match_score": None,
         "match_margin": None,
         "needs_review": False,
+        "match_version": _MATCH_VERSION,
     }
 
 
@@ -1172,6 +1179,26 @@ def _votes(ratings: Mapping[str, tuple[float, int]], tconst: str) -> int:
     return hit[1] if hit else 0
 
 
+def _runtime_tolerance(candidate_year: Any, year: int | None) -> int:
+    for value in (candidate_year, year):
+        if value is not None and int(value) >= _RECENT_YEAR:
+            return _RECENT_RUNTIME_TOLERANCE
+    return _RUNTIME_TOLERANCE
+
+
+def _runtime_matches(candidate: Mapping[str, Any], runtime: int | None,
+                     year: int | None) -> bool:
+    if runtime is None or candidate.get("runtime") is None:
+        return False
+    return abs(int(candidate["runtime"]) - runtime) <= _runtime_tolerance(
+        candidate.get("year"), year
+    )
+
+
+def _uses_recent_runtime(candidate: Mapping[str, Any], year: int | None) -> bool:
+    return _runtime_tolerance(candidate.get("year"), year) == _RECENT_RUNTIME_TOLERANCE
+
+
 def _gate(
     candidates: list[dict[str, Any]],
     *,
@@ -1182,8 +1209,9 @@ def _gate(
 ) -> Match | None:
     """Apply the A/B/C/D confidence gate.
 
-    A: one candidate with a corroborating year (±1), runtime (±2), or a new
-       release with at least 50 votes.
+    A: one candidate with a corroborating year (±1), runtime (±5, or ±10 when
+       either side is 2025+), or a new release with at least 50 votes whose
+       known runtime is compatible.
     B: several candidates, exactly one within ±1 of the known year.
     C: a plausible but ambiguous candidate: close fuzzy scores, runtime and
        votes pointing at different films, or a pre-2000 title at a venue the
@@ -1238,9 +1266,7 @@ def _gate(
     runtime_matches = [
         candidate
         for candidate in pool
-        if runtime is not None
-        and candidate.get("runtime") is not None
-        and abs(int(candidate["runtime"]) - runtime) <= _RUNTIME_TOLERANCE
+        if _runtime_matches(candidate, runtime, year)
     ]
     vote_sorted = sorted(pool, key=lambda c: -c["votes"])
     vote_top = vote_sorted[0]
@@ -1260,15 +1286,16 @@ def _gate(
             and candidate.get("year") is not None
             and abs(int(candidate["year"]) - year) <= _YEAR_TOLERANCE
         )
-        runtime_ok = (
-            runtime is not None
-            and candidate.get("runtime") is not None
-            and abs(int(candidate["runtime"]) - runtime) <= _RUNTIME_TOLERANCE
-        )
+        runtime_ok = _runtime_matches(candidate, runtime, year)
         new_and_seen = (
             candidate.get("year") is not None
-            and int(candidate["year"]) >= 2025
+            and int(candidate["year"]) >= _RECENT_YEAR
             and candidate["votes"] >= 50
+            and (
+                runtime is None
+                or candidate.get("runtime") is None
+                or runtime_ok
+            )
         )
         if not (year_ok or runtime_ok or new_and_seen):
             return None
@@ -1300,6 +1327,22 @@ def _gate(
     else:
         if len(runtime_matches) == 1:
             chosen = runtime_matches[0]
+        elif len(runtime_matches) > 1:
+            closest = min(
+                abs(int(candidate["runtime"]) - int(runtime))
+                for candidate in runtime_matches
+            )
+            nearest = [
+                candidate for candidate in runtime_matches
+                if abs(int(candidate["runtime"]) - int(runtime)) == closest
+            ]
+            if len(nearest) == 1:
+                chosen = nearest[0]
+            elif vote_dominant:
+                chosen = vote_top
+            else:
+                chosen = top
+                needs_review = True
         elif vote_dominant:
             chosen = vote_top
         else:
@@ -1309,11 +1352,24 @@ def _gate(
     if chosen is None:
         return None
 
+    if (
+        runtime is not None
+        and chosen.get("runtime") is not None
+        and not _runtime_matches(chosen, runtime, year)
+    ):
+        # Votes can point at a famous older film when a new opera/event title
+        # shares its name; a known runtime far outside the window must review.
+        needs_review = True
+
     if chosen["method"] == "fuzzy" and score_margin < 0.15:
         needs_review = True
     if (
         runtime_matches
-        and vote_top["tconst"] != runtime_matches[0]["tconst"]
+        and vote_top["tconst"] != chosen["tconst"]
+        and not (
+            any(chosen is match for match in runtime_matches)
+            and _uses_recent_runtime(chosen, year)
+        )
     ):
         needs_review = True
     if (
@@ -2721,7 +2777,21 @@ def enrich(
             and bool(old.get("imdb_id"))
             and old.get("rt") is None
         )
-        if isinstance(old, dict) and _is_fresh(old, ttl_days) and not missing_rt:
+        stale_review = (
+            isinstance(old, dict)
+            and bool(old.get("needs_review"))
+            and (
+                old.get("match_version") != _MATCH_VERSION
+                or any(
+                    old.get(field) not in (None, "")
+                    for field in (
+                        "imdb", "rt", "mc", "imdb_votes", "rt_url", "mc_url",
+                    )
+                )
+            )
+        )
+        if (isinstance(old, dict) and _is_fresh(old, ttl_days)
+                and not missing_rt and not stale_review):
             stats["cached"] += 1
             _count_scores(stats, old)
             emit(key or ck, old, "cached")

@@ -267,11 +267,29 @@ def build_bundle(
     ]
 
     def rating_of(f: dict[str, Any]) -> dict[str, Any]:
-        return rating_map.get(f["key"]) or {}
+        raw = rating_map.get(f["key"]) or {}
+        if not raw:
+            return {}
+        if raw.get("needs_review") or raw.get("confidence") == "low":
+            return {}
+        return raw
 
     film_rows = []
     for f in films:
+        raw_entry = rating_map.get(f["key"]) or {}
+        hidden = bool(raw_entry) and (
+            bool(raw_entry.get("needs_review"))
+            or raw_entry.get("confidence") == "low"
+        )
         entry = rating_of(f)
+        verified_imdb_id = "" if hidden else str(
+            entry.get("imdb_id") or f.get("imdb_id") or ""
+        )
+        poster_url = poster_for(
+            f, poster_map,
+            verified_imdb_id=verified_imdb_id,
+            allow_resolver=not hidden,
+        )[0]
         imdb = entry.get("imdb")
         rt = entry.get("rt")
         mc = entry.get("mc")
@@ -289,7 +307,7 @@ def build_bundle(
             f.get("rating") or "",
             f.get("runtime_minutes"),
             f.get("genres") or [],
-            safe_href(poster_for(f, poster_map)[0]),
+            safe_href(poster_url),
             _truncate(f.get("synopsis") or "", synopsis_cap),
             safe_href(f.get("trailer_url")),
             entry.get("imdb_id") or f.get("imdb_id") or "",

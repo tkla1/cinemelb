@@ -135,8 +135,8 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 | screening row | 9 ints: `[date_i, film_i, minute, cinema_i, format_i, attr_i, sold:0\|1, url_i(-1=none), screen_i]` | `store.screenings()` | each index in range; minute 0..1439; sold in {0,1}; url -1..len-1 | Dangling index aborts export |
 | dates / formats / attrs / screens / urls | sorted string tables; attrs is `string[][]` of canonical badges (`CC, AD, Open Captions, HI, Subtitled, NFT`) in fixed order | export | attr spellings canonicalised before indexing | UI renders one vocabulary; unknown badge kept verbatim |
 | places | `[[name, lat, lon], ...]` = landmarks + every venue suburb | `geo.known_places()` + registry | lat -90..90, lon -180..180, non-empty name | No places -> export aborts (SPA cannot geocode) |
-| ratings.json | map `film key -> {imdb_id, imdb, rt, mc, rt_url, mc_url, source[], match_method, confidence, needs_review, fetched_at}` (gitignored) | `cinemelb ratings` | confidence gate; ambiguous -> `needs_review`, not displayed | Missing file -> all nulls; `--no-ratings` skips |
-| posters.json | map `film key -> {url, source, imdb_id, matched_title, matched_year, confidence, match_method, status, fetched_at}` (gitignored) | `cinemelb posters` | exact/near-exact/year±1/ratings-id only; Palace `/poster/` treated as placeholder | No entry -> venue poster if real, else initials tile |
+| ratings.json | map `film key -> {imdb_id, imdb, rt, mc, rt_url, mc_url, source[], match_method, confidence, needs_review, match_version, fetched_at}` (gitignored) | `cinemelb ratings` | confidence gate; only rows with `needs_review` false and `confidence == "high"` are displayed; runtime ±5 min (or ±10 when either side is 2025+); ambiguous or runtime-mismatched rows -> `needs_review`, never exported; stale review rows rechecked once via `match_version` | Missing file -> all nulls; `--no-ratings` skips; hidden review/low row exports no scores, links or IMDb id |
+| posters.json | map `film key -> {url, source, imdb_id, matched_title, matched_year, confidence, match_method, status, fetched_at}` (gitignored) | `cinemelb posters` | exact/near-exact/year±1/ratings-id only; Palace `/poster/` treated as placeholder; resolver cover accepted only when its `imdb_id` matches the accepted high-confidence rating (stale `ratings-id` entries re-resolved); venue posters exempt | No entry or mismatched/forbidden resolver cover -> venue poster if real, else initials tile |
 | title contract | `titles.display_title()` strips programme/venue prefixes (`BFF26`, `JIFF:`, `MIFF`, `JFF`, `SFF`, `CASFFA:`, `Cult Classix:`, `Astor:`, `Palace Cinemas:`, ...) at ingestion; `film_key()` keys on the cleaned title; `Store.normalise_films()` rewrites and merges collisions, original strings kept in SQLite `aka` and shipped in the bundle `aliases` map | `cinemelb/titles.py`, `models.film_key`, `store.normalise_films`, `export.build_bundle` | `tests/test_titles.py`, `tests/test_export.py`; conservative guards: bare `Astor`/`Palace` alone untouched, bare-word strip only for `astor`/`cult classix`, `_CODE` case-sensitive so "Staff Only" survives | Regression = duplicate film rows, broken rating/cover joins, festival noise in search |
 | aliases | map `film key -> [published title, ...]` for films whose `aka` differs from the cleaned title; 79 films today | `store.films()[].aka`, normalised in `build_bundle` | `_validate`: keys are exported films, lists non-empty strings <=160 chars; title-equal aliases dropped | Missing alias -> that spelling does not match; an empty map is valid |
 | trending | map `film key -> rank 1..15`, at most fifteen entries, ranks a gapless 1..N prefix; evidence is 75% Melbourne demand (venue breadth + session density over the next 7 days, films at >=3 venues) and 25% the Flicks Melbourne top ten | `cinemelb/buzz.py::collect(..., limit=15)` in `build_bundle` | `_validate`: keys are exported films, len <=15, ranks exactly 1..N; `tests/test_buzz.py`, `tests/test_export.py` | No Flicks cache -> local demand alone; fewer than fifteen qualifying films -> shorter map |
@@ -794,6 +794,19 @@ or schema change is made, and the control does not overflow at 320/390px.
   check: dom: uv run python tests/ui/features.py  (genre filter case)
   status: passing (2026-12-27; 40 sorted genres, Drama narrows 53 to 21 films,
           composes on day and film routes, Clear resets, no overflow at 320px)
+
+AC-062 [must] Metadata export never displays ambiguous or wrong matches. Recent
+(2025+) films with a compatible runtime resolve to the current release after the
+±10-minute rule (Minotaur → tt37118301, Hexed → tt38077943, Behemoth! → tt36415529);
+a single fuzzy candidate or a vote-dominant candidate whose known runtime is
+outside the ±5/±10 window becomes `needs_review`. Rows with `needs_review` or
+low confidence export null/empty scores, links and IMDb id, and no resolver
+poster; a cached resolver poster is ignored when its `imdb_id` differs from the
+accepted rating id, while a real venue poster remains allowed. Stale review rows
+are rechecked once via `match_version`.
+  given: ratings/posters caches and the built bundle
+  check: unit: `uv run python -m unittest tests.test_ratings tests.test_posters tests.test_export`; data: `scratch/audit_metadata.py` and `check_bundle.py --against-db`
+  status: passing (2026-12-27; fixture regressions and post-fix cache audit)
 
 ## 10. Decision log
 
@@ -2028,6 +2041,32 @@ persisting genre in localStorage (filters are in-memory by established conventio
 Consequences: AC-061, phase 23; `app.js` filter bar/state/tests and gallery/filter
 examples only. No bundle, schema, `export.py`, `buzz.py` or deployment change.
 
+### D-044 Metadata confidence and poster consistency (2026-12-27)
+
+Context: the Minotaur card showed the 2006 film and its cover because exact-title
+matching let an older vote leader outrank the 2026 runtime match; cached
+`needs_review` rows still carried scores and links into export, and poster
+`ratings-id` matches stayed visible after a rating changed.
+
+Decision: accept recent releases (2025+, at least 50 votes) when runtime is
+compatible; use a ±5 minute runtime window (±10 when either side is 2025+) and
+always mark a chosen candidate whose known runtime is outside the window
+`needs_review`. Stamp cached rows with `match_version` and recheck stale review
+rows once. Export only `confidence == "high"` rows that are not `needs_review`;
+suppress scores, URLs, IMDb id and resolver covers for hidden rows. Accept a
+resolver poster only when its `imdb_id` equals the accepted rating id; re-resolve
+stale `ratings-id` cache entries. Venue posters remain exempt.
+
+Rejected: a blanket cache refresh (expensive and misses the gate defect);
+showing a vote-dominant old film without a runtime check; rejecting all cached
+review rows forever (they need one recheck); hiding venue posters too (they are
+independent of ratings).
+
+Consequences: AC-062, phase 24; `ratings.py`, `export.py`, `posters.py`, `cli.py`,
+the three metadata test modules and cache data. No DB migration, bundle schema or
+UI change. Rollback restores `data/ratings.json` and `data/posters.json` from
+`scratch/backups/metadata-fix-2026-12-27/` and reverts the code/docs/tests.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2055,6 +2094,7 @@ examples only. No bundle, schema, `export.py`, `buzz.py` or deployment change.
 | 21 (complete 2026-12-27) | Dogfood fixes (D-039–D-041): venue-scoped day route + cinema showtimes links, route-owned header search, IMAX CTA delegation, lazy film-schedule groups with sibling film link, bounded numeral search fallback, near-error place/Clear invariant, not-found title/h1 focus | AC-019,022,025,030,039,042,043,044,047,049,053,057,058 green via `layout.py`, `film.py`, `search.py`, `search_history.py`, `states.py`, `features.py`; all unit/static checks pass; budgets hold | Revert `renderRail`/`parseRoute` cinema query, `syncSearchInput`, `#main` click delegate, lazy film schedule/sibling card changes, numeral fallback, near status helper and not-found early returns; no data or bundle change |
 | 22 (complete 2026-12-27) | Trending and stats routes (D-042): `#/trending` ranked/new/all-upcoming film cards, `#/stats` windowed session metrics and top lists, shared page nav below the header, hidden day chrome on both | AC-006,022,024,059,060 green via `layout.py`, `features.py`; manifest 27 components, tokens/contrast/static checks, export/budget/bundle gates and existing UI/unit suites pass | Revert D-042/AC-059/AC-060/phase 22, `app.js` parseRoute/render/syncNav/trending/stats helpers and exports, new CSS and `.rail[hidden]`, `index.html` page-nav/removed top-meta links, gallery sections/script, manifest entries and test additions; no data, bundle, schema, `buzz.py` or deployment change |
 | 23 (complete 2026-12-27) | Genre filter + expanded trending + availability cue (D-032, D-037, D-043): `#/trending` ranks up to 15 with pills top five; bundle trending `limit=15`; collapsed day-card availability names earliest scarce venue/time; genre select in filter bar | AC-051, AC-054, AC-059, AC-061 green via `tests/ui/layout.py`, `features.py`, `test_buzz.py`, `test_export.py`; bundle validates v5 ranks 1..15; budgets hold; full unit suite (210 tests, 1 skipped) and all 7 UI suites pass | Revert export trending limit/validator, `renderTrending`/`filmBadges` rank cap, `filmCard` venue cue and `genre` filter state/select/handler/tests; docs and gallery revert with them; no data/schema or deployment change |
+| 24 (complete 2026-12-27) | Metadata confidence and poster consistency (D-044): recent runtime tolerance; chosen-candidate runtime-mismatch review; stale review-row recheck; hidden-row export suppression; poster/rating IMDb-id consistency with venue exemption; cache repair and tests | AC-062 green via `tests.test_ratings`, `tests.test_posters`, `tests.test_export`, full unit suite (218 tests, 1 skipped), all 7 UI suites and metadata audit; bundle audit confirms corrected Minotaur/Hexed/Behemoth and no hidden scores or resolver posters | Revert `ratings.py`, `export.py`, `posters.py`, `cli.py`, the three metadata test modules and docs; restore `scratch/backups/metadata-fix-2026-12-27/` caches; no DB or bundle schema change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
