@@ -20,3 +20,9 @@ jobs:
           curl -sS -m 30 "$T/echo?do=oc2"; echo
           echo "--- test worker alarm2"
           curl -sS -m 45 "$T/alarm2?do=oc2"; echo
+          echo "--- flicks sessions"
+          curl -sS -m 45 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131" -H "is-ajax-call: yes" -D /tmp/fh "https://www.flicks.com.au/cinema/sessions/village-cinemas-crown/2026-12-28/" -o /tmp/fb
+          head -1 /tmp/fh; grep -iE "^(cf-ray|content-type|server):" /tmp/fh
+          echo "articles=$(grep -c 'class="timetable__article' /tmp/fb) bytes=$(wc -c < /tmp/fb)"
+          echo "--- flicks cinema page"
+          curl -sS -m 45 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131" -o /dev/null -w "status=%{http_code}\n" "https://www.flicks.com.au/cinema/village-cinemas-crown/"
