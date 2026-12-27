@@ -15,14 +15,20 @@ jobs:
         env:
           URL: ${{ vars.CINEMELB_EGRESS_URL }}
           KEY: ${{ secrets.CINEMELB_EGRESS_KEY }}
+          T: ${{ vars.CINEMELB_ALARM_TEST_URL }}
         run: |
           set +e
-          curl -sS -m 30 -D /tmp/h -o /tmp/b -w 'status=%{http_code} ip=%{remote_ip}\n' \
+          echo "--- plain via proxy"
+          curl -sS -m 30 -D /tmp/h -o /tmp/b -w 'status=%{http_code}\n' \
             -H "X-Egress-Key: $KEY" -H "Accept: application/json" \
             "$URL/village/api/algolia/sessions/hits?f.c=004"
-          grep -iE '^(x-egress|cf-ray|content-type|server):' /tmp/h
-          head -c 400 /tmp/b; echo
-          curl -sS -m 30 -D /tmp/h2 -o /tmp/b2 -w 'reading status=%{http_code}\n' \
-            -H "X-Egress-Key: $KEY" "$URL/reading/settings/1"
-          grep -iE '^(x-egress|cf-ray|content-type):' /tmp/h2
-          head -c 120 /tmp/b2; echo
+          grep -iE '^(x-egress|cf-ray|content-type):' /tmp/h
+          head -c 100 /tmp/b; echo
+          echo "--- test worker direct"
+          curl -sS -m 30 "$T/direct"; echo
+          echo "--- test worker spoof cf-connecting-ip"
+          curl -sS -m 30 "$T/direct?cf-connecting-ip=203.20.10.10"; echo
+          echo "--- test worker x-forwarded-for"
+          curl -sS -m 30 "$T/direct?x-forwarded-for=203.20.10.10"; echo
+          echo "--- test worker alarm"
+          curl -sS -m 50 "$T/alarm"; echo
