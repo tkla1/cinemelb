@@ -350,8 +350,10 @@
         "by-time",
         "grid",
         "nearest-present",
-        "cinema-sort-time",
-        "cinema-sort-distance"
+        "film-sort-soonest",
+        "film-sort-car",
+        "film-sort-pt",
+        "film-sort-near"
       ],
       "tokens": [
         "--panel",
@@ -364,9 +366,9 @@
         "--focus-ring"
       ],
       "a11y": {
-        "group": "Group sessions; Sort cinemas",
+        "group": "Group sessions",
         "pressed": "aria-pressed",
-        "select": "Sort films"
+        "select": "Sort films; Sort venues"
       },
       "examples": [
         "gallery/view-bar--day"

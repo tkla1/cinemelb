@@ -6,6 +6,7 @@ Run: uv run python tests/ui/features.py
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import Counter
 from datetime import date, datetime, time as dtime
@@ -15,6 +16,17 @@ from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 
 from harness import check, load_bundle, open_all_lazy, report, serve
+
+
+def format_prefixed_avail(tag: str) -> bool:
+    """Availability wording must name the format first (e.g. IMAX · ...)."""
+    fmt, sep, rest = tag.partition(" \u00b7 ")
+    if not fmt or not sep:
+        return False
+    return bool(re.match(
+        r"^(?:Limited seats left|Only \d+ seats? left|"
+        r"Only front-row seats left|Only accessible seats left)(?: \u00b7 |$)",
+        rest))
 
 
 def main() -> int:
@@ -261,8 +273,9 @@ def main() -> int:
             page.wait_for_selector(".films .film")
             tags = page.evaluate(
                 "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
-            check(any(t == "Limited seats" or t.startswith("Only ") for t in tags),
-                  f"availability badges render on sessions ({len(tags)} tags)")
+            check(any(format_prefixed_avail(t) for t in tags),
+                  f"availability badges name format before seat wording "
+                  f"({len(tags)} tags, sample {tags[:3]})")
 
             # Film page shows the same availability cue on a limited film.
             row = limited[0]
@@ -273,15 +286,18 @@ def main() -> int:
             page.wait_for_selector(".session-table")
             film_tags = page.evaluate(
                 "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
-            check(any(t == "Limited seats" or t.startswith("Only ") for t in film_tags),
-                  f"availability badges render on the film page ({len(film_tags)} tags)")
+            check(any(format_prefixed_avail(t) for t in film_tags),
+                  f"film page availability badges keep the format prefix "
+                  f"({len(film_tags)} tags, sample {film_tags[:3]})")
 
-            # Accessible-only sessions get their own wording (state code 4).
+            # Accessible-only sessions get their own wording (state code 4),
+            # with the format named so IMAX and non-IMAX sessions are distinct.
             # Patch one future session in the served bundle so the check is
             # independent of whether today's live data has such a session.
             check(bool(future_avail), "fixture: a future session has availability")
             row = future_avail[0]
             film_key = bundle["films"][row[1]][0]
+            access_fmt = formats[imax_fmt]
 
             def patch_bundle(route):
                 response = route.fetch()
@@ -290,6 +306,7 @@ def main() -> int:
                 data["availability"]["rows"].append([4, 2])
                 for candidate in data["screenings"]:
                     if candidate[:4] == row[:4]:
+                        candidate[4] = imax_fmt
                         candidate[9] = slot
                         break
                 route.fulfill(status=200, content_type="application/json",
@@ -302,9 +319,16 @@ def main() -> int:
             open_all_lazy(access_page)
             access_page.wait_for_selector(".session-table")
             access_tags = access_page.evaluate(
-                "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
-            check("Accessible seats only" in access_tags,
-                  f"accessible-only badge renders on the film page ({access_tags[:4]})")
+                "() => [...document.querySelectorAll('.st-avail.is-access')].map(e => ({"
+                " text: e.textContent.trim(),"
+                " fmt: e.querySelector('.st-avail-fmt')?.textContent.trim() || '',"
+                " imax: !!e.querySelector('.st-avail-fmt.is-imax'),"
+                " time: e.closest('.session')?.querySelector('.time')?.textContent.trim() || ''}))")
+            check(any(t["text"] == f"{access_fmt} \u00b7 Only accessible seats left"
+                      and t["fmt"] == access_fmt and t["imax"] and t["time"]
+                      for t in access_tags),
+                  f"accessible-only badge names IMAX and its session time "
+                  f"({access_tags[:4]})")
             access_page.close()
 
             # Collapsed scarcity cue names the exact venue/time it means:
@@ -321,12 +345,16 @@ def main() -> int:
             cin_a, cin_b = 0, 1
             check(bundle["cinemas"][cin_a][0] != bundle["cinemas"][cin_b][0],
                   "fixture: two distinct venue names for availability patch")
+            non_imax_fmt = next(i for i, f in enumerate(formats)
+                                if f and "imax" not in f.lower())
+            imax_label = formats[imax_fmt]
+            other_label = formats[non_imax_fmt]
             row_a = list(template)
-            row_a[0], row_a[2], row_a[3], row_a[6], row_a[9] = (
-                avail_day, 600, cin_a, 0, slot_a)
+            row_a[0], row_a[2], row_a[3], row_a[4], row_a[6], row_a[9] = (
+                avail_day, 600, cin_a, imax_fmt, 0, slot_a)
             row_b = list(template)
-            row_b[0], row_b[2], row_b[3], row_b[6], row_b[9] = (
-                avail_day, 900, cin_b, 0, slot_b)
+            row_b[0], row_b[2], row_b[3], row_b[4], row_b[6], row_b[9] = (
+                avail_day, 900, cin_b, non_imax_fmt, 0, slot_b)
 
             def patch_two_venues(route):
                 response = route.fetch()
@@ -347,10 +375,10 @@ def main() -> int:
             avail_page.wait_for_selector(card_sel)
             cue = avail_page.locator(card_sel + " .film-avail").inner_text()
             name_a, name_b = bundle["cinemas"][cin_a][0], bundle["cinemas"][cin_b][0]
-            check("Only 8 left" in cue and clock_text(600) in cue
-                  and name_a in cue and "Only 1 left" not in cue
-                  and name_b not in cue,
-                  f"collapsed cue names earliest scarce venue/time ({cue!r})")
+            check(f"{imax_label} \u00b7 Only 8 seats left" in cue
+                  and clock_text(600) in cue and name_a in cue
+                  and f"Only 1 seat left" not in cue and name_b not in cue,
+                  f"collapsed cue names format, earliest scarce venue/time ({cue!r})")
             avail_page.locator(card_sel + " summary").click()
             avail_page.wait_for_selector(card_sel + " .film-body .venue")
             venues = avail_page.locator(card_sel).evaluate(
@@ -359,20 +387,28 @@ def main() -> int:
                 " times: [...v.querySelectorAll('.session-table .time')]"
                 "   .map(t => t.textContent.trim()),"
                 " tags: [...v.querySelectorAll('.session-table .st-avail')]"
-                "   .map(t => t.textContent.trim())}))")
+                "   .map(t => ({text: t.textContent.trim(),"
+                "     fmt: t.querySelector('.st-avail-fmt')?.textContent.trim() || '',"
+                "     imax: !!t.querySelector('.st-avail-fmt.is-imax')}))}))")
             va = next((v for v in venues if name_a in v["name"]), None)
             vb = next((v for v in venues if name_b in v["name"]), None)
+            expected_a = (f"{imax_label} \u00b7 Only 8 seats left "
+                          f"\u00b7 3 premium seats left")
+            expected_b = (f"{other_label} \u00b7 Only 1 seat left "
+                          f"\u00b7 5 premium seats left")
             check(va is not None and clock_text(600) in va["times"]
-                  and "Only 8 left" in va["tags"][0]
-                  and "3 premium seats left" in va["tags"][0]
-                  and vb is not None and clock_text(900) in vb["times"]
-                  and "Only 1 left" in vb["tags"][0]
-                  and "5 premium seats left" in vb["tags"][0],
-                  f"expanded rows match per-venue and premium availability ({venues})")
+                  and len(va["tags"]) == 1 and va["tags"][0]["text"] == expected_a
+                  and va["tags"][0]["fmt"] == imax_label and va["tags"][0]["imax"],
+                  f"IMAX scarce row names IMAX and its session ({va})")
+            check(vb is not None and clock_text(900) in vb["times"]
+                  and len(vb["tags"]) == 1 and vb["tags"][0]["text"] == expected_b
+                  and vb["tags"][0]["fmt"] == other_label
+                  and not vb["tags"][0]["imax"],
+                  f"non-IMAX scarce row stays distinct from IMAX ({vb})")
             avail_page.close()
 
             # Premium seats can be visible even when ordinary seats are
-            # available (state 0): the IMAX badge appears on its own.
+            # available (state 0): the premium suffix still carries its format prefix.
             prem_row = future_avail[0]
             prem_film_key = bundle["films"][prem_row[1]][0]
 
@@ -396,7 +432,7 @@ def main() -> int:
             prem_page.wait_for_selector(".session-table")
             prem_tags = prem_page.evaluate(
                 "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
-            check("7 premium seats left" in prem_tags,
+            check(any("7 premium seats left" in t for t in prem_tags),
                   f"state 0 premium-only badge renders on the film page ({prem_tags[:4]})")
             prem_page.close()
 

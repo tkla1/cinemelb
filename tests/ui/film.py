@@ -5,6 +5,7 @@ Run: uv run python tests/ui/film.py
 
 from __future__ import annotations
 
+import math
 import re
 import sys
 from datetime import date
@@ -33,6 +34,18 @@ def to_km(text: str) -> float:
         return float(match.group(1))
     match = re.search(r"(\d+)\s*m\b", text)
     return float(match.group(1)) / 1000 if match else float("inf")
+
+
+def exact_km(lat: float, lon: float, place_lat: float = -37.8136,
+             place_lon: float = 144.9631) -> float:
+    """Match app.js haversineKm so leave-by ordering uses unrounded distances."""
+    radius = 6371.0088
+    p1, p2 = math.radians(place_lat), math.radians(lat)
+    dphi = math.radians(lat - place_lat)
+    dlam = math.radians(lon - place_lon)
+    a = (math.sin(dphi / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(dlam / 2) ** 2)
+    return 2 * radius * math.asin(math.sqrt(a))
 
 
 def main() -> int:
@@ -82,7 +95,9 @@ def main() -> int:
                 " count: document.querySelector('.section-head .count')?.textContent || '',"
                 " groups: [...document.querySelectorAll('[data-view-kind=\"film\"]')]"
                 "   .map(b => b.textContent.trim()),"
-                " sort: document.querySelectorAll('[data-cinema-sort]').length})")
+                " sort: [...document.querySelectorAll('#film-sort option')]"
+                "   .map(o => o.value),"
+                " selected: document.querySelector('#film-sort')?.value || ''})")
             check(hero["h1"] == film[1], f"hero heading is the film title ({hero['h1']!r})")
             check(hero["poster"], "hero renders the poster box")
             check(bool(hero["facts"]), f"hero lists facts ({hero['facts']!r})")
@@ -90,8 +105,9 @@ def main() -> int:
                   f"section count names sessions and days ({hero['count']!r})")
             check(hero["groups"] == ["Days", "Cinemas", "Times"],
                   f"film grouping offers three views ({hero['groups']})")
-            check(hero["sort"] == 0,
-                  "cinema sort is absent while no place is set")
+            check(hero["sort"] == ["soonest"] and hero["selected"] == "soonest",
+                  f"film sort defaults to Soonest and hides place modes without a place "
+                  f"({hero['sort']})")
 
             # Score chips open the source in a new, isolated tab.
             chips = page.evaluate(
@@ -206,14 +222,14 @@ def main() -> int:
             placed_metrics = placed.evaluate(
                 "() => ({scroll: document.documentElement.scrollWidth,"
                 " client: document.documentElement.clientWidth,"
-                " sorts: document.querySelectorAll('[data-cinema-sort]').length,"
+                " sorts: document.querySelectorAll('#film-sort option').length,"
                 " dists: document.querySelectorAll('.venue-dist').length,"
                 " row: document.querySelectorAll('.venue-link').length})")
             check(placed_metrics["scroll"] <= placed_metrics["client"] + 1,
                   f"320px with a place: the film page still does not scroll "
                   f"({placed_metrics['scroll']} <= {placed_metrics['client']})")
-            check(placed_metrics["sorts"] == 2 and placed_metrics["dists"] > 0,
-                  f"320px with a place: sort and distances render "
+            check(placed_metrics["sorts"] == 4 and placed_metrics["dists"] > 0,
+                  f"320px with a place: all four sorts and distances render "
                   f"({placed_metrics['sorts']} sorts, {placed_metrics['dists']} distances)")
             placed.close()
 
@@ -370,27 +386,34 @@ def main() -> int:
             sort_page.goto(base + "#/film/" + quote(film[0]), wait_until="networkidle")
             sort_page.wait_for_selector(".film-hero")
             open_all_lazy(sort_page)
-            sort_buttons = sort_page.evaluate(
-                "() => [...document.querySelectorAll('[data-cinema-sort]')]"
-                ".map(b => ({value: b.getAttribute('data-cinema-sort'),"
-                "  pressed: b.getAttribute('aria-pressed')}))")
-            check([b["value"] for b in sort_buttons] == ["time", "distance"],
-                  f"film page offers Time and Distance ({sort_buttons})")
-            check(sort_buttons and sort_buttons[0]["pressed"] == "true",
-                  "cinema sort defaults to time")
+            sort_control = sort_page.evaluate(
+                "() => ({options: [...document.querySelectorAll('#film-sort option')]"
+                "  .map(o => ({value: o.value, label: o.textContent.trim()})),"
+                "  value: document.querySelector('#film-sort')?.value || ''})")
+            check([o["value"] for o in sort_control["options"]] ==
+                  ["soonest", "car", "pt", "near"],
+                  f"film page offers schedule, travel and distance sorts ({sort_control})")
+            check(all(o["label"] for o in sort_control["options"]),
+                  "film sort options have labels")
+            check(sort_control["value"] == "soonest",
+                  "film sort defaults to Soonest")
 
-            def venues() -> list[dict[str, str]]:
+            def venues() -> list[dict[str, object]]:
                 return sort_page.evaluate(
-                    "() => { const blocks = [...document.querySelectorAll('.day-block')];"
+                    "() => { const S = window.CINEMELB.state;"
+                    " const blocks = [...document.querySelectorAll('.day-block')];"
                     " if (!blocks.length) return [];"
                     " let best = blocks[0], n = 0;"
                     " for (const b of blocks) {"
                     "  const c = b.querySelectorAll('.venue').length;"
                     "  if (c > n) { n = c; best = b; } }"
-                    " return [...best.querySelectorAll('.venue')].map(v => ({"
-                    "  name: v.querySelector('.venue-name')?.textContent.trim() || '',"
-                    "  first: v.querySelector('.session .time')?.textContent.trim() || '',"
-                    "  dist: v.querySelector('.venue-dist')?.textContent.trim() || ''})); }")
+                    " return [...best.querySelectorAll('.venue')].map(v => {"
+                    "  const name = v.querySelector('.venue-name')?.textContent.trim() || '';"
+                    "  const c = S.cinemas.find(row => row[0] === name);"
+                    "  return {name,"
+                    "   first: v.querySelector('.session .time')?.textContent.trim() || '',"
+                    "   dist: v.querySelector('.venue-dist')?.textContent.trim() || '',"
+                    "   lat: c ? c[6] : null, lon: c ? c[7] : null}; }); }")
 
             before = venues()
             check(len(before) >= 2,
@@ -413,27 +436,77 @@ def main() -> int:
             check(times == sorted(times),
                   f"venues default to next-session order ({[v['first'] for v in before]})")
 
-            sort_page.click('[data-cinema-sort="distance"]')
-            sort_page.wait_for_function(
-                "document.querySelector('[data-cinema-sort=\"distance\"]')"
-                ".getAttribute('aria-pressed') === 'true'")
-            open_all_lazy(sort_page)
-            after = venues()
-            distances = [to_km(v["dist"]) for v in after]
-            check(distances == sorted(distances),
-                  f"Distance reorders venues ({[v['dist'] for v in after]})")
+            def expected_leave(mode: str) -> list[str]:
+                rate, wait = (22, 0) if mode == "car" else (18, 5)
+                timed = []
+                for v in venues():
+                    minute = to_minute(str(v["first"]))
+                    km = exact_km(float(v["lat"]), float(v["lon"]))
+                    lead = max(1, math.floor(km / rate * 60 + 0.5)) + wait
+                    timed.append((minute - lead, minute, str(v["name"])))
+                return [row[2] for row in sorted(timed)]
 
+            mode_orders: dict[str, list[str]] = {}
+            for mode in ("car", "pt", "near", "soonest"):
+                sort_page.select_option("#film-sort", mode)
+                sort_page.wait_for_function(
+                    "m => window.CINEMELB.state.filmSort === m"
+                    " && document.querySelector('#film-sort')?.value === m",
+                    arg=mode)
+                open_all_lazy(sort_page)
+                current = venues()
+                mode_orders[mode] = [v["name"] for v in current]
+                stored = sort_page.evaluate(
+                    "() => localStorage.getItem('cinemelb-view') || ''")
+                check(f'"filmSort":"{mode}"' in stored,
+                      f"film sort {mode} is stored in cinemelb-view")
+                if mode == "near":
+                    distances = [to_km(v["dist"]) for v in current]
+                    check(distances == sorted(distances),
+                          f"Nearest orders venues by distance "
+                          f"({[v['dist'] for v in current]})")
+                elif mode in ("car", "pt"):
+                    check(mode_orders[mode] == expected_leave(mode),
+                          f"{mode} orders venues by leave-by time "
+                          f"({mode_orders[mode]} vs {expected_leave(mode)})")
+                elif mode == "soonest":
+                    times_now = [to_minute(v["first"]) for v in current]
+                    check(times_now == sorted(times_now),
+                          f"Soonest restores session-time order "
+                          f"({[v['first'] for v in current]})")
+
+            sort_page.select_option("#film-sort", "near")
+            sort_page.wait_for_function(
+                "() => window.CINEMELB.state.filmSort === 'near'")
             sort_page.reload(wait_until="networkidle")
             sort_page.wait_for_selector(".film-hero")
             persisted = sort_page.evaluate(
-                "() => ({pressed: document.querySelector("
-                "'[data-cinema-sort=\"distance\"]')?.getAttribute('aria-pressed') || '',"
+                "() => ({value: document.querySelector('#film-sort')?.value || '',"
+                " state: window.CINEMELB.state.filmSort,"
                 " view: localStorage.getItem('cinemelb-view') || ''})")
-            check(persisted["pressed"] == "true",
-                  "cinema sort survives a reload")
-            check('"cinemaSort":"distance"' in persisted["view"],
-                  "cinema sort is stored in cinemelb-view")
+            check(persisted["value"] == "near" and persisted["state"] == "near",
+                  "film sort survives a reload")
+            check('"filmSort":"near"' in persisted["view"],
+                  "film sort is stored in cinemelb-view")
             sort_page.close()
+
+            # Older saved views used cinemaSort time/distance.
+            legacy_page = browser.new_page(viewport={"width": 1280, "height": 800})
+            legacy_page.add_init_script(
+                "try {"
+                " localStorage.setItem('cinemelb-place', JSON.stringify("
+                "{name: 'Melbourne', lat: -37.8136, lon: 144.9631, source: 'gazetteer'}));"
+                " localStorage.setItem('cinemelb-view', JSON.stringify("
+                "{cinemaSort: 'distance'}));"
+                "} catch (e) {}")
+            legacy_page.goto(base + "#/film/" + quote(film[0]), wait_until="networkidle")
+            legacy_page.wait_for_selector(".film-hero")
+            legacy = legacy_page.evaluate(
+                "() => ({value: document.querySelector('#film-sort')?.value || '',"
+                " state: window.CINEMELB.state.filmSort})")
+            check(legacy["value"] == "near" and legacy["state"] == "near",
+                  f"legacy cinemaSort distance migrates to Nearest ({legacy})")
+            legacy_page.close()
 
             browser.close()
     finally:

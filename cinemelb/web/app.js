@@ -75,6 +75,14 @@
     ['title', 'Title A–Z'],
     ['near', 'Nearest']
   ];
+  // The film page orders venues for one film, so rating/title do not apply;
+  // its four modes mirror the day's schedule/travel choices.
+  var FILM_SORTS = [
+    ['soonest', 'Soonest'],
+    ['car', 'Soonest by car'],
+    ['pt', 'Soonest by PT'],
+    ['near', 'Nearest']
+  ];
   // Search results are ranked by match first; the other two are deliberate
   // re-orderings of the full result set.
   var SEARCH_SORTS = [
@@ -100,7 +108,7 @@
     filmGroup: 'day',    // film view: 'day' | 'cinema' | 'time'
     sort: 'soonest',    // day view: 'soonest' | 'car' | 'pt' | 'rating' | 'title' | 'near'
     sortSaved: false,   // has the user chosen a sort explicitly?
-    cinemaSort: 'time', // film view venues: 'time' | 'distance'
+    filmSort: 'soonest', // film view venues: 'soonest' | 'car' | 'pt' | 'near'
     layout: 'list',    // day view: 'list' | 'grid' (grid = poster tiles)
     searchSort: 'relevance',  // search view: 'relevance' | 'rating' | 'title'
     routeKey: '',      // last route, for moving focus only on navigation
@@ -477,7 +485,7 @@
     // Distance ordering and the drive-time filter are meaningless without a
     // place, and leaving either set would keep hiding or reordering sessions
     // behind a control that is no longer visible.
-    if (S.cinemaSort === 'distance') S.cinemaSort = 'time';
+    if (sortNeedsPlace(S.filmSort)) S.filmSort = 'soonest';
     S.filters.within = 0;
     try {
       localStorage.removeItem('cinemelb-place');
@@ -1315,26 +1323,25 @@
       html = '<div class="view-row">' + html + sortSelect() +
         (S.group === 'film' ? layoutToggle() : '') + '</div>';
     } else if (kind === 'film') {
-      // Venue order is its own axis on a film page: the default is the next
-      // session, and distance is only offered once there is a point to
-      // measure from.
-      html = '<div class="view-row">' + html + cinemaSortBar() + '</div>';
+      // Venue order is its own axis on a film page: soonest is the default,
+      // and the travel/distance modes appear once there is a place to use.
+      html = '<div class="view-row">' + html + filmSortSelect() + '</div>';
     }
     return html;
   }
 
-  function cinemaSortBar() {
-    if (!S.place) return '';
-    var current = S.cinemaSort === 'distance' ? 'distance' : 'time';
-    var html = '<div class="view-bar view-bar-sort" role="group" aria-label="Sort cinemas">';
-    html += '<button type="button" class="seg-btn' +
-      (current === 'time' ? ' is-on' : '') +
-      '" data-cinema-sort="time" aria-pressed="' + (current === 'time') + '">Time</button>';
-    html += '<button type="button" class="seg-btn' +
-      (current === 'distance' ? ' is-on' : '') +
-      '" data-cinema-sort="distance" aria-pressed="' + (current === 'distance') +
-      '">Distance</button>';
-    return html + '</div>';
+  function filmSortSelect() {
+    var mode = S.filmSort;
+    if (sortNeedsPlace(mode) && !S.place) mode = 'soonest';
+    var html = '<label class="sort-wrap"><span class="sort-label">Sort</span>' +
+      '<select id="film-sort" class="select select-sort" aria-label="Sort venues">';
+    for (var i = 0; i < FILM_SORTS.length; i++) {
+      var value = FILM_SORTS[i][0];
+      if (sortNeedsPlace(value) && !S.place) continue;
+      html += '<option value="' + value + '"' +
+        (value === mode ? ' selected' : '') + '>' + esc(FILM_SORTS[i][1]) + '</option>';
+    }
+    return html + '</select></label>';
   }
 
   function layoutToggle() {
@@ -2586,7 +2593,7 @@
     if (!scarce) scarce = limited;
     var scarceVenueHtml = scarce ? venueLinkHtml(S.cinemas[S.rowCinema[scarce.row]]) : '';
     var availLine = scarce
-      ? '<p class="film-avail">' + availabilityTag(scarce.av) +
+      ? '<p class="film-avail">' + availabilityTag(scarce.av, scarce.row) +
         '<span class="film-avail-time"> at ' + clock(S.rowMinute[scarce.row]) +
         (scarceVenueHtml ? ' \u00b7 ' + scarceVenueHtml : '') + '</span></p>'
       : '';
@@ -2914,6 +2921,34 @@
     return best;
   }
 
+  /* Order a film's venues by the chosen film-page sort: soonest session on
+     the absolute timeline, nearest, or soonest leave-by for car/PT. IMAX
+     filter lead-first still applies before the chosen mode. */
+  function orderFilmVenues(order, byVenue) {
+    var mode = S.filmSort;
+    if (sortNeedsPlace(mode) && !S.place) mode = 'soonest';
+    var lead = imaxLeadCinema();
+    order.sort(function (a, b) {
+      var leadCmp = leadFirst(lead, a, b);
+      if (leadCmp) return leadCmp;
+      var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
+      var tie = function () {
+        return firstSessionKey(byVenue.get(a)) - firstSessionKey(byVenue.get(b)) || byName;
+      };
+      if (mode === 'near') {
+        var da = kmTo(a), db = kmTo(b);
+        if (da != null || db != null) {
+          return (da == null ? Infinity : da) - (db == null ? Infinity : db) || tie();
+        }
+      }
+      if (mode === 'car' || mode === 'pt') {
+        return byLeave(byVenue.get(a), byVenue.get(b), mode, tie);
+      }
+      return tie();
+    });
+    return order;
+  }
+
   function venueBlocks(rows) {
     var byVenue = new Map();
     for (var i = 0; i < rows.length; i++) {
@@ -2922,22 +2957,7 @@
       if (!g) byVenue.set(c, g = []);
       g.push(rows[i]);
     }
-    var order = Array.from(byVenue.keys());
-    var mode = S.cinemaSort === 'distance' && S.place ? 'distance' : 'time';
-    var lead = imaxLeadCinema();
-    order.sort(function (a, b) {
-      var leadCmp = leadFirst(lead, a, b);
-      if (leadCmp) return leadCmp;
-      var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
-      if (mode === 'distance') {
-        var da = kmTo(a), db = kmTo(b);
-        if (da != null || db != null) {
-          return (da == null ? Infinity : da) - (db == null ? Infinity : db) ||
-            firstSessionKey(byVenue.get(a)) - firstSessionKey(byVenue.get(b)) || byName;
-        }
-      }
-      return firstSessionKey(byVenue.get(a)) - firstSessionKey(byVenue.get(b)) || byName;
-    });
+    var order = orderFilmVenues(Array.from(byVenue.keys()), byVenue);
 
     var html = '';
     for (var k = 0; k < order.length; k++) {
@@ -2959,6 +2979,19 @@
         '<div class="sessions">' + sessions(times) + '</div></div>';
     }
     return html;
+  }
+
+  /* Compact format label for availability cues and badges: the source format
+     when present (IMAX, IMAX 3D, 35mm, Vmax...), otherwise IMAX if a screen
+     names it, otherwise Standard. Makes every scarce-seat cue name its format. */
+  function sessionFormatText(r) {
+    var fmt = S.bundle.formats[S.rowFormat[r]] || '';
+    if (fmt) return fmt;
+    var notes = sessionNotes(r);
+    for (var i = 0; i < notes.length; i++) {
+      if (/\bimax\b/i.test(notes[i])) return 'IMAX';
+    }
+    return 'Standard';
   }
 
   /* Format, accessibility badges and screen name, deduplicated: sources repeat
@@ -3119,20 +3152,30 @@
   function availabilityText(av) {
     if (!av) return '';
     var text = '';
-    if (av[0] === 1) text = av[1] != null ? 'Only ' + av[1] + ' left' : 'Limited seats';
-    else if (av[0] === 2) text = 'Front rows only';
+    if (av[0] === 1) {
+      text = av[1] != null
+        ? 'Only ' + av[1] + ' seat' + (av[1] === 1 ? '' : 's') + ' left'
+        : 'Limited seats left';
+    } else if (av[0] === 2) text = 'Only front-row seats left';
     else if (av[0] === 3) text = 'Sold out';
-    else if (av[0] === 4) text = 'Accessible seats only';
+    else if (av[0] === 4) text = 'Only accessible seats left';
     var premium = av[0] === 3 ? '' : premiumSeatsText(av);
     if (!premium) return text;
     return text ? text + ' \u00b7 ' + premium : premium;
   }
 
-  function availabilityTag(av) {
+  function availabilityTag(av, row) {
     var text = availabilityText(av);
     if (!text) return '';
     var extra = av[0] === 2 ? ' is-front' : (av[0] === 4 ? ' is-access' : '');
-    return '<span class="st-avail' + extra + '">' + esc(text) + '</span>';
+    var fmt = row != null ? sessionFormatText(row) : '';
+    var prefix = '';
+    if (fmt) {
+      var imax = /\bimax\b/i.test(fmt);
+      prefix = '<span class="st-avail-fmt' + (imax ? ' is-imax' : '') + '">' +
+        esc(fmt) + '</span> \u00b7 ';
+    }
+    return '<span class="st-avail' + extra + '">' + prefix + esc(text) + '</span>';
   }
 
   function sessions(rows) {
@@ -3161,7 +3204,7 @@
           ', ' + esc(longDay(iso)) + '">Seat map</button>';
       }
       var availNote = !past && !sold && av && (av[0] !== 0 || premiumSeatsText(av))
-        ? availabilityTag(av) : '';
+        ? availabilityTag(av, r) : '';
       var cue;
       if (past) cue = '<span class="st-note">Past</span>';
       else if (sold) cue = '<span class="sold-tag">Sold out</span>';
@@ -3180,7 +3223,8 @@
           '" target="_blank" rel="noopener noreferrer" title="Buy tickets for ' +
           esc(clock(minute)) + ' at ' + esc(cinema[0]) + '" aria-label="Tickets for ' +
           esc(clock(minute)) + ' at ' + esc(cinema[0]) + ', ' + esc(longDay(iso)) +
-          (availNote ? ', ' + esc(availabilityText(av)) : '') + '">' +
+          (availNote ? ', ' + esc(sessionFormatText(r)) + ' \u00b7 ' +
+            esc(availabilityText(av)) : '') + '">' +
           '<span class="time">' + clock(minute) + '</span>' + cue + '</a>';
       } else {
         cell = '<span class="session' + (sold ? ' is-sold' : ' is-static') +
@@ -3449,22 +3493,7 @@
       if (!g) byCinema.set(c, g = []);
       g.push(rows[i]);
     }
-    var order = Array.from(byCinema.keys());
-    var mode = S.cinemaSort === 'distance' && S.place ? 'distance' : 'time';
-    var lead = imaxLeadCinema();
-    order.sort(function (a, b) {
-      var leadCmp = leadFirst(lead, a, b);
-      if (leadCmp) return leadCmp;
-      var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
-      if (mode === 'distance') {
-        var da = kmTo(a), db = kmTo(b);
-        if (da != null || db != null) {
-          return (da == null ? Infinity : da) - (db == null ? Infinity : db) ||
-            firstSessionKey(byCinema.get(a)) - firstSessionKey(byCinema.get(b)) || byName;
-        }
-      }
-      return firstSessionKey(byCinema.get(a)) - firstSessionKey(byCinema.get(b)) || byName;
-    });
+    var order = orderFilmVenues(Array.from(byCinema.keys()), byCinema);
 
     var singleCinema = order.length === 1;
     var html = '';
@@ -3908,10 +3937,23 @@
     } else if (id === 'search-sort') {
       S.searchSort = event.target.value;
       saveView();
+    } else if (id === 'film-sort') {
+      var value = event.target.value;
+      if (value !== 'soonest' && value !== 'car' && value !== 'pt' && value !== 'near') return;
+      if (sortNeedsPlace(value) && !S.place) return;
+      S.filmSort = value;
+      saveView();
     } else {
       return;
     }
     render();
+    if (id === 'film-sort') {
+      // The control is re-rendered, so put focus back on the select.
+      var next = document.getElementById('film-sort');
+      if (next) {
+        try { next.focus({ preventScroll: true }); } catch (e) { /* old browser */ }
+      }
+    }
   }
 
   function onLayout(event) {
@@ -3925,29 +3967,13 @@
     render();
   }
 
-  function onCinemaSort(event) {
-    var btn = event.target.closest('[data-cinema-sort]');
-    if (!btn) return;
-    var value = btn.getAttribute('data-cinema-sort');
-    if (value === 'distance' && !S.place) return;
-    S.cinemaSort = value === 'distance' ? 'distance' : 'time';
-    saveView();
-    render();
-    // The control is re-rendered, so put keyboard focus back on the choice
-    // instead of leaving it on the detached button.
-    var next = document.querySelector('[data-cinema-sort="' + S.cinemaSort + '"]');
-    if (next) {
-      try { next.focus({ preventScroll: true }); } catch (e) { /* old browser */ }
-    }
-  }
-
   function saveView() {
     try {
       localStorage.setItem('cinemelb-view',
         JSON.stringify({
           group: S.group,
           filmGroup: S.filmGroup,
-          cinemaSort: S.cinemaSort,
+          filmSort: S.filmSort,
           layout: S.layout,
           searchSort: S.searchSort
         }));
@@ -3990,8 +4016,13 @@
       if (savedView) {
         if (savedView.group) S.group = savedView.group;
         if (savedView.filmGroup) S.filmGroup = savedView.filmGroup;
-        if (savedView.cinemaSort === 'distance' || savedView.cinemaSort === 'time') {
-          S.cinemaSort = savedView.cinemaSort;
+        if (savedView.filmSort === 'soonest' || savedView.filmSort === 'car' ||
+            savedView.filmSort === 'pt' || savedView.filmSort === 'near') {
+          S.filmSort = savedView.filmSort;
+        } else if (savedView.cinemaSort === 'distance') {
+          S.filmSort = 'near';
+        } else if (savedView.cinemaSort === 'time') {
+          S.filmSort = 'soonest';
         }
         if (savedView.layout === 'grid' || savedView.layout === 'list') {
           S.layout = savedView.layout;
@@ -4006,7 +4037,7 @@
       }
     } catch (e) { /* private mode */ }
     if (!S.sortSaved && S.place) S.sort = 'near';
-    if (!S.place && S.cinemaSort === 'distance') S.cinemaSort = 'time';
+    if (!S.place && sortNeedsPlace(S.filmSort)) S.filmSort = 'soonest';
 
     var input = document.getElementById('q');
 
@@ -4080,7 +4111,6 @@
     document.getElementById('main').addEventListener('click', onView);
     document.getElementById('main').addEventListener('click', onSearchHistory);
     document.getElementById('main').addEventListener('click', onLayout);
-    document.getElementById('main').addEventListener('click', onCinemaSort);
     document.getElementById('main').addEventListener('click', onSeatMap);
     document.getElementById('main').addEventListener('change', onSort);
     // `toggle` does not bubble, so delegate in the capture phase.

@@ -1,7 +1,7 @@
 # Spec: cinemelb — static showtimes UI and design system
 
-Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-27
-Spec version: 9 | Supersedes: 8
+Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-28
+Spec version: 10 | Supersedes: 9
 
 This is the project's single authoritative spec for the web UI. `docs/plan-2026-11-26.md`
 is a historical feature plan (ratings/posters), not a rival spec. The skill default path
@@ -42,7 +42,7 @@ SPEC: this file (SPEC.md), version 9. It is the only UI spec.
 
 UI INVENTORY: 4 routes + shared chrome (header/search, day rail, filter bar, near bar,
   footer). Components exist as functions in app.js: renderRail, renderFilters, renderNear,
-  viewBar, sortSelect, layoutToggle, cinemaSortBar, startingSoon, filmCard, posterTile,
+  viewBar, sortSelect, layoutToggle, filmSortSelect, startingSoon, filmCard, posterTile,
   dayByFilmGrid, dayByCinema, cinemaCard, dayByTime, venueBlocks, venueActions, sessions
   (session table), scoreChips, renderFilm, renderSearch, renderSuggest. One CSS file; no
   per-component CSS; tokens now generated from tokens.json; components.json + gallery.html
@@ -222,7 +222,7 @@ Component set (all real, all in `app.js` today):
 | `day-rail` | stable | `renderRail` | 14 days, `aria-current="date"` |
 | `filter-bar` | stable | `renderFilters`, `onChip`, `onSelect` | chips + native selects |
 | `near-bar` | beta | `renderNear`, `requestLocation`, `setPlace` | 5 error paths incl. iOS in-app browser |
-| `view-bar` | stable | `viewBar`, `sortSelect`, `layoutToggle`, `cinemaSortBar` | grouping + sort + grid toggle + Time/Distance |
+| `view-bar` | stable | `viewBar`, `sortSelect`, `layoutToggle`, `filmSortSelect` | grouping + sort + grid toggle + film sort (Soonest / Soonest by car / Soonest by PT / Nearest) |
 | `starting-soon` | stable | `startingSoon` | today only; up to five catchable films in the next 120 min, ticket-link time, venue and distance |
 | `film-card` | stable | `filmCard` | `<details>` with a 36x54 cover, a relevant venue, up to three time pills on every width, arrow; time-section links carry `?time=` |
 | `poster-tile` | stable | `filmTile`, `posterTile` | one link per film; initials fallback |
@@ -528,12 +528,16 @@ After filter keeps that filter selected.
   check: dom: uv run python tests/ui/film.py  (time-scope and after-filter cases)
   status: passing (2026-11-26; scoped buckets verified with lazy shells)
 
-AC-043 [should] On a film page with a place set, venues sort by their next session by
-default; a Time/Distance segmented control switches the order and persists in
-`cinemelb-view`; Distance is absent while no place is set. Cinema venue headings/actions
-remain visible outside lazy disclosures and the order is unchanged.
-  check: dom: uv run python tests/ui/film.py  (cinema-sort case)
-  status: passing (2026-11-26; time/distance order, survives reload, visible cinema headers)
+AC-043 [should] Film-page venues sort by their next session by default through a
+**Sort** select offering **Soonest**, **Soonest by car**, **Soonest by PT**, and
+**Nearest**. The last three appear only once a place is set; travel modes order by
+leave-by time (session start minus estimated travel, tie-broken by next session) and
+Nearest orders by distance. The choice persists as `filmSort` in `cinemelb-view`;
+older `cinemaSort` values (`distance` → `near`, `time` → `soonest`) migrate. Cinema
+venue headings/actions remain visible outside lazy disclosures and the order is
+unchanged.
+  check: dom: uv run python tests/ui/film.py  (film sort case)
+  status: passing (2026-12-28; all four orders, reload persistence, legacy migration)
 
 AC-044 [must] Session times render as a table whose time cell is the single ticket link,
 its time is underlined, and the only visible ticket cue is a glyph (no "Tickets" text).
@@ -682,15 +686,19 @@ an IMAX venue can show 70mm film unless `film_70mm` is true.
 AC-054 [must] A session for a popular film or any upcoming IMAX session carries live
 ticket availability from `cinemelb/availability.py` (bundle `availability.rows`,
 each screening's slot index): `available` shows no badge, `limited` shows "Only N
-left", `front_only` shows "Front rows only" when a provider exposes a seat map,
-`sold_out` removes the ticket link and shows "Sold out", and `accessible_only`
-shows "Accessible seats only" when only wheelchair/companion spaces remain.
+seats left" (or "Limited seats left" without a count), `front_only` shows "Only
+front-row seats left" when a provider exposes a seat map, `sold_out` removes the
+ticket link and shows "Sold out", and `accessible_only` shows "Only accessible seats
+left" when only wheelchair/companion spaces remain. Every badge is prefixed with
+that session's format (`Standard` when none is listed; IMAX sessions always read
+`IMAX`) in `.st-avail-fmt` (`.is-imax` emphasis), so e.g. `IMAX · Only 3 seats left`
+or `LUX · Only accessible seats left` stays attached to the named screening and
+never reads as a generic count.
 Where a provider exposes seat types (Hoyts `typeId: wheelchair`, IMAX OCAPI
 seat layout `type: Wheelchair`/`Companion`), accessible seats are excluded from
 ordinary seat counts and never counted as general availability; Village's
 public index does not expose seat types.
-The collapsed day card shows a deterministic scarce cue: the earliest front-only/accessible-only session if any, otherwise the earliest chronologically sorted limited session (not the globally fewest seats across venues), and names that session's exact venue and time so it matches its expanded row, e.g. "Only 8 left at 19:30 · Cinema Nova". The badge appears on the day card for that chosen session, on every film-page session row, and is included
-in the ticket link's accessible name. Availability
+The collapsed day card shows a deterministic scarce cue: the earliest front-only/accessible-only session if any, otherwise the earliest chronologically sorted limited session (not the globally fewest seats across venues), and names that session's format, exact venue and time so it matches its expanded row, e.g. "IMAX · Only 8 seats left at 10am · Cinema Nova". The badge appears on the day card for that chosen session, on every film-page and cinema-page session row, and its format and wording are included in the ticket link's accessible name. Availability
 is refreshed for the next three days' popular films (at least two venues) and for
 every upcoming IMAX session, cached in `data/availability.json` (90-minute TTL;
 the same 90 minutes caps reuse after a failed fetch), and a failed or unknown
@@ -704,7 +712,7 @@ hourly workflow reuses the cached scrape state and deploys only when the canonic
   given: local build 2026-12-26 with 1,881 cached availability entries (all 289 upcoming IMAX sessions covered; 89 IMAX seat maps parsed with layout accessible seats)
   check: dom: uv run python tests/ui/features.py  (availability cases)
          unit: uv run python -m unittest tests.test_features
-  status: passing (2026-12-26; 5 accessible-only sessions = 4 Hoyts + 1 IMAX Dune 27 Dec 12:10; 1,881 entries; day/film badge counts time-dependent)
+  status: passing (2026-12-28; format-prefixed wording and IMAX accessible-only clarity verified; 5 accessible-only sessions = 4 Hoyts + 1 IMAX Dune 27 Dec 12:10; 1,881 entries; day/film badge counts time-dependent)
 ```
 ```
 
@@ -1251,8 +1259,9 @@ Decision:
 - Venue actions (directions, tickets, website, phone) are icon buttons with accessible
   names and tooltips. The street address is dropped from the repeated film-page venue
   blocks and kept only in the day-by-cinema card, where each venue appears once.
-- Film-page venues sort by next session by default; a Time/Distance segmented control
-  (Distance only when a place is set) reorders them and persists in `cinemelb-view`.
+- Film-page venues sort by next session by default; the sort control reorders them
+  and persists in `cinemelb-view`. (Its Time/Distance segment was replaced by the
+  place-aware Sort select in D-051.)
 
 Rejected: reusing only the `after` filter (a section has a lower and upper bound; "After 9pm"
 would leak later buckets into Evening); a separate scoped film page (breaks the film page's
@@ -1930,12 +1939,15 @@ provider fetches leave rows unknown and keep fresh prior entries; front rows are
 rows A/B and IMAX seatId rows 1–2. Bundle v5 appends each screening's availability slot
 as its 10th field (`-1` unknown) and carries `availability.rows` as `[state, remaining]`
 (state 4 stores the accessible-space count), optionally `[state, remaining, premium]`
-for IMAX OCAPI `areaCategorySummaries` `0000000002` (D-045). The UI shows "Only N left" / "Front rows
-only" / "Accessible seats only" on day cards and film-page sessions, and treats a
-sold-out availability result as sold out. The collapsed day-card cue selects the earliest
+for IMAX OCAPI `areaCategorySummaries` `0000000002` (D-045). The UI shows "Only N seats
+left" (or "Limited seats left" without a count) / "Only front-row seats left" / "Only
+accessible seats left", each prefixed by the session's format label (`Standard` fallback;
+IMAX always wins) per D-051, on day cards, film-page and cinema-page sessions, and treats
+a sold-out availability result as sold out. The collapsed day-card cue selects the earliest
 front-only/accessible-only session if any, otherwise the earliest limited session in
 chronological row order (never the globally smallest remaining count across venues), and
-names that session's exact venue and time so it matches the expanded row for that venue.
+names that session's format, exact venue and time so it matches the expanded row for that
+venue.
 
 Rejected:
 - Any-provider scraping hourly: most venues use ticketing widgets with no stable seat
@@ -2263,6 +2275,42 @@ Consequences: AC-066; `cinemelb/web/app.js` (`venueLinkHtml`, `filmCard`, `metaL
 `safeHref`), `cinemelb/web/app.css`, `tests/ui/search.py`, `tests/ui/layout.py`, SPEC;
 no bundle, data, schema or deployment change.
 
+### D-051 Film-page sort control and format-prefixed availability cues (2026-12-28)
+
+Context: the film page only offered the old Time/Distance segment built for a single
+distance era, while the day view already had car, PT and nearest sorts; and seat cues
+such as "Only accessible seats left" or "Only 3 seats left" did not say which session
+format (or whether IMAX) they belonged to, so users comparing a standard and an IMAX
+screening could confuse them.
+
+Decision: replace `cinemaSortBar` with a Sort select on the film page offering
+**Soonest**, **Soonest by car**, **Soonest by PT**, and **Nearest** (`filmSortSelect`
+in `viewBar('film')`). Car/PT/Nearest appear only when a place is set; travel modes sort
+by leave-by time (`minutesUntil - travelLead`, tie-broken by next session then venue
+name) and Nearest by exact distance. The choice persists as `filmSort` in
+`cinemelb-view`; legacy `cinemaSort` (`distance` → `near`, `time` → `soonest`) migrates
+on boot. In `availabilityText` the wording is now "Only N seats left" / "Limited seats
+left" / "Only front-row seats left" / "Only accessible seats left" / "Sold out" (premium
+suffix unchanged). `availabilityTag(av, row)` prefixes the cue with
+`sessionFormatText(row)` — the row's format, `Standard` when none, and `IMAX` whenever
+the row's notes mention IMAX — in `.st-avail-fmt` (`.is-imax` emphasis). This covers
+expanded session rows (day, film and cinema pages), the ticket link's accessible name
+and the collapsed day-card scarce cue; the scarce cue keeps the single earliest matching
+scarcity and now names format, venue and time together.
+
+Rejected: keeping a second cinema-only sort model (diverges from the day view's travel
+logic and tests); showing car/PT/nearest options without a place (they cannot compute
+leave times); putting format only in the expanded row footer (the collapsed cue and
+accessible name must agree with the row); renaming arrival times instead of rewording
+the badge (users need the seat state and format at the glance point, not an arrival
+calculation).
+
+Consequences: AC-043 and AC-054 updated; `cinemelb/web/app.js`, `app.css` (removed dead
+`.view-bar-sort` rules, wrap/format styles), `components.json` view-bar states,
+`tests/ui/film.py`, `tests/ui/features.py`, SPEC/docs updated; no bundle or data schema
+change. Revert: restore `cinemaSortBar` and old badge strings; remove `.st-avail-fmt`
+styles and test cases.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2294,6 +2342,7 @@ no bundle, data, schema or deployment change.
 | 25 (pending 2026-12-27) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
 | 26 (complete 2026-12-28) | Cinema suggestions and venue page (D-047): top-bar cinema options, `#/cinema/<venue>[/<iso>]` venue page, rail day switching, venue-page links from index/search | AC-065 green via `tests/ui/search.py` (cinema suggestion, venue page, rail day switch) and `tests/ui/layout.py`; full checks pass | Revert `renderCinema`/`openCinema` route, `.sug-cinema`, gallery section/script and manifest entry, CSS block and AC-063/065 wording; restore `cinemaRow` href to `#/day/<today ISO>?cinema=`; no bundle/data change |
 | 27 (complete 2026-12-28) | Linked cinema names everywhere (D-048): `venueLinkHtml` on day cards, expanded venues, day-by-cinema headings, scoped banner, film page, stats, Starting soon and IMAX guide; `safeHref` cinema hashes | AC-066 green via `tests/ui/search.py` and `tests/ui/layout.py`; full checks pass | Revert `venueLinkHtml` call sites and `.venue-name-link` CSS; no bundle, data or route change |
+| 30 (complete 2026-12-28) | Film-page Sort select (Soonest / Soonest by car / Soonest by PT / Nearest, place-gated, `filmSort` persisted with legacy migration) and format-prefixed availability wording (`IMAX · Only accessible seats left`, distinct venue/time/format on collapsed cues) (D-051) | AC-043, AC-054 green via `tests/ui/film.py` and `tests/ui/features.py`; state/layout/search/alias suites pass | Revert `filmSortSelect`, `orderFilmVenues`, `sessionFormatText`, `.st-avail-fmt` CSS and updated tests/docs; bundle unchanged |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

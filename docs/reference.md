@@ -206,7 +206,11 @@ remaining seats but cannot split accessible or front-only. IMAX OCAPI
 `0000000002`); those counts are carried as an optional third field on
 `availability.rows` (`[state, remaining, premium]`) and rendered as
 "N premium seats left" alongside or instead of the ordinary badge (never on sold
-out). Rows from older caches or providers without Premium info stay two-field.
+out). In the UI every availability badge is prefixed with the session's own format
+label (`Standard` fallback; IMAX always wins), so `Only accessible seats left` and
+limited-seat cues stay attached to a named screening instead of reading as a
+generic count. Rows from older caches or providers without Premium info stay
+two-field.
 IMAX OCAPI calls are paced at 1.5 seconds and back off on 429
 because the host allows roughly 50 requests per rolling minute. Cache entries
 expire after 90 minutes; the same 90-minute TTL caps reuse after a failed fetch.

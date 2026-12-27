@@ -303,8 +303,6 @@ a:hover { color: var(--accent); }
 .view-row .view-bar {
   width: auto; flex: 1 1 240px; max-width: none; margin: 0;
 }
-.view-row .view-bar-sort { flex: 0 0 auto; width: auto; max-width: none; }
-.view-bar-sort .seg-btn { flex: 0 0 auto; padding: 0 12px; }
 .sort-wrap { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .sort-label {
   font-size: 11px; font-weight: 620; text-transform: uppercase;
@@ -923,7 +921,7 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 .st-notes { font-size: 12px; color: var(--text-3); line-height: 1.35; }
 
 .session {
-  display: inline-flex; align-items: baseline; gap: 6px;
+  display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
   padding: 3px 8px;
   border: 1px solid var(--line); border-radius: 7px;
   background: var(--card); color: var(--text);
@@ -960,8 +958,10 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 }
 .st-avail {
   font-size: 10px; font-weight: 620; letter-spacing: .03em;
-  color: var(--accent-2); white-space: nowrap;
+  color: var(--accent-2); white-space: normal;
 }
+.st-avail-fmt { color: var(--text-2); }
+.st-avail-fmt.is-imax { color: var(--accent-2); font-weight: 750; }
 .st-avail.is-front,
 .st-avail.is-access { color: var(--warn); }
 .film-avail {

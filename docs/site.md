@@ -123,8 +123,10 @@ preference, so it is remembered in `localStorage` and survives a reload. Opening
 a film from a day's time section carries that section into the page
 (`#/film/<key>?time=late-night`): only those times are listed, the heading names
 the section, and **Show all times** clears the range. Venues default to
-next-session order; once a place is set, a **Time / Distance** control reorders
-them and is remembered with the other view preferences.
+next-session order. Once a place is set, a **Sort** menu adds **Soonest by car**,
+**Soonest by PT** and **Nearest**, reorders venues by leave-by time or distance,
+and is remembered as `filmSort` with the other view preferences. Without a place
+the menu offers only **Soonest**.
 
 The time-of-day sections collapse: click a heading to fold that part of the day
 away, which makes "what is on after work" readable without scrolling past the
@@ -179,12 +181,17 @@ sessions starting sooner than the drive to the venue plus 20 minutes, not a flat
 20 minutes. Filters are in memory only; grouping and sort are persisted.
 
 **Ticket availability.** Popular films and IMAX sessions carry live seat cues in
-the bundle. IMAX sessions also call out how many Premium seats remain (for
-example `1 premium seat left`), alongside the ordinary badge and never on a sold
-out show. A collapsed day card names the earliest scarce session's exact venue
-and time (earliest front-only/accessible-only, otherwise earliest limited), so its
-badge matches that venue's expanded session row instead of showing the globally
-fewest seats at a different screening.
+the bundle. Every badge is prefixed with that session's format (or `Standard` when
+no format is listed; IMAX sessions always read `IMAX`), for example
+`IMAX · Only 3 seats left`, `LUX · Only 1 seat left` or
+`IMAX · Only accessible seats left`. The wording is specific: `Only N seats left`
+(or `Limited seats left` when the exact count is unknown), `Only front-row seats
+left`, `Only accessible seats left`, and `Sold out`; IMAX sessions also call out how
+many Premium seats remain (`1 premium seat left`), alongside the ordinary badge and
+never on a sold out show. A collapsed day card names the earliest scarce session's
+format, exact venue and time (earliest front-only/accessible-only, otherwise earliest
+limited), so its badge matches that venue's expanded session row instead of showing
+the globally fewest seats or crossing formats at a different screening.
 
 ## Location and travel time
 
