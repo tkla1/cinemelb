@@ -43,6 +43,14 @@ with a pinned wrangler to the Pages project, and polls
 `--dry-run` stops after the checks. The data refresh above remains a manual
 pre-step because it needs network and the ratings/posters rights.
 
+To publish a code change from GitHub Actions without refreshing data, dispatch
+**Deploy site** (`.github/workflows/deploy.yml`). It restores the latest scheduled
+scrape state and availability cache read-only (failing clearly if no state cache
+exists), re-exports the site, runs the T1 checks, uploads `dist`, deploys with
+pinned Wrangler and verifies the live asset hashes. It never runs `cinemelb
+refresh` or `cinemelb availability`; those stay in the scheduled periodic
+workflows.
+
 `_headers` gives the hashed assets a one-year immutable cache and the bundle
 five minutes with revalidation. A `404.html` is deliberately absent: Cloudflare
 Pages answers unknown paths with `index.html`, and the app checks the data

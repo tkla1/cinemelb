@@ -43,6 +43,14 @@ for each, and expose a tool that answers:
   `CINEMELB_EGRESS_URL` (production variable) and `CINEMELB_EGRESS_KEY`
   (production secret, fetch steps only) are set. Local runs without them go
   direct.
+- `.github/workflows/deploy.yml` (manual dispatch, D-046) rebuilds and deploys
+  code from the latest cached scrape state: it restores the seven-path state cache
+  and availability cache read-only, fails if `data/cinemelb.sqlite3` is absent,
+  exports and runs the T1 checks, then deploys with pinned Wrangler 4.166.0 and
+  checks live hashes. It never runs `cinemelb refresh`, `cinemelb availability`,
+  the coverage gate or `refresh-status.json` and saves no cache; periodic data
+  refresh stays in `refresh.yml` and `availability.yml`, sharing `refresh`
+  concurrency.
 - `availability.yml` restores the same seven-path state cache as `refresh.yml`
   (actions/cache versions keys by the path list, so a shorter list never
   matched), and its deploy job runs only when the build restored state

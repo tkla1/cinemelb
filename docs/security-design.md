@@ -174,14 +174,19 @@ workflow expressions. Availability seat counts are integers from known ticket ho
 malformed response counts as unknown and never changes a ticket link.
 
 **Workflow trust.** GitHub Actions runs repository code on hosted `ubuntu-latest`
-runners. `refresh.yml` and `availability.yml` start from `permissions: {}`, grant
+runners. `refresh.yml`, `availability.yml` and `deploy.yml` start from
+`permissions: {}`, grant
 `contents: read` to build/deploy jobs and `contents: write` only to `record`; they use the
 `refresh` `concurrency` group so only one refresh-class run mutates caches/deploys, and
 pin every external action to a full commit SHA. The Cloudflare API token and account id
 are step-scoped secrets mapped only on the deploy step — not exported to scrape, test or
-record steps. Third-party scanners (`gitleaks`, `ruff`) are version-pinned release
-binaries/wheels, installed outside the app venv. `GITHUB_OUTPUT` is written only with
-fixed keys and computed/escaped values; no untrusted page text reaches it.
+record steps. `deploy.yml` is manual `workflow_dispatch` only: it restores cached state
+read-only, fails when `data/cinemelb.sqlite3` is absent, exports and runs the T1 checks
+before its deploy job; it never runs `cinemelb refresh` or `cinemelb availability`,
+coverage gates or status/cache writes. Third-party scanners (`gitleaks`, `ruff`) are
+version-pinned release binaries/wheels, installed outside the app venv. `GITHUB_OUTPUT`
+is written only with fixed keys and computed/escaped values; no untrusted page text
+reaches it.
 
 **Egress proxy (2026-12-27).** To reach Reading, which 403s non-Australian IPs,
 `cinemelb/http.py` rewrites that host through `egress/` (`cinemelb-egress`, a
@@ -202,11 +207,16 @@ robots-allowed path), which carries no user data and needs no new secret.
 newest-first restore keys, and are restored only by the same-repository workflows. The hourly availability workflow restores
 the refresh state with an exact restore key and restores/updates only
 `data/availability.json`; it never writes `data/refresh-status.json` or the refresh state
-cache. Caches can speed a rebuild but cannot bypass the bundle validation, security gate,
-budget check or unit suite — every deploy job depends on them.
+cache. `deploy.yml` restores both caches read-only and never saves a cache; it fails
+without a cached scrape database, and its deploy job still requires its build job's
+T1 checks. Caches can speed a rebuild but cannot bypass the bundle validation,
+security gate, budget check or unit suite — every deploy job depends on them.
 
 **Deploy integrity.** Deploys go through pinned Wrangler 4.166.0 only from `main` and only
-after the security gate, `check_bundle.py`, budget and unit checks pass. The hourly job
+after the security gate, `check_bundle.py`, budget and unit checks pass. The deploy-only
+`.github/workflows/deploy.yml` publishes code from cached scrape state without running
+`refresh` or `availability`, and uses the same pinned Wrangler and production-scoped
+Cloudflare secrets; both deploy paths run `scripts/check_live.py`. The hourly job
 runs `scripts/check_noop.py` (canonical bundle minus top-level `generated`) and skips the
 deploy when nothing changed; after a deploy, `scripts/check_live.py` verifies the live
 hashed assets before the job succeeds. A failed coverage gate (an active venue not

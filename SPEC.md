@@ -2124,6 +2124,44 @@ Consequences: AC-054, AC-063, AC-064, phase 25; `cinemelb/availability.py`,
 token, database schema or adapter; `premium_remaining` is optional and ignored by older
 bundles.
 
+### D-046 Deploy-only workflow on cached scrape state (2026-12-27)
+
+Context: `refresh.yml` and `availability.yml` each publish a bundle built from a
+live scrape/availability pass. Local `scripts/release.py` is already deploy-only,
+but CI code releases had no workflow that rebuilt and published without scraping
+sessions, checking ticket availability, running the coverage gate or writing
+refresh status. The user asked that session and ticket-availability checks run
+only as periodic jobs, not on every deploy.
+
+Decision: add `.github/workflows/deploy.yml`, manual `workflow_dispatch` only
+(optional `dry_run`), sharing concurrency group `refresh`. Its `build` job
+restores the seven-path `cinemelb-state-v2` state cache and the
+`cinemelb-avail-v1` cache read-only with `actions/cache/restore`, fails if
+`data/cinemelb.sqlite3` is absent, runs `uv run python -m cinemelb export --out
+dist`, then the T1 checks (node syntax, token coverage/literals/motion, contrast,
+manifest, `check_bundle --titles --against-db`, budget, `security_gate` with
+step-scoped `OMDB_API_KEY`, unit tests) and uploads `dist`. Its `deploy` job
+downloads that artifact, uses pinned Wrangler 4.166.0 with production-scoped
+Cloudflare secrets on the deploy step only, and runs `scripts/check_live.py`.
+`deploy.yml` never invokes `cinemelb refresh` or `cinemelb availability`, the
+coverage gate, `refresh_status.py` or cache save. `refresh.yml` (daily/Fri-Sat)
+and `availability.yml` (hourly, `check_noop.py` skip) remain the periodic data
+jobs with their existing publishing behavior.
+
+Rejected: adding a skip-data input to `refresh.yml` (still couples code deploys
+to the refresh workflow and its state); calling a shared build from the scheduled
+workflow (a manual code deploy still needs a workflow); relying only on local
+`scripts/release.py` (reruns all 7 UI suites and needs local tools; CI deploy
+needs cached state); adding a no-op skip to `deploy.yml` (asset-only changes can
+differ while the canonical bundle is unchanged).
+
+Consequences: a code deploy verifies and publishes from the latest cached state
+without scraping or checking tickets; missing state fails explicitly, while data
+freshness stays with the scheduled workflows. Tests in `tests/test_ci.py` assert
+the deploy-only contract, cache paths and step-scoped secrets. Rollback deletes
+`deploy.yml` and its docs/tests; `refresh.yml` and `availability.yml` stay
+unchanged.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
