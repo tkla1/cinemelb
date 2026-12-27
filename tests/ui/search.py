@@ -161,12 +161,89 @@ def main() -> int:
                 " names: [...document.querySelectorAll('.search-cinemas .cine-name')]"
                 "   .map(e => e.textContent.trim()),"
                 " count: document.querySelector('.search-head .count')?.textContent || '',"
+                " gap: (() => { const link = document.querySelector('.search-cinemas .cine-link');"
+                "   const brand = link?.querySelector('.vn-brand')?.getBoundingClientRect();"
+                "   const branch = link?.querySelector('.vn-branch')?.getBoundingClientRect();"
+                "   return brand && branch ? Math.round((branch.left - brand.right) * 10) / 10 : -1; })(),"
                 " list: document.querySelector('.search-cinemas ul.cine-list')?.tagName || ''})")
             check(cinema_name in cinema["names"], f"cinema name search lists the venue ({cinema['names']})")
+            check(cinema["gap"] >= 1,
+                  f"chain and branch keep a visible gap in search rows ({cinema['gap']}px)")
             check("cinema" in cinema["count"] and "film" in cinema["count"],
                   f"search count includes cinemas ({cinema['count']!r})")
             check(cinema["list"] == "UL" and "Cinemas" in cinema["h2"],
                   "cinema results use the cinema list group")
+
+            # Cinema suggestion in the top bar: submitting a venue opens its
+            # own page; the day rail then switches days inside that venue.
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".film, .tile")
+            page.fill("#q", cinema_name)
+            page.wait_for_selector("#suggest:not([hidden]) .sug[data-cinema]")
+            sug = page.evaluate(
+                "() => [...document.querySelectorAll('#suggest .sug[data-cinema]')]"
+                ".map(el => ({cinema: el.getAttribute('data-cinema'),"
+                " role: el.getAttribute('role'), text: el.textContent.trim()}))")
+            check(any(s["cinema"] == cinema_name for s in sug) and
+                  all(s["role"] == "option" for s in sug),
+                  f"cinema name in the top bar suggests the venue ({sug})")
+            page.press("#q", "ArrowDown")
+            page.press("#q", "Enter")
+            page.wait_for_function("location.hash.startsWith('#/cinema/')")
+            page.wait_for_selector(".cinema-hero h1")
+            opened = page.evaluate(
+                "() => ({hash: location.hash,"
+                " h1: document.querySelector('.cinema-hero h1')?.textContent.trim() || '',"
+                " back: document.querySelector('.cinema-back')?.textContent.trim() || '',"
+                " day: document.querySelector('#cinema-day-head')?.textContent.trim() || '',"
+                " rail: [...document.querySelectorAll('#rail a.rail-day')]"
+                "   .map(a => a.getAttribute('href')),"
+                " active: document.querySelector('#rail a.rail-day.is-active')"
+                "   ?.getAttribute('href') || ''})")
+            check(opened["hash"] == "#/cinema/" + quote(cinema_name, safe="") and
+                  opened["h1"] == cinema_name and bool(opened["back"]),
+                  f"cinema suggestion opens the venue page ({opened['hash']}, {opened['h1']!r})")
+            check(bool(opened["day"]) and len(opened["rail"]) >= 2 and
+                  all(h.startswith("#/cinema/") for h in opened["rail"]) and
+                  opened["active"].startswith("#/cinema/"),
+                  f"the venue page keeps its own day rail ({len(opened['rail'])} days)")
+            other = next((h for h in opened["rail"] if h != opened["active"]), "")
+            if other:
+                before = opened["day"]
+                page.click(f'#rail a.rail-day[href="{other}"]')
+                page.wait_for_selector(
+                    f'#rail a.rail-day[href="{other}"][aria-current="date"] + .x, '
+                    f'#rail a.rail-day[href="{other}"][aria-current="date"]')
+                after = page.evaluate(
+                    "() => ({h1: document.querySelector('.cinema-hero h1')?.textContent.trim() || '',"
+                    " day: document.querySelector('#cinema-day-head')?.textContent.trim() || ''})")
+                check(after["h1"] == cinema_name and after["day"] != before,
+                      f"a rail day switches the venue's sessions ({before!r} -> {after['day']!r})")
+
+            # A chain query that no film matches still offers the full cinema
+            # list instead of stopping at the two quick venue rows.
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".film, .tile")
+            page.fill("#q", "hoyts")
+            page.wait_for_selector("#suggest:not([hidden]) .sug[data-cinema]")
+            chain = page.evaluate(
+                "() => ({cinemas: document.querySelectorAll('#suggest .sug-cinema').length,"
+                " all: document.querySelector('#suggest .sug-all')?.textContent.trim() || '',"
+                " data: document.querySelector('#suggest .sug-all')?.getAttribute('data-search-all') || ''})")
+            check(chain["cinemas"] == 2 and chain["all"].startswith("See all 12 cinemas") and
+                  chain["data"] == "hoyts",
+                  f"cinema-only chain query offers See all cinemas ({chain})")
+            page.click("#suggest .sug-all")
+            page.wait_for_function("location.hash === '#/search/hoyts'")
+            page.wait_for_selector(".search-cinemas .cine-link")
+            listed = page.evaluate(
+                "() => ({rows: document.querySelectorAll('.search-cinemas .cine-link').length,"
+                " gaps: [...document.querySelectorAll('.search-cinemas .cine-link')].map(link => {"
+                "   const brand = link.querySelector('.vn-brand')?.getBoundingClientRect();"
+                "   const branch = link.querySelector('.vn-branch')?.getBoundingClientRect();"
+                "   return brand && branch ? branch.left - brand.right : -1; })})")
+            check(listed["rows"] == 12 and all(g >= 1 for g in listed["gaps"]),
+                  f"See all lists every matching cinema with spaced chain names ({listed['rows']} rows, gaps {listed['gaps'][:3]})")
 
             browser.close()
     finally:

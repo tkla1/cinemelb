@@ -189,6 +189,11 @@ a:hover { color: var(--accent); }
   background: var(--bg-2); border: 1px solid var(--line);
 }
 .sug-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sug-thumb-cinema {
+  display: grid; place-items: center;
+  color: var(--accent);
+}
+.sug-thumb-cinema svg { width: 18px; height: 18px; }
 .sug-body { display: block; min-width: 0; }
 .sug-title {
   display: block; font-size: 14px; font-weight: 560; line-height: 1.3;
@@ -791,7 +796,7 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 .cine-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .cine-name { margin: 0; font-size: 13.5px; font-weight: 620; }
 .cine-link {
-  display: inline-flex; align-items: center; min-height: 24px;
+  display: inline-flex; align-items: center; gap: .25em; min-height: 24px;
   color: inherit; text-decoration: none;
 }
 .cine-link:hover { color: var(--accent-2); text-decoration: underline; }
@@ -807,6 +812,48 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 }
 .cine-next {
   margin: 6px 0 0; font-size: 11.5px; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------- cinema page */
+/* One venue's own page: its details first, then the films it screens on the
+   chosen day. Each film keeps the full session table, scoped to this venue. */
+.cinema-hero { margin: 0 0 16px; }
+.cinema-back {
+  display: inline-flex; align-items: center; min-height: 24px;
+  font-size: 12.5px; color: var(--text-3); text-decoration: none;
+}
+.cinema-back:hover { color: var(--accent-2); text-decoration: underline; }
+.cinema-title-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 4px 0 6px;
+}
+.cinema-title-row h1 {
+  margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.cinema-chain { display: inline-flex; align-items: center; color: var(--text-2); }
+.cinema-hero .venue-meta { margin: 0 0 4px; font-size: 12px; }
+.cinema-hero .venue-links { margin-left: 0; }
+.cinema-near { margin: 2px 0 0; font-size: 12px; color: var(--text-3); }
+.cinema-day-head { margin: 0 0 10px; }
+.cinema-day-head h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.cinema-film {
+  padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card);
+}
+.cinema-film-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.cinema-film-poster { flex: 0 0 auto; display: block; text-decoration: none; }
+.cinema-film-poster .poster { width: 50px; height: 75px; }
+.cinema-film-main { flex: 1 1 auto; min-width: 0; }
+.cinema-film-title-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cinema-film-title { margin: 0; font-size: 14px; font-weight: 620; line-height: 1.3; }
+.cinema-film-title a { color: var(--text); text-decoration: none; }
+.cinema-film-title a:hover { color: var(--accent-2); text-decoration: underline; }
+.cinema-film-main .film-meta { margin-top: 2px; max-height: none; overflow: visible; }
+.cinema-film-count {
+  margin: 4px 0 0; font-size: 11.5px; color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -914,6 +961,73 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 }
 .film-avail .st-avail { font-size: 11px; }
 .film-avail-time { color: var(--text-2); }
+
+/* Seat maps open inline under the session row. The grid is one labelled image
+   (so 250 seats add no tab stops); each seat's title names row, type and state. */
+.st-map-btn {
+  display: inline-flex; align-items: center; min-height: 26px;
+  margin: 2px 0 0 2px; padding: 3px 12px;
+  border: 1px solid var(--line-2); border-radius: 999px;
+  background: var(--bg-2); color: var(--text-2);
+  font: inherit; font-size: 11px; font-weight: 620; line-height: 1.2;
+  letter-spacing: .03em; cursor: pointer;
+}
+.st-map-btn:hover { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
+.st-map-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-2); }
+.st-map-row[hidden], .seat-map[hidden] { display: none; }
+.session-table tbody tr.st-map-row td {
+  padding: 8px 8px 12px; background: var(--bg-2);
+}
+.session-table tbody tr.st-map-row:hover td { background: var(--bg-2); }
+.seat-map { font-size: 11px; color: var(--text-3); }
+.seat-map-counts {
+  margin: 0 0 8px; color: var(--text-2);
+  font-size: 11px; font-weight: 600; line-height: 1.35;
+}
+.seat-map-scroll { overflow-x: auto; padding: 2px 0 6px; }
+.seat-map-line {
+  display: flex; align-items: center; gap: 8px;
+  width: max-content; height: 16px;
+}
+.seat-map-label {
+  flex: 0 0 20px; width: 20px; text-align: right;
+  font-size: 10px; line-height: 1; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.seat-map-seats { display: flex; gap: 3px; }
+.seat {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 12px; width: 12px; height: 12px; box-sizing: border-box;
+  border: 1px solid var(--line-2); border-radius: 50%;
+  background: var(--panel); color: var(--text-3);
+  font-size: 8px; font-weight: 700; line-height: 1;
+}
+.seat.is-open { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seat.is-gone { background: var(--panel); border-color: var(--line-2); color: var(--text-3); opacity: .55; }
+.seat.is-part { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+.seat.seat-gap { border-color: transparent; background: transparent; opacity: 0; box-shadow: none; }
+.seat-r, .seat-w { border-radius: 3px; }
+.seat-p { border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.seat-b { border-radius: 999px; box-shadow: inset 0 0 0 2px currentColor; }
+.seat-d { border-radius: 2px; box-shadow: inset 0 0 0 2px currentColor; }
+.seat-c { border-style: dashed; }
+.seat-g { border-style: dotted; }
+.seat-w::before { content: "W"; }
+.seat-c::before { content: "C"; }
+.seat-map-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  margin-top: 2px; font-size: 11px; line-height: 1.2; color: var(--text-2);
+}
+.seat-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.seat-key .seat { opacity: 1; }
+.seat-key .seat.is-gone { opacity: .7; }
+.seat-map-divider { width: 1px; height: 12px; background: var(--line-2); }
+@media (max-width: 520px) {
+  .seat-map-line { gap: 5px; }
+  .seat-map-label { flex-basis: 16px; width: 16px; font-size: 9px; }
+  .seat-map-seats { gap: 2px; }
+  .seat-map-seats .seat { flex-basis: 11px; width: 11px; height: 11px; font-size: 7px; }
+}
 
 /* ------------------------------------------------------------- IMAX guide */
 .imax-grid {
@@ -1222,6 +1336,11 @@ a.stat-name:hover { color: var(--accent); }
   .soon-meta { font-size: 11px; }
   .day-head { margin-bottom: 10px; }
   .day-head h1 { font-size: 17px; }
+  .cinema-title-row h1 { font-size: 17px; }
+  .cinema-day-head h2 { font-size: 15px; }
+  .cinema-film { padding: 8px 10px; }
+  .cinema-film-poster .poster { width: 40px; height: 60px; }
+  .cinema-film-title { font-size: 13.5px; }
   .film > summary, .film-details > summary { padding: 5px 38px 5px 9px; gap: 8px; min-height: 54px; }
   .poster { width: 34px; height: 51px; }
   .film-title { font-size: 13.5px; }

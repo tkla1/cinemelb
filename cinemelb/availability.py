@@ -303,6 +303,202 @@ def parse_hoyts_seat_map(payload: Any) -> tuple[int | None, int | None, int | No
     return available, total, front, accessible
 
 
+_SEAT_TYPE_CODES = {
+    "standard": "s",
+    "recliner": "r",
+    "premium": "p",
+    "daybed": "b",
+    "dbox": "d",
+    "wheelchair": "w",
+    "companion": "c",
+}
+SEAT_LAYOUT_CHARS = frozenset(".srpbdwcgs")
+SEAT_STATUS_CHARS = frozenset(".012")
+
+
+def _seat_code(type_id: Any) -> str:
+    kind = str(type_id or "").strip().casefold()
+    if kind in ("gap", ""):
+        return "."
+    if kind in _SEAT_TYPE_CODES:
+        return _SEAT_TYPE_CODES[kind]
+    if "premium" in kind:
+        return "p"
+    if "recliner" in kind:
+        return "r"
+    if "daybed" in kind:
+        return "b"
+    if "wheelchair" in kind:
+        return "w"
+    if "companion" in kind:
+        return "c"
+    return "g"
+
+
+def valid_seat_layout(layout: Any) -> bool:
+    """Check the compact layout shape stored on a cache entry or bundle."""
+    if not isinstance(layout, dict) or not isinstance(layout.get("rows"), list):
+        return False
+    total = 0
+    for row in layout["rows"]:
+        if not isinstance(row, list) or len(row) != 2:
+            return False
+        label, cells = row
+        if not isinstance(label, str) or not isinstance(cells, str) or not cells:
+            return False
+        if any(ch not in SEAT_LAYOUT_CHARS for ch in cells):
+            return False
+        total += len(cells)
+    return total > 0
+
+
+def valid_seat_map(layout: Any, status: Any) -> bool:
+    """Check a compact seat layout and its flat row-major status string."""
+    if not valid_seat_layout(layout) or not isinstance(status, str):
+        return False
+    total = sum(len(row[1]) for row in layout["rows"])
+    return len(status) == total and all(ch in SEAT_STATUS_CHARS for ch in status)
+
+
+def _valid_seat_map(layout: Any, status: Any) -> bool:
+    return valid_seat_map(layout, status)
+
+
+def hoyts_seat_layout(payload: Any) -> tuple[dict[str, Any] | None, str | None]:
+    """Return ``(compact layout, flat status string)`` for a Hoyts seat map.
+
+    ``layout.rows`` holds ``[label, cells]``; cells use one letter per seat
+    type (``s`` standard, ``r`` recliner, ``p`` premium, ``b`` daybed,
+    ``d`` DBOX, ``w`` wheelchair space, ``c`` companion, ``g`` other, ``.``
+    gap). The status string is row-major over the same cells: ``1`` available,
+    ``0`` unavailable, ``2`` partly available group, ``.`` gap.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
+        return None, None
+    parsed: list[tuple[str, str, str]] = []
+    for row in payload["rows"]:
+        raw_seats = row.get("seats") if isinstance(row, dict) else None
+        if not isinstance(raw_seats, list):
+            continue
+        type_chars: list[str] = []
+        status_chars: list[str] = []
+        for seat in raw_seats:
+            if not isinstance(seat, dict):
+                continue
+            group = seat.get("group")
+            if isinstance(group, list) and group:
+                items = [x for x in group if isinstance(x, dict)]
+                if not items:
+                    type_chars.append(".")
+                    status_chars.append(".")
+                    continue
+                opened = [not _flag(x.get("sold")) and not _flag(x.get("unavailable"))
+                          for x in items]
+                code = _seat_code(items[0].get("typeId"))
+                if code == ".":
+                    code = "b"
+                type_chars.append(code if len(items) == 1 else "b")
+                status_chars.append("1" if all(opened) else ("2" if any(opened) else "0"))
+                continue
+            kind = str(seat.get("typeId") or "").strip().casefold()
+            if kind == "gap":
+                type_chars.append(".")
+                status_chars.append(".")
+                continue
+            opened = not _flag(seat.get("sold")) and not _flag(seat.get("unavailable"))
+            type_chars.append(_seat_code(kind))
+            status_chars.append("1" if opened else "0")
+        if not type_chars or all(ch == "." for ch in type_chars):
+            continue
+        while type_chars and type_chars[-1] == ".":
+            type_chars.pop()
+            status_chars.pop()
+        label = str((row or {}).get("name") or "").strip()
+        parsed.append((label, "".join(type_chars), "".join(status_chars)))
+    if not parsed:
+        return None, None
+    width = max(len(cells) for _, cells, _ in parsed)
+    rows: list[list[str]] = []
+    statuses: list[str] = []
+    for label, cells, states in parsed:
+        pad = width - len(cells)
+        rows.append([label, cells + "." * pad])
+        statuses.append(states + "." * pad)
+    return {"rows": rows}, "".join(statuses)
+
+
+def imax_seat_layout_map(layout_payload: Any, availability_payload: Any
+                         ) -> tuple[dict[str, Any] | None, str | None]:
+    """Build a compact layout and status string for an IMAX OCAPI seat map."""
+    if not isinstance(layout_payload, dict):
+        return None, None
+    layout = layout_payload.get("seatLayout")
+    if not isinstance(layout, dict):
+        return None, None
+    if not isinstance(availability_payload, dict):
+        return None, None
+    seats = availability_payload.get("seatAvailabilities")
+    if not isinstance(seats, list) or not seats:
+        return None, None
+    open_by_id: dict[str, bool] = {}
+    for seat in seats:
+        if isinstance(seat, dict):
+            sid = str(seat.get("seatId") or "")
+            if sid:
+                open_by_id[sid] = str(seat.get("status") or "").strip().casefold() == "available"
+    parsed: list[tuple[str, str, str]] = []
+    for area in layout.get("areas") or []:
+        if not isinstance(area, dict):
+            continue
+        area_category = _imax_area_category_number(area.get("areaCategoryId"))
+        for row in area.get("rows") or []:
+            if not isinstance(row, dict):
+                continue
+            row_seats = [s for s in row.get("seats") or [] if isinstance(s, dict)]
+            if not row_seats:
+                continue
+            columns: list[tuple[int, dict[str, Any]]] = []
+            for index, seat in enumerate(row_seats):
+                pos = seat.get("position") if isinstance(seat.get("position"), dict) else {}
+                col = pos.get("columnNumber")
+                if not isinstance(col, int) or isinstance(col, bool) or col < 1:
+                    col = index + 1
+                columns.append((col, seat))
+            width = max(col for col, _ in columns)
+            type_chars = ["."] * width
+            status_chars = ["."] * width
+            for col, seat in columns:
+                kind = str(seat.get("type") or "").strip().casefold()
+                if kind == "wheelchair":
+                    code = "w"
+                elif kind == "companion":
+                    code = "c"
+                elif area_category == PREMIUM_AREA_CATEGORY:
+                    code = "p"
+                else:
+                    code = "s"
+                sid = str(seat.get("id") or "")
+                type_chars[col - 1] = code
+                status_chars[col - 1] = "1" if open_by_id.get(sid) else "0"
+            while type_chars and type_chars[-1] == ".":
+                type_chars.pop()
+                status_chars.pop()
+            if not type_chars:
+                continue
+            label = str(row.get("label") or "").strip()
+            parsed.append((label, "".join(type_chars), "".join(status_chars)))
+    if not parsed:
+        return None, None
+    width = max(len(cells) for _, cells, _ in parsed)
+    rows: list[list[str]] = []
+    statuses: list[str] = []
+    for label, cells, states in parsed:
+        pad = width - len(cells)
+        rows.append([label, cells + "." * pad])
+        statuses.append(states + "." * pad)
+    return {"rows": rows}, "".join(statuses)
+
+
 def _nonneg_int(value: Any) -> int | None:
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
         return value
@@ -456,6 +652,7 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                 today: date, *, previous: dict[str, Any] | None = None,
                 village_hits: dict[str, list[dict[str, Any]]] | None = None,
                 observations: dict[str, Observation | tuple[int | None, int | None, int | None, str]] | None = None,
+                maps: dict[str, tuple[dict[str, Any], str]] | None = None,
                 now: datetime | None = None, ttl_minutes: int = TTL_MINUTES,
                 days: int = POPULAR_DAYS, limit: int = POPULAR_LIMIT) -> dict[str, Any]:
     """Merge fresh observations with still-fresh cached entries.
@@ -465,6 +662,8 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
     accessible_remaining, source)`` for providers with seat maps (the old
     4-tuple without accessible counts is accepted too). A provider missing
     from those maps (fetch failed) keeps its previous fresh entries.
+    ``maps`` maps session keys to ``(layout, seat_status)`` from the same
+    provider fetch; only entries with a fresh observation keep their map.
     """
     stamp = _now_iso(now)
     now_dt = now or datetime.now(timezone.utc)
@@ -543,6 +742,17 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
             entry["premium_remaining"] = premium
         sessions[key] = entry
 
+    for key, pair in (maps or {}).items():
+        if key not in selected or key not in sessions or key not in (observations or {}):
+            continue
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        layout, status = pair[0], pair[1]
+        if not _valid_seat_map(layout, status):
+            continue
+        sessions[key]["layout"] = layout
+        sessions[key]["seat_status"] = status
+
     return prune({"schema": 1, "generated_at": stamp, "ttl_minutes": ttl_minutes,
                   "sessions": sessions}, now_dt, ttl_minutes)
 
@@ -578,7 +788,7 @@ HOYTS_SEATS_URL = (
 
 def fetch_hoyts(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                 today: date, days: int = POPULAR_DAYS
-                ) -> dict[str, Observation]:
+                ) -> tuple[dict[str, Observation], dict[str, tuple[dict[str, Any], str]]]:
     """Best-effort Hoyts seat-map fetch for selected sessions with ticket links."""
     from .http import Http
 
@@ -587,8 +797,9 @@ def fetch_hoyts(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
     hoyts_ids = {str(cinema.get("id") or "") for cinema in cinemas
                  if cinema.get("chain") == "Hoyts"}
     out: dict[str, Observation] = {}
+    maps: dict[str, tuple[dict[str, Any], str]] = {}
     if not selected or not hoyts_ids:
-        return out
+        return out, maps
     http = Http()
     for key, row in selected.items():
         if str(row.get("cinema_id") or "") not in hoyts_ids:
@@ -607,12 +818,15 @@ def fetch_hoyts(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
         if remaining is None or total is None:
             continue
         out[key] = (remaining, total, front, accessible, "hoyts")
-    return out
+        layout, status = hoyts_seat_layout(payload)
+        if layout is not None and status is not None:
+            maps[key] = (layout, status)
+    return out, maps
 
 
 def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                today: date, days: int = POPULAR_DAYS
-               ) -> dict[str, Observation]:
+               ) -> tuple[dict[str, Observation], dict[str, tuple[dict[str, Any], str]]]:
     """Best-effort IMAX OCAPI seat-availability fetch for selected sessions."""
     from .adapters.imax import CONNECT, SITE_ID, ImaxAdapter
     from .http import FetchError, Http
@@ -628,8 +842,9 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
             continue
         site_for[cid] = str((cinema.get("source_ids") or {}).get("imax") or SITE_ID)
     out: dict[str, Observation] = {}
+    maps: dict[str, tuple[dict[str, Any], str]] = {}
     if not selected or not site_for:
-        return out
+        return out, maps
 
     grouped: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for key, row in selected.items():
@@ -638,7 +853,7 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
         if cid in site_for and day:
             grouped.setdefault(day, []).append((key, row))
     if not grouped:
-        return out
+        return out, maps
 
     import time
 
@@ -652,7 +867,7 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
     try:
         token = adapter._token(http)
     except Exception:                                            # noqa: BLE001
-        return out
+        return out, maps
 
     def auth_headers() -> dict[str, str]:
         return {"Authorization": f"Bearer {token}", "Accept": "application/json"}
@@ -689,15 +904,21 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                 pause(exc, attempt)
         return None
 
-    layouts: dict[str, frozenset[str] | None] = {}
+    layout_payloads: dict[str, dict[str, Any] | None] = {}
 
-    def accessible_seats(layout_id: str | None) -> frozenset[str] | None:
+    def layout_payload(layout_id: str | None) -> dict[str, Any] | None:
         if not layout_id:
             return None
-        if layout_id not in layouts:
-            ids = parse_imax_seat_layout(fetch_json(f"{base}/seat-layouts/{layout_id}"))
-            layouts[layout_id] = ids or None
-        return layouts[layout_id]
+        if layout_id not in layout_payloads:
+            raw = fetch_json(f"{base}/seat-layouts/{layout_id}")
+            layout_payloads[layout_id] = raw if isinstance(raw, dict) else None
+        return layout_payloads[layout_id]
+
+    def accessible_seats(layout_id: str | None) -> frozenset[str] | None:
+        data = layout_payload(layout_id)
+        if data is None:
+            return None
+        return parse_imax_seat_layout(data) or None
 
     for day in sorted(grouped):
         for site_id in sorted(set(site_for.values())):
@@ -744,7 +965,10 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                 if remaining is None or total is None:
                     continue
                 out[key] = (remaining, total, front, accessible, premium, "imax")
-    return out
+                layout, status = imax_seat_layout_map(layout_payload(layout_id), payload)
+                if layout is not None and status is not None:
+                    maps[key] = (layout, status)
+    return out, maps
 
 
 def bundle_rows(cache: dict[str, Any], rows: list[dict[str, Any]],
@@ -786,6 +1010,55 @@ def bundle_rows(cache: dict[str, Any], rows: list[dict[str, Any]],
     return table, slots
 
 
+def bundle_seat_maps(cache: dict[str, Any], rows: list[dict[str, Any]],
+                     cinema_index: dict[str, int], film_index: dict[str, int],
+                     date_index: dict[str, int], screen_index: dict[str, int],
+                     ) -> dict[str, Any]:
+    """Return deduplicated seat layouts and screening-keyed map references.
+
+    A reference key is ``cinema,film,date,minute,screen`` (all bundle indices
+    except the minute); this survives the browser dropping past-midnight rows
+    on the first day, unlike a screening array position.
+    """
+    sessions = cache.get("sessions") if isinstance(cache, dict) else {}
+    if not isinstance(sessions, dict):
+        sessions = {}
+    layouts: list[Any] = []
+    layout_ids: dict[str, int] = {}
+    refs: dict[str, list[Any]] = {}
+    for row in rows:
+        cid = str(row.get("cinema_id") or "")
+        fkey = str(row.get("film_key") or "")
+        local_date = str(row.get("local_date") or "")
+        local_time = str(row.get("local_time") or "")
+        entry = sessions.get(session_key(cid, fkey, local_date, local_time))
+        if not isinstance(entry, dict):
+            continue
+        layout = entry.get("layout")
+        status = entry.get("seat_status")
+        if not _valid_seat_map(layout, status):
+            continue
+        ci = cinema_index.get(cid)
+        fi = film_index.get(fkey)
+        di = date_index.get(local_date)
+        si = screen_index.get(str(row.get("screen") or ""))
+        try:
+            hour, minute = local_time.split(":")[:2]
+            when = int(hour) * 60 + int(minute)
+        except (TypeError, ValueError):
+            continue
+        if ci is None or fi is None or di is None or si is None:
+            continue
+        identity = json.dumps(layout, sort_keys=True, separators=(",", ":"))
+        layout_idx = layout_ids.get(identity)
+        if layout_idx is None:
+            layout_idx = len(layouts)
+            layout_ids[identity] = layout_idx
+            layouts.append(layout)
+        refs[f"{ci},{fi},{di},{when},{si}"] = [layout_idx, status]
+    return {"layouts": layouts, "sessions": refs}
+
+
 def refresh_cache(store: Any, cache_path: Path | str | None = None,
                   now: datetime | None = None, *, fetch: bool = True) -> dict[str, Any]:
     """CLI helper: read store + cache, optionally fetch providers, write cache."""
@@ -796,6 +1069,7 @@ def refresh_cache(store: Any, cache_path: Path | str | None = None,
     previous = load_cache(cache_path)
     hits: dict[str, list[dict[str, Any]]] = {}
     observations: dict[str, Observation] = {}
+    maps: dict[str, tuple[dict[str, Any], str]] = {}
     if fetch:
         try:
             hits = fetch_village(rows, cinemas, today)
@@ -803,10 +1077,12 @@ def refresh_cache(store: Any, cache_path: Path | str | None = None,
             hits = {}
         for fetcher in (fetch_hoyts, fetch_imax):
             try:
-                observations.update(fetcher(rows, cinemas, today))
+                fetched, fetched_maps = fetcher(rows, cinemas, today)
+                observations.update(fetched)
+                maps.update(fetched_maps)
             except Exception:                                    # noqa: BLE001
                 continue
     cache = build_cache(rows, cinemas, today, previous=previous, village_hits=hits,
-                        observations=observations, now=now_dt)
+                        observations=observations, maps=maps, now=now_dt)
     save_cache(cache, cache_path)
     return cache

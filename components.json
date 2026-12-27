@@ -424,6 +424,7 @@
       "states": [
         "closed",
         "open",
+        "cinema-match",
         "no-match",
         "keyboard-selected",
         "past-only-match"
@@ -434,6 +435,7 @@
         "--line",
         "--text",
         "--text-3",
+        "--accent",
         "--accent-2",
         "--shadow",
         "--radius"
@@ -767,6 +769,58 @@
         "gallery/cinemas-page--all"
       ],
       "since": "2026-12-05"
+    },
+    {
+      "id": "cinema-page",
+      "name": "Cinema page",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.cinema",
+      "gallery": "cinemelb/web/gallery.html#cinema-page",
+      "props": [
+        {
+          "name": "main",
+          "type": "HTMLElement",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "dayIso",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "states": [
+        "venue-details",
+        "day-sessions",
+        "empty",
+        "unknown-venue"
+      ],
+      "tokens": [
+        "--line",
+        "--card",
+        "--bg-2",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-2",
+        "--radius"
+      ],
+      "a11y": {
+        "route": "#/cinema/<venue>[/<iso>]",
+        "heading": "h1 venue, h2 day, h3 film",
+        "venueDetails": "chain, address, directions/booking/website/phone actions",
+        "sessionTables": "one per film, scoped to this venue"
+      },
+      "examples": [
+        "gallery/cinema-page--today"
+      ],
+      "since": "2026-12-28"
     },
     {
       "id": "chain-badge",

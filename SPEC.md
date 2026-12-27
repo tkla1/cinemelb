@@ -163,7 +163,7 @@ reintroduce a `javascript:` link. The bundle contract is v5: v4 added the `trend
 |---|---|---|---|---|
 | App shell | all | `app-header`, `brand`, `theme-toggle`, `clock` | default, scrolled/sticky, light, dark, 320px | clock hidden <640px; no loading state |
 | Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), 320px | Today for day/film/search; route name for others |
-| Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match"; suggestions closed on route change |
+| Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, cinema matches (up to 2), keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match ... or any cinema"; suggestions closed on route change |
 | Day rail | all | `day-rail`, `day-rail-item` | default, hover, focus-visible, current (`aria-current="date"`), 14-day window, scrolled | not rendered before bundle; no error state |
 | Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
 | Near bar | day, film | `near-bar`, `near-me`, `near-input`, `near-status`, `near-clear` | unset, requesting (button disabled + status), set (distance line), denied, insecure context, 15s timeout, geolocation vs typed, active place + error keeps Clear | normalized error copy; active place, distances and Clear survive a failed lookup/geolocation; input remains usable; hidden on search route |
@@ -178,7 +178,8 @@ reintroduce a `javascript:` link. The bundle contract is v5: v4 added the `trend
 | View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `cinema-sort` | pressed/unpressed, Nearest absent without place, Distance absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
 | Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
-| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, venue showtimes deep link, suburb once, no past session, 320px | whole page is the state; no empty build in practice |
+| Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, venue-name link to its own page, suburb once, no past session, 320px | whole page is the state; no empty build in practice |
+| Cinema page | `#/cinema/<venue>[/<iso>]` | `cinema-page`, `cinema-row`, `venue-actions`, `session-table` | venue details, contact actions, tags, distance, day heading, per-film session table, rail day switching, today/tomorrow recovery, empty day, unknown venue, 320px | `Cinema not found` + `#/cinemas`; `No screenings at <venue> on <day>`; `Nothing left at <venue>`; `No screenings on that day` |
 | Trending page | `#/trending[?view=new\|all]` | `page-nav`, `subnav`, `trending-card`, `empty-state` | ranked up to 15, new, plain, empty, 320px | ranked/new/all include only films with at least one non-past screening; empty list shows "No upcoming screenings" |
 | Stats page | `#/stats[?window=30d\|all]` | `page-nav`, `subnav`, `stats-card`, `stats-row`, `empty-state` | populated, zero, 7d, 30d, all upcoming, 320px | zero rows show cards with 0/'—' and "No sessions in this range" |
 
@@ -233,6 +234,7 @@ Component set (all real, all in `app.js` today):
 | `time-section` | stable | `dayByTime` | `<details open>` buckets |
 | `chain-badge` | stable | `chainBadge` | the chain's own wordmark inlined as paths, `currentColor`, `aria-hidden`; name fallback |
 | `cinemas-page` | stable | `renderCinemas`, `cinemaRow` | every venue by chain, independents last, suburb once, next session, icon actions |
+| `cinema-page` | stable | `renderCinema` | one venue's page: details, contact actions, rail day switching, per-film session tables, empty/unknown states |
 | `film-hero` | stable | `renderFilm` | 132x198 cover, facts, trailer |
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
@@ -600,8 +602,8 @@ better-connected venue can outrank an earlier one, and the choice persists in
 
 AC-049 [must] `#/cinemas` lists every venue in the build, grouped by chain with the
 independents last, one card per venue naming the venue and its suburb once, the address,
-up to four tags, the icon actions, a "Showtimes at <venue>" link to that venue's day view
-and the next session it sells ("Next 7:30pm today · 412
+up to four tags, the icon actions, a venue-name link to that venue's own page
+(`#/cinema/<venue>`, AC-065), and the next session it sells ("Next 7:30pm today · 412
 sessions ahead", or "No sessions in this build"). The head reports the venue count and the
 sessions ahead through the last covered date. The filter bar and near bar are hidden, the
 route gets its own `document.title`, and the page never lists a past session.
@@ -723,18 +725,18 @@ Suggestion popups remain upcoming-only and name the query when only historical m
   check: dom: uv run python tests/ui/search_history.py  (toggle and film-page cases)
   status: passing (2026-12-26; history toggle, past-only section, no ticket links)
 
-AC-057 [must] A cinema card's "Showtimes at <venue>" link opens
-`#/day/<today ISO>?cinema=<encoded full venue name>`. The day route resolves the decoded
-name by exact match against the bundle's cinema names, filters rows to that venue before
-product filters and past checks, derives all counts/empty states from the scoped rows, shows
-`Sessions at <venue>` with an `All cinemas` exit, and preserves the cinema query on day-rail
-links. Grouping views, normal chips and Clear Filters compose with the scope (Clear keeps
-the venue scope); an unknown non-empty name renders `Cinema not found` with a `#/cinemas`
-recovery link and never silently shows all venues; an empty parameter is unscoped.
-  given: local build, `#/cinemas`, Village Airport West, unknown/empty `?cinema=`
+AC-057 [must] A venue-scoped day route `#/day/<iso>?cinema=<encoded full venue name>`
+still works: the day route resolves the decoded name by exact match against the bundle's
+cinema names, filters rows to that venue before product filters and past checks, derives
+all counts/empty states from the scoped rows, shows `Sessions at <venue>` with an `All
+cinemas` exit, and preserves the cinema query on day-rail links. Grouping views, normal
+chips and Clear Filters compose with the scope (Clear keeps the venue scope); an unknown
+non-empty name renders `Cinema not found` with a `#/cinemas` recovery link and never
+silently shows all venues; an empty parameter is unscoped. Cinema cards in `#/cinemas`
+and search results now link to the venue page (AC-065), not this day route.
+  given: local build, `#/day/<iso>?cinema=...`, Village Airport West, unknown/empty `?cinema=`
   check: dom: uv run python tests/ui/layout.py  (venue-scope cases)
-  status: passing (2026-12-27; 58 exact links, scoped counts/views/filters/rail/history,
-          `Cinema not found` recovery and unscoped empty query)
+  status: passing (2026-12-28; venue page split into AC-065)
 
 AC-058 [must] Film-page schedules are progressive: multi-group Days/Cinemas/Times views
 render bounded native disclosures with text-only summaries and empty lazy bodies; no
@@ -816,11 +818,11 @@ renders an optional `section.cine-group.search-cinemas` with `h2#search-cinemas-
 and `ul.cine-list` of `li.cine` rows generated by `cinemaRow`; the header count is films
 plus cinemas (for example `0 films · 1 cinema`). Name matches rank above chain/suburb
 metadata matches (metadata is penalized 25 points), and cinema results have no search
-sort control or suggestion-popup entries. An empty search page says "Search films or
-cinemas"; zero results names both.
+sort control. The top-bar suggestion popup now includes cinema options (AC-065). An empty
+search page says "Search films or cinemas"; zero results names both.
   given: built bundle including IMAX Melbourne, `#/search/IMAX%20Melbourne` and `#/search/`
   check: dom: uv run python tests/ui/search.py  (cinema search and empty-state cases)
-  status: passing (2026-12-27; cinema group, count and empty copy)
+  status: passing (2026-12-28; cinema group, count, suggestion popup)
 
 AC-064 [must] Under the IMAX day filter, the IMAX venue with the widest published
 `screen_width_m` leads every venue ordering (film body venue blocks, cinema cards, day
@@ -833,6 +835,32 @@ rows without a third field keep their existing rendering.
   check: dom: uv run python tests/ui/features.py  (IMAX ordering and premium cases)
          unit: uv run python -m unittest tests.test_features
   status: passing (2026-12-27; lead-first order, premium badges and legacy rows)
+
+AC-065 [must] The top-bar search suggests cinemas alongside films, and each venue has its
+own page. For a venue query, `renderSuggest` lists up to two `.sug.sug-cinema` options
+(`role="option"`, `data-cinema="<venue>"`) after the film options, with the venue name and
+`Cinema · <chain> · <suburb>`; when more than two venues match and no film does, the
+popup ends with a `See all N cinemas` row that opens the cinema list on
+`#/search/<q>`. Enter or click on a venue row opens `#/cinema/<encoded venue>`.
+`renderCinema` resolves the exact venue name (unknown: `Cinema not found` with
+`#/cinemas`), renders its own title (`<short day> at <venue> — cinemelb`, `Cinema not
+found — cinemelb`), an `All cinemas` back link, h1 venue name, chain badge, address,
+suburb, icon actions, distance/travel line when a place is set, tags, then an h2 day
+heading with film/session counts and, per film, a linked poster, title, facts, badges
+and a full `session-table` for that venue only. Sessions ignore day-page filters and
+exclude past rows; the 14-day rail remains visible and links only to
+`#/cinema/<venue>/<iso>`; the optional date segment selects a day and an invalid date
+renders `No screenings on that day`. Empty venues show `No screenings at <venue> on
+<day>` or `Nothing left at <venue>` with the next-day/today recovery. `#/cinemas` and
+search cinema cards link to the venue page. The venue page hides the filter and near
+bars and marks page nav `Cinemas` (`aria-current="page"`).
+  given: built bundle including IMAX Melbourne, `#/cinema/IMAX%20Melbourne`,
+  `#/cinema/IMAX%20Melbourne/<iso>`, an unknown name, and the top-bar `IMAX Melbourne`
+  query
+  check: dom: uv run python tests/ui/search.py (cinema suggestion, venue page, rail day
+  switch, empty and unknown states); uv run python tests/ui/layout.py (route chrome)
+  status: passing (2026-12-28; tests/ui/search.py and tests/ui/layout.py)
+
 
 ## 10. Decision log
 
@@ -2166,6 +2194,34 @@ while data freshness stays with the scheduled workflows. Tests in
 step-scoped secrets. Rollback removes the push trigger or deletes `deploy.yml` and
 its docs/tests; `refresh.yml` and `availability.yml` stay unchanged.
 
+### D-047 Cinema suggestions and a dedicated cinema page (2026-12-28)
+
+Context: a visitor who searches a cinema name by chain or suburb wants that venue, not
+the whole index or a time-limited day list; the only cinema affordance was the day-scoped
+`?cinema=` route, which dropped filters and had no home of its own. The top bar was
+film-only, and cinema names in the index still linked to a single day.
+
+Decision: keep the day-scoped cinema route (`#/day/<iso>?cinema=`) for compatibility
+(AC-057), move cinema cards in `#/cinemas` and search results to a new venue page
+`#/cinema/<venue>[/<iso>]` (AC-065), include up to two venue options in the suggestion
+popup (after film options; `data-cinema`) plus a `See all N cinemas` row when more
+venues match than those two and no film does, and let the existing 14-day rail act as the
+venue page's own day filter by pointing its links at `#/cinema/<venue>/<iso>`. The page
+reuses `venueNameHtml`, `venueActions`, `chainBadge`, `startingSoon`, `posterTile`,
+`filmBadges` and `sessions`, ignores the global filters, and renders all sessions at the
+venue for the chosen day. Unknown venues and out-of-range dates are explicit empty states.
+
+Rejected: a second search box just for cinemas; adding a `view=cinema` query to the day
+page (mixes two route meanings and keeps the global filter bar); a separate day strip
+on the venue page (the rail already provides today/tomorrow and 14 days and now routes
+within the venue); live filtering of the venue page by the day-page filters (a venue page
+is a fixed slice of one cinema, not a filterable feed).
+
+Consequences: AC-049, AC-057, AC-063, AC-065; `cinemelb/web/app.js` (`renderCinema`,
+`openCinema`, `renderSuggest`, `parseRoute`, `renderRail`, `cinemaRow`),
+`cinemelb/web/gallery.html`, `cinemelb/web/app.css`, `components.json`, `tests/ui/search.py`,
+`tests/ui/layout.py`, SPEC; no bundle, data, schema or deployment change.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2195,6 +2251,7 @@ its docs/tests; `refresh.yml` and `availability.yml` stay unchanged.
 | 23 (complete 2026-12-27) | Genre filter + expanded trending + availability cue (D-032, D-037, D-043): `#/trending` ranks up to 15 with pills top five; bundle trending `limit=15`; collapsed day-card availability names earliest scarce venue/time; genre select in filter bar | AC-051, AC-054, AC-059, AC-061 green via `tests/ui/layout.py`, `features.py`, `test_buzz.py`, `test_export.py`; bundle validates v5 ranks 1..15; budgets hold; full unit suite (210 tests, 1 skipped) and all 7 UI suites pass | Revert export trending limit/validator, `renderTrending`/`filmBadges` rank cap, `filmCard` venue cue and `genre` filter state/select/handler/tests; docs and gallery revert with them; no data/schema or deployment change |
 | 24 (complete 2026-12-27) | Metadata confidence and poster consistency (D-044): recent runtime tolerance; chosen-candidate runtime-mismatch review; stale review-row recheck; hidden-row export suppression; poster/rating IMDb-id consistency with venue exemption; cache repair and tests | AC-062 green via `tests.test_ratings`, `tests.test_posters`, `tests.test_export`, full unit suite (218 tests, 1 skipped), all 7 UI suites and metadata audit; bundle audit confirms corrected Minotaur/Hexed/Behemoth and no hidden scores or resolver posters | Revert `ratings.py`, `export.py`, `posters.py`, `cli.py`, the three metadata test modules and docs; restore `scratch/backups/metadata-fix-2026-12-27/` caches; no DB or bundle schema change |
 | 25 (pending 2026-12-27) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
+| 26 (complete 2026-12-28) | Cinema suggestions and venue page (D-047): top-bar cinema options, `#/cinema/<venue>[/<iso>]` venue page, rail day switching, venue-page links from index/search | AC-065 green via `tests/ui/search.py` (cinema suggestion, venue page, rail day switch) and `tests/ui/layout.py`; full checks pass | Revert `renderCinema`/`openCinema` route, `.sug-cinema`, gallery section/script and manifest entry, CSS block and AC-063/065 wording; restore `cinemaRow` href to `#/day/<today ISO>?cinema=`; no bundle/data change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

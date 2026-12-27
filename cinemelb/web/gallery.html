@@ -176,6 +176,15 @@ try {
     <div class="g-stage"><main id="g-cinemas-page"></main></div>
   </section>
 
+  <section class="g-section" id="cinema-page" data-component="cinema-page">
+    <h2>cinema-page <code>#cinema-page</code></h2>
+    <p class="g-note">One venue's own page at <code>#/cinema/&lt;venue&gt;</code>:
+      its chain, address and contact actions, then the films it screens on the
+      chosen day with full session tables. Rendered into this stage instead of
+      <code>#main</code>.</p>
+    <div class="g-stage"><main id="g-cinema-page"></main></div>
+  </section>
+
   <section class="g-section" id="search-suggest" data-component="search-suggest">
     <h2>search-suggest <code>#search-suggest</code></h2>
     <p class="g-note">Six quick hits plus "See all N results"; keyboard-selected state.</p>
@@ -453,6 +462,20 @@ try {
       // The venue index page renders into a main element of its own.
       var cinemasBox = document.getElementById('g-cinemas-page');
       if (cinemasBox) C.render.cinemas(cinemasBox);
+      // One venue's own page, picked among rooms that screen something today.
+      var cinemaBox = document.getElementById('g-cinema-page');
+      if (cinemaBox) {
+        var todayRows = S.byDate.get(S.today) || [];
+        var pick = -1;
+        for (var ci = 0; ci < todayRows.length; ci++) {
+          var cand = S.rowCinema[todayRows[ci]];
+          if (cand >= 0) { pick = cand; break; }
+        }
+        if (pick < 0) pick = 0;
+        if (S.cinemas[pick]) {
+          C.render.cinema(cinemaBox, S.cinemas[pick][0], S.bundle.dates[S.today]);
+        }
+      }
 
       // Page navigation, trending card, stats card and stats row.
       var pageNavBox = document.getElementById('g-page-nav');

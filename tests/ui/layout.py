@@ -659,6 +659,7 @@ def main() -> int:
                 ("#/stats?window=all", "Melbourne cinema stats \u2014 cinemelb",
                  "Melbourne cinema stats", "Stats", True),
                 ("#/cinemas", None, None, "Cinemas", False),
+                ("#/cinema/" + quote("IMAX Melbourne"), None, "IMAX Melbourne", "Cinemas", False),
                 ("#/imax", None, None, "IMAX", False),
             ]
             routes_ctx = browser.new_context(viewport={"width": 1280, "height": 800})

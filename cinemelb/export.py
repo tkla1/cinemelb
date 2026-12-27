@@ -341,7 +341,10 @@ def build_bundle(
         if values:
             aliases[f["key"]] = values
 
-    from .availability import bundle_rows as _avail_bundle_rows
+    from .availability import (
+        bundle_rows as _avail_bundle_rows,
+        bundle_seat_maps as _bundle_seat_maps,
+    )
     from .imax import load_imax
 
     imax_rows = load_imax(cinema_ids=cinema_ids) if imax is None else list(imax)
@@ -351,6 +354,9 @@ def build_bundle(
     avail_cache = availability or {}
     avail_table, avail_slots = _avail_bundle_rows(
         avail_cache, rows, cinema_index, film_index, date_index
+    )
+    seat_maps = _bundle_seat_maps(
+        avail_cache, rows, cinema_index, film_index, date_index, screen_index
     )
 
     screening_rows: list[list[int]] = []
@@ -409,6 +415,7 @@ def build_bundle(
             "generated_at": str(avail_cache.get("generated_at") or "") if avail_table else "",
             "rows": avail_table,
         },
+        "seat_maps": seat_maps,
         "dates": dates,
         "formats": formats,
         "attrs": attr_sets,
@@ -506,6 +513,45 @@ def _validate(bundle: dict[str, Any]) -> None:
                 or (entry[1] is not None and (not isinstance(entry[1], int) or isinstance(entry[1], bool) or entry[1] < 0))
                 or (len(entry) == 3 and (not isinstance(entry[2], int) or isinstance(entry[2], bool) or entry[2] < 0))):
             raise SystemExit(f"availability row {i} is invalid: {entry!r}")
+
+    from .availability import valid_seat_layout, valid_seat_map
+    seat_maps = bundle.get("seat_maps")
+    if not isinstance(seat_maps, dict):
+        raise SystemExit("bundle seat_maps table is missing")
+    map_layouts = seat_maps.get("layouts")
+    map_sessions = seat_maps.get("sessions")
+    if not isinstance(map_layouts, list) or not isinstance(map_sessions, dict):
+        raise SystemExit("bundle seat_maps layouts/sessions are invalid")
+    for i, layout in enumerate(map_layouts):
+        if not valid_seat_layout(layout):
+            raise SystemExit(f"seat map layout {i} is invalid")
+    map_limits = {
+        "cinema": len(bundle["cinemas"]),
+        "film": len(bundle["films"]),
+        "date": len(bundle["dates"]),
+        "screen": len(bundle["screens"]),
+    }
+    for key, ref in map_sessions.items():
+        try:
+            parts = [int(part) for part in str(key).split(",")]
+        except ValueError:
+            parts = []
+        if len(parts) != 5:
+            raise SystemExit(f"seat map session key {key!r} is invalid")
+        ci, fi, di, minute, si = parts
+        if (not 0 <= ci < map_limits["cinema"]
+                or not 0 <= fi < map_limits["film"]
+                or not 0 <= di < map_limits["date"]
+                or not 0 <= minute < 24 * 60
+                or not 0 <= si < map_limits["screen"]):
+            raise SystemExit(f"seat map session key {key!r} is out of range")
+        if (not isinstance(ref, list) or len(ref) != 2
+                or not isinstance(ref[0], int) or isinstance(ref[0], bool)
+                or not 0 <= ref[0] < len(map_layouts)
+                or not isinstance(ref[1], str)
+                or not valid_seat_map(map_layouts[ref[0]], ref[1])):
+            raise SystemExit(f"seat map session {key!r} is invalid")
+
     for i, row in enumerate(bundle["screenings"]):
         if len(row) != 10:
             raise SystemExit(f"screening row {i} has {len(row)} fields, expected 10")

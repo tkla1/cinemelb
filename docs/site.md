@@ -236,7 +236,11 @@ ACMI, Metro, United) with the fourteen independents last, one card per venue
 carrying the venue and its suburb once (the suburb is omitted when the name
 already says it), street address, up to four tags, the icon actions and the next
 session it sells. The day filters and the near bar hide there because they
-describe sessions, not venues.
+describe sessions, not venues. A venue's name (on the index, in search results
+and in the top-bar suggestions) opens its own page at `#/cinema/<venue>`: the
+venue's details, contact actions and tags, then every film it screens on the
+selected day with full session tables. The day rail stays on that page and
+switches days inside the venue (`#/cinema/<venue>/<iso>`).
 
 Each group heading shows the chain's own wordmark, drawn in `currentColor` so
 one asset serves both themes. Village, Hoyts, Reading and ACMI publish vector
