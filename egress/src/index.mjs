@@ -51,6 +51,8 @@ export class Egress {
     const out = new Headers();
     const ct = upstream.headers.get("Content-Type");
     if (ct) out.set("Content-Type", ct);
+    out.set("X-Egress-Cola", (request.cf && request.cf.colo) || "");
+    out.set("X-Egress-Upstream-Ray", upstream.headers.get("cf-ray") || "");
     return new Response(upstream.body, { status: upstream.status, headers: out });
   }
 }
