@@ -43,6 +43,11 @@ for each, and expose a tool that answers:
   `CINEMELB_EGRESS_URL` (production variable) and `CINEMELB_EGRESS_KEY`
   (production secret, fetch steps only) are set. Local runs without them go
   direct.
+- `availability.yml` restores the same seven-path state cache as `refresh.yml`
+  (actions/cache versions keys by the path list, so a shorter list never
+  matched), and its deploy job runs only when the build restored state
+  (`needs.build.outputs.ready == 'true'`), so a missing cache skips instead of
+  failing on the absent `dist` artifact.
 - `VillageAdapter` falls back to Flicks' public timetable
   (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`, 14 days)
   when the Village index query fails and the venue has `flicks_slug`. Flicks

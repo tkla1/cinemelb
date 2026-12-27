@@ -59,6 +59,28 @@ class CiHelperTests(unittest.TestCase):
         self.assertNotIn("cinemelb refresh", text)
         self.assertNotIn("refresh-status.json", text.replace("never writes refresh-status", ""))
         self.assertIn("secrets.CINEMELB_EGRESS_KEY", text)
+        self.assertIn("if: needs.build.outputs.ready == 'true' && inputs.dry_run != true", text)
+
+    def test_state_cache_paths_match_across_workflows(self):
+        def state_paths(name):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            steps = re.findall(
+                r"- name: (?:Restore|Save) refresh state cache\n(.*?)(?=\n      - name:|\Z)",
+                text,
+                re.S,
+            )
+            self.assertTrue(steps)
+            lists = []
+            for step in steps:
+                match = re.search(r"path: \|\n((?:\s+data/\S+\n)+)", step)
+                self.assertIsNotNone(match)
+                lists.append([line.strip() for line in match.group(1).splitlines()])
+            return lists
+
+        refresh = state_paths("refresh.yml")
+        availability = state_paths("availability.yml")
+        self.assertEqual(availability[0], refresh[0])
+        self.assertEqual(availability[0], refresh[1])
 
     def test_refresh_workflow_wires_egress_secret_only_on_fetch_steps(self):
         text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
