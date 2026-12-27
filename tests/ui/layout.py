@@ -291,6 +291,8 @@ def main() -> int:
                 "      ?.textContent.trim() || '',"
                 "    meta: r.querySelector('.soon-meta')"
                 "      ?.textContent.trim() || '',"
+                "    venueHref: r.querySelector('.soon-meta a.venue-name-link')"
+                "      ?.getAttribute('href') || '',"
                 "    href: r.querySelector('a.soon-time')"
                 "      ?.getAttribute('href') || '',"
                 "    target: r.querySelector('a.soon-time')"
@@ -308,6 +310,8 @@ def main() -> int:
                   f"the module names its two-hour window ({soon['label']!r})")
             check(all(r["time"] and r["title"] and r["meta"] for r in soon["rows"]),
                   "every starting-soon row names time, film and venue")
+            check(all(r["venueHref"].startswith("#/cinema/") for r in soon["rows"]),
+                  f"every starting-soon venue name links its cinema ({len(soon['rows'])})")
             shows = [clock_minute(r["time"]) for r in soon["rows"]]
             check(all(19 * 60 + 20 <= m <= 21 * 60 for m in shows),
                   f"every row starts within the catchable two hours ({shows})")

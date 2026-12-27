@@ -641,7 +641,7 @@
   function safeHref(u) {
     u = String(u == null ? '' : u).trim();
     if (/^https?:\/\//i.test(u)) return u;
-    return /^#\/day\/\d{4}-\d{2}-\d{2}$/.test(u) ? u : '';
+    return /^#\/day\/\d{4}-\d{2}-\d{2}$/.test(u) || /^#\/cinema\/[^?#]+$/.test(u) ? u : '';
   }
 
   function hasAttrs(row, wanted) {
@@ -1432,7 +1432,7 @@
       '<span class="count-sessions"> · ' + rows.length + ' session' +
       (rows.length === 1 ? '' : 's') + '</span></span>' + viewBar('day') + '</div>';
     var scopeLine = scopeLabel
-      ? '<p class="day-scope">Sessions at <strong>' + esc(scopeLabel) + '</strong> · ' +
+      ? '<p class="day-scope">Sessions at <strong>' + venueLinkHtml(venue) + '</strong> · ' +
         '<a href="' + dayHref + '">All cinemas</a></p>'
       : '';
 
@@ -1800,8 +1800,15 @@
     for (var j = 0; j < rows.length; j++) {
       dl += '<div><dt>' + esc(rows[j][0]) + '</dt><dd>' + esc(rows[j][1]) + '</dd></div>';
     }
+    var imaxIdx = venueIndexByName(v.venue);
+    if (imaxIdx < 0) {
+      var plain = String(v.venue || '').replace(/\s+IMAX$/i, '').trim();
+      if (plain && plain !== String(v.venue || '').trim()) imaxIdx = venueIndexByName(plain);
+    }
     return '<article class="imax-card">' +
-      '<div class="imax-card-head"><h2>' + esc(v.venue) + '</h2>' +
+      '<div class="imax-card-head"><h2>' +
+      (imaxIdx >= 0 ? venueLinkHtml(S.cinemas[imaxIdx]) : esc(v.venue)) +
+      '</h2>' +
       (chainBadge(v.chain) || '') + '</div>' +
       '<p class="imax-meta">' + esc(v.suburb) + (v.opened ? ' \u00b7 opened ' + esc(v.opened) : '') + '</p>' +
       '<div class="imax-tags">' + tags + '</div>' +
@@ -1977,8 +1984,12 @@
 
   function statRow(name, count, total, href) {
     var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(count / total * 100))) : 0;
-    var label = href
-      ? '<a class="stat-name" href="' + esc(safeHref(href)) + '">' + esc(name) + '</a>'
+    var statHref = href ? safeHref(href) : '';
+    var label = statHref
+      ? '<a class="stat-name" href="' + esc(safeHref(href)) + '"' +
+        (statHref.indexOf('#/cinema/') === 0
+          ? ' aria-label="' + esc('Open the cinema page for ' + name) + '"' : '') +
+        '>' + esc(name) + '</a>'
       : '<span class="stat-name">' + esc(name) + '</span>';
     return '<li class="stat-row">' + label +
       '<span class="stat-count">' + Number(count).toLocaleString('en-AU') + '</span>' +
@@ -2067,7 +2078,8 @@
     var chainRows = '';
     for (i = 0; i < chains.length; i++) chainRows += statRow(chains[i][0], chains[i][1], chainsMax);
     var venueRows = '';
-    for (i = 0; i < venues.length; i++) venueRows += statRow(venues[i][0], venues[i][1], venuesMax);
+    for (i = 0; i < venues.length; i++) venueRows += statRow(venues[i][0], venues[i][1], venuesMax,
+      '#/cinema/' + encodeURIComponent(venues[i][0]));
 
     html += '<section class="stats-section"><h2>Sessions by day</h2>' +
       '<ol class="stat-list">' + dailyRows + '</ol></section>' +
@@ -2284,7 +2296,7 @@
         time + '</a>'
       : '<span class="soon-time">' + time + '</span>';
     var meta = [];
-    if (cinema[0]) meta.push(venueNameHtml(cinema));
+    if (cinema[0]) meta.push(venueLinkHtml(cinema));
     if (cinema[2] && !suburbInName(cinema)) meta.push(esc(cinema[2]));
     var sep = ' <span class="msep">\u00b7</span> ';
     var km = S.place ? kmTo(S.rowCinema[row]) : null;
@@ -2482,7 +2494,7 @@
     var near = S.place ? nearestOf(rows) : null;
     return '<details class="film cinema-card">' +
       '<summary><div class="film-main">' +
-        '<h2 class="film-title">' + venueNameHtml(cinema) + '</h2>' +
+        '<h2 class="film-title">' + venueLinkHtml(cinema) + '</h2>' +
         metaLine(null, meta, near) +
       '</div>' +
       '<div class="film-times"><span class="time">from ' + clock(first) + '</span></div>' +
@@ -2572,11 +2584,11 @@
       if (av[0] === 1 && !limited) limited = { row: sorted[a], av: av };
     }
     if (!scarce) scarce = limited;
-    var scarceVenue = scarce ? S.cinemas[S.rowCinema[scarce.row]][0] : '';
+    var scarceVenueHtml = scarce ? venueLinkHtml(S.cinemas[S.rowCinema[scarce.row]]) : '';
     var availLine = scarce
       ? '<p class="film-avail">' + availabilityTag(scarce.av) +
         '<span class="film-avail-time"> at ' + clock(S.rowMinute[scarce.row]) +
-        (scarceVenue ? ' \u00b7 ' + esc(scarceVenue) : '') + '</span></p>'
+        (scarceVenueHtml ? ' \u00b7 ' + scarceVenueHtml : '') + '</span></p>'
       : '';
 
     // Name a venue instead of only counting cinemas: under the IMAX filter
@@ -2592,13 +2604,14 @@
       if (leadKm != null) near = { km: leadKm, idx: lead };
       else near = null;
     }
-    var venueName = nearIdx != null ? S.cinemas[nearIdx][0]
-      : (sorted.length ? S.cinemas[S.rowCinema[sorted[0]]][0] : '');
-    var meta = venueName
-      ? venueName + (venueCount > 1 ? ' +' + (venueCount - 1) : '')
+    var venueIdx = nearIdx != null ? nearIdx
+      : (sorted.length ? S.rowCinema[sorted[0]] : -1);
+    var metaHtml = venueIdx >= 0
+      ? venueLinkHtml(S.cinemas[venueIdx]) +
+        (venueCount > 1 ? ' +' + (venueCount - 1) : '')
       : 'No upcoming sessions';
-    if (film[3]) meta += ' · ' + film[3];
-    if (film[4]) meta += ' · ' + film[4] + ' min';
+    if (film[3]) metaHtml += ' \u00b7 ' + esc(film[3]);
+    if (film[4]) metaHtml += ' \u00b7 ' + film[4] + ' min';
 
     var poster = posterTile(film, '');
     // A card inside a time section links to the film page already scoped to
@@ -2614,7 +2627,7 @@
       '<div class="film-main">' +
         '<div class="film-head"><h2 class="film-title">' + esc(film[1]) + '</h2>' +
         filmBadges(film) + '</div>' +
-        metaLine(film, meta, near) +
+        metaLine(film, '', near, metaHtml) +
         (times ? '<div class="film-times">' + times + '</div>' : '') +
         availLine +
       '</div>' +
@@ -2694,7 +2707,7 @@
 
   /* The meta line: score chips, the place block (distance then the car/PT pair),
      then escaped text. A null film (a cinema card) has no score chips. */
-  function metaLine(film, meta, near) {
+  function metaLine(film, meta, near, metaHtml) {
     var bits = film ? scoreBits(film) : [];
     var sep = ' <span class="msep">\u00b7</span> ';
     var html = bits.join(sep);
@@ -2702,7 +2715,11 @@
       html += (html ? sep : '') + '<span class="mrest">' +
         esc(fmtKm(near.km)) + ' ' + travelBits(near.km, near.idx) + '</span>';
     }
-    if (meta) html += (html ? sep : '') + '<span class="mrest">' + esc(meta) + '</span>';
+    if (metaHtml) {
+      html += (html ? sep : '') + '<span class="mrest">' + metaHtml + '</span>';
+    } else if (meta) {
+      html += (html ? sep : '') + '<span class="mrest">' + esc(meta) + '</span>';
+    }
     return '<p class="film-meta">' + html + '</p>';
   }
 
@@ -2853,6 +2870,13 @@
       '<span class="vn-branch">' + esc(branch) + '</span>';
   }
 
+  /* A venue name wherever it reads as a label opens that venue's own page. */
+  function venueLinkHtml(c) {
+    return '<a class="venue-name-link" href="#/cinema/' + encodeURIComponent(c[0]) +
+      '" aria-label="' + esc('Open the cinema page for ' + c[0]) + '">' +
+      venueNameHtml(c) + '</a>';
+  }
+
   function suburbInName(c) {
     var sub = (c[2] || '').toLowerCase();
     return !!sub && (' ' + (c[0] || '').toLowerCase() + ' ')
@@ -2923,7 +2947,7 @@
       });
       var nearKm = S.place ? kmTo(order[k]) : null;
       html += '<div class="venue">' +
-        '<div class="venue-head"><span class="venue-name">' + venueNameHtml(cinema) + '</span>' +
+        '<div class="venue-head"><span class="venue-name">' + venueLinkHtml(cinema) + '</span>' +
         (cinema[2] && !suburbInName(cinema)
           ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(order[k]) +
@@ -3470,7 +3494,7 @@
         (list.length === 1 ? '' : 's') + '</span>';
       html += '<div class="cinema-block" data-film-cinema="' + cinemaIdx + '">' +
         '<div class="venue-head">' +
-        '<span class="venue-name">' + venueNameHtml(cinema) + '</span>' +
+        '<span class="venue-name">' + venueLinkHtml(cinema) + '</span>' +
         (cinema[2] && !suburbInName(cinema)
           ? '<span class="venue-sub">' + esc(cinema[2]) + '</span>' : '') +
         venueActions(cinemaIdx) +

@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from playwright.sync_api import sync_playwright
 
-from harness import check, load_bundle, report, serve
+from harness import check, load_bundle, open_all_lazy, report, serve
 
 OPTIONS_JS = r"""
 () => {
@@ -244,6 +244,91 @@ def main() -> int:
                 "   return brand && branch ? branch.left - brand.right : -1; })})")
             check(listed["rows"] == 12 and all(g >= 1 for g in listed["gaps"]),
                   f"See all lists every matching cinema with spaced chain names ({listed['rows']} rows, gaps {listed['gaps'][:3]})")
+
+            # Every displayed cinema name links to that venue's own page.
+            def venue_links(selector: str) -> dict:
+                return page.evaluate(
+                    """(selector) => ({
+                      total: document.querySelectorAll(selector).length,
+                      bad: [...document.querySelectorAll(selector)]
+                        .filter(a => !(a.getAttribute('href') || '').startsWith('#/cinema/'))
+                        .map(a => a.outerHTML.slice(0, 120)),
+                      badLabel: [...document.querySelectorAll(selector)]
+                        .filter(a => !(a.getAttribute('aria-label') || '')
+                          .startsWith('Open the cinema page for ')).length
+                    })""", selector)
+
+            page.goto(base + "#/search/" + quote(cinema_name), wait_until="networkidle")
+            page.wait_for_selector(".search-cinemas .cine-link")
+            page.click(".search-cinemas .cine-link")
+            page.wait_for_function("location.hash.startsWith('#/cinema/')")
+            page.wait_for_selector(".cinema-hero h1")
+            check(page.evaluate("() => document.querySelector('.cinema-hero h1').textContent.trim()") == cinema_name,
+                  "clicking a search-result cinema opens its cinema page")
+
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".film-card")
+            cards = venue_links(".film-card .film-meta .venue-name-link")
+            check(cards["total"] > 0 and not cards["bad"],
+                  f"day film cards link cinema names to cinema pages ({cards['total']})")
+            first = page.locator(".film-card .film-meta .venue-name-link").first
+            label = first.inner_text().strip()
+            href = first.get_attribute("href")
+            first.click()
+            page.wait_for_function("location.hash.startsWith('#/cinema/')")
+            page.wait_for_selector(".cinema-hero h1")
+            opened_cinema = page.evaluate(
+                "() => ({hash: location.hash,"
+                " h1: document.querySelector('.cinema-hero h1')?.textContent.trim() || ''})")
+            check(opened_cinema["hash"] == href and opened_cinema["h1"] == label,
+                  f"clicking a day card cinema name opens that cinema ({label!r})")
+
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".film-card")
+            page.evaluate("() => { document.querySelector('.film-card .film-details').open = true; }")
+            page.wait_for_selector(".film-card .venue .venue-name-link", state="attached")
+            expanded = venue_links(".film-card .venue .venue-name-link")
+            check(expanded["total"] > 0 and not expanded["bad"],
+                  f"expanded day cards link venue names ({expanded['total']})")
+
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".film-card")
+            page.click('[data-view="cinema"][data-view-kind="day"]')
+            page.wait_for_selector(".cinema-card .venue-name-link")
+            grouped = venue_links(".cinema-card .venue-name-link")
+            check(grouped["total"] > 0 and not grouped["bad"],
+                  f"day-by-cinema cards link cinema names ({grouped['total']})")
+
+            page.goto(base + "#/day/" + bundle["dates"][-1] + "?cinema=" +
+                      quote(bundle["cinemas"][0][0]), wait_until="networkidle")
+            page.wait_for_selector(".day-scope .venue-name-link")
+            scoped = venue_links(".day-scope .venue-name-link")
+            check(scoped["total"] == 1 and not scoped["bad"],
+                  "scoped day banner links its cinema")
+
+            film_name = bundle["films"][bundle["screenings"][0][1]][0]
+            page.goto(base + "#/film/" + quote(film_name), wait_until="networkidle")
+            open_all_lazy(page)
+            page.wait_for_selector(".venue .venue-name-link", state="attached")
+            film_links = venue_links(".venue .venue-name-link")
+            check(film_links["total"] > 0 and not film_links["bad"],
+                  f"film page venue blocks link cinemas ({film_links['total']})")
+
+            page.goto(base + "#/stats?window=all", wait_until="networkidle")
+            page.wait_for_selector(".stat-list a.stat-name[href^='#/cinema/']")
+            stats = venue_links(".stat-list a.stat-name[href^='#/cinema/']")
+            check(stats["total"] > 0 and not stats["bad"],
+                  f"stats top venues link cinemas ({stats['total']})")
+
+            page.goto(base + "#/imax", wait_until="networkidle")
+            page.wait_for_selector(".imax-card h2 .venue-name-link")
+            imax = venue_links(".imax-card h2 .venue-name-link")
+            card_count = page.locator(".imax-card").count()
+            check(imax["total"] == card_count and not imax["bad"],
+                  f"IMAX guide venue headings link cinemas ({imax['total']}/{card_count})")
+            all_links = [cards, expanded, grouped, scoped, film_links, stats, imax]
+            check(all(not group.get("badLabel") for group in all_links),
+                  "cinema name links carry the accessible cinema-page label")
 
             browser.close()
     finally:

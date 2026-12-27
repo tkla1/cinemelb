@@ -861,6 +861,19 @@ bars and marks page nav `Cinemas` (`aria-current="page"`).
   switch, empty and unknown states); uv run python tests/ui/layout.py (route chrome)
   status: passing (2026-12-28; tests/ui/search.py and tests/ui/layout.py)
 
+AC-066 [must] Every displayed cinema name links to that venue's page. In day film-card
+meta lines, expanded film venue rows, day-by-cinema headings, the scoped day banner,
+film-page venue headings, Starting soon rows and IMAX guide headings, the venue name is
+an `a.venue-name-link` with href `#/cinema/<encoded venue>`; stats top venues use
+`a.stat-name` with that href (still restricted by `safeHref`). Every such link carries
+an accessible label starting `Open the cinema page for `. IMAX guide entries whose
+venue has a trailing ` IMAX` suffix resolve to the matching cinema index entry.
+Activating one opens that venue's cinema page.
+  given: built bundle with venues on day, film, stats, IMAX and Starting soon surfaces
+  check: dom: uv run python tests/ui/search.py (cinema links and click target);
+         uv run python tests/ui/layout.py (Starting soon venue links)
+  status: passing (2026-12-28; tests/ui/search.py and tests/ui/layout.py)
+
 
 ## 10. Decision log
 
@@ -2222,6 +2235,34 @@ Consequences: AC-049, AC-057, AC-063, AC-065; `cinemelb/web/app.js` (`renderCine
 `cinemelb/web/gallery.html`, `cinemelb/web/app.css`, `components.json`, `tests/ui/search.py`,
 `tests/ui/layout.py`, SPEC; no bundle, data, schema or deployment change.
 
+### D-048 Cinema names link to venue pages everywhere (2026-12-28)
+
+Context: a cinema name on a day card, film page, stats list, Starting soon row or IMAX
+guide was plain text even though the venue has its own page; only the index, search
+results and top-bar suggestions navigated there. A visitor who spots a cinema mid-browse
+had no direct path to its details and full day list.
+
+Decision: add `venueLinkHtml(cinema)` as the one helper for a linked venue name, reusing
+`venueNameHtml` and setting `href="#/cinema/<encoded venue>"` with an
+`Open the cinema page for <venue>` label. Use it on day film-card meta lines (with the
+nearest-venue fallback computed from the first sorted session when no place is set),
+expanded venue rows, day-by-cinema headings, the scoped day banner, film-page venue
+blocks, stats top venue rows, Starting soon rows and IMAX guide headings. For IMAX guide
+entries whose display name has a trailing ` IMAX` suffix that is not a bundle cinema name,
+strip the suffix and resolve the underlying venue index. Allow `#/cinema/...` hashes in
+`safeHref` so stats rows keep their links. Style the link with inherited color and an
+underline on hover/focus-visible so `.vn-brand`/`.vn-branch` marks keep their spacing.
+
+Rejected: making the whole film card or IMAX card clickable (nested links and ambiguous
+targets); a second wrapper markup path (the helper keeps brand/branch rendering and
+accessible naming consistent); linking unknown guide venues to a not-found page (only
+resolved index entries become links).
+
+Consequences: AC-066; `cinemelb/web/app.js` (`venueLinkHtml`, `filmCard`, `metaLine`,
+`imaxCard`, `renderStats`, `soonRow`, `venueBlocks`, `dayByCinema`, day scope banner,
+`safeHref`), `cinemelb/web/app.css`, `tests/ui/search.py`, `tests/ui/layout.py`, SPEC;
+no bundle, data, schema or deployment change.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2252,6 +2293,7 @@ Consequences: AC-049, AC-057, AC-063, AC-065; `cinemelb/web/app.js` (`renderCine
 | 24 (complete 2026-12-27) | Metadata confidence and poster consistency (D-044): recent runtime tolerance; chosen-candidate runtime-mismatch review; stale review-row recheck; hidden-row export suppression; poster/rating IMDb-id consistency with venue exemption; cache repair and tests | AC-062 green via `tests.test_ratings`, `tests.test_posters`, `tests.test_export`, full unit suite (218 tests, 1 skipped), all 7 UI suites and metadata audit; bundle audit confirms corrected Minotaur/Hexed/Behemoth and no hidden scores or resolver posters | Revert `ratings.py`, `export.py`, `posters.py`, `cli.py`, the three metadata test modules and docs; restore `scratch/backups/metadata-fix-2026-12-27/` caches; no DB or bundle schema change |
 | 25 (pending 2026-12-27) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
 | 26 (complete 2026-12-28) | Cinema suggestions and venue page (D-047): top-bar cinema options, `#/cinema/<venue>[/<iso>]` venue page, rail day switching, venue-page links from index/search | AC-065 green via `tests/ui/search.py` (cinema suggestion, venue page, rail day switch) and `tests/ui/layout.py`; full checks pass | Revert `renderCinema`/`openCinema` route, `.sug-cinema`, gallery section/script and manifest entry, CSS block and AC-063/065 wording; restore `cinemaRow` href to `#/day/<today ISO>?cinema=`; no bundle/data change |
+| 27 (complete 2026-12-28) | Linked cinema names everywhere (D-048): `venueLinkHtml` on day cards, expanded venues, day-by-cinema headings, scoped banner, film page, stats, Starting soon and IMAX guide; `safeHref` cinema hashes | AC-066 green via `tests/ui/search.py` and `tests/ui/layout.py`; full checks pass | Revert `venueLinkHtml` call sites and `.venue-name-link` CSS; no bundle, data or route change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

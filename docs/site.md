@@ -240,7 +240,10 @@ describe sessions, not venues. A venue's name (on the index, in search results
 and in the top-bar suggestions) opens its own page at `#/cinema/<venue>`: the
 venue's details, contact actions and tags, then every film it screens on the
 selected day with full session tables. The day rail stays on that page and
-switches days inside the venue (`#/cinema/<venue>/<iso>`).
+switches days inside the venue (`#/cinema/<venue>/<iso>`). Cinema names are
+links to that page wherever they appear: day film cards, expanded venue rows,
+day-by-cinema headings, the venue-scoped day banner, film pages, stats top
+venues, Starting soon rows and IMAX guide headings.
 
 Each group heading shows the chain's own wordmark, drawn in `currentColor` so
 one asset serves both themes. Village, Hoyts, Reading and ACMI publish vector

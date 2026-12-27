@@ -736,6 +736,15 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
   margin-bottom: 5px;
 }
 .venue-name { font-size: 13.5px; font-weight: 620; }
+.venue-name-link { color: inherit; text-decoration: none; }
+.venue-name-link:hover,
+.venue-name-link:focus-visible {
+  color: var(--accent-2); text-decoration: underline;
+}
+.venue-name-link:hover .vn-brand,
+.venue-name-link:hover .vn-branch,
+.venue-name-link:focus-visible .vn-brand,
+.venue-name-link:focus-visible .vn-branch { color: inherit; }
 .venue-sub { font-size: 12px; color: var(--text-3); }
 /* The branch of a chain venue ("Frankston" in "Hoyts Frankston") is part of
    the name, so it sits on the same line at body weight instead of becoming a
