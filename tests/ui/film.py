@@ -97,7 +97,8 @@ def main() -> int:
                 "   .map(b => b.textContent.trim()),"
                 " sort: [...document.querySelectorAll('#film-sort option')]"
                 "   .map(o => o.value),"
-                " selected: document.querySelector('#film-sort')?.value || ''})")
+                " selected: document.querySelector('#film-sort')?.value || '',"
+                " rail: !!(document.getElementById('rail')?.getClientRects().length)})")
             check(hero["h1"] == film[1], f"hero heading is the film title ({hero['h1']!r})")
             check(hero["poster"], "hero renders the poster box")
             check(bool(hero["facts"]), f"hero lists facts ({hero['facts']!r})")
@@ -108,6 +109,8 @@ def main() -> int:
             check(hero["sort"] == ["soonest"] and hero["selected"] == "soonest",
                   f"film sort defaults to Soonest and hides place modes without a place "
                   f"({hero['sort']})")
+            check(not hero["rail"],
+                  "the film page hides the global day rail (its own Days group is the schedule)")
 
             # Score chips open the source in a new, isolated tab.
             chips = page.evaluate(

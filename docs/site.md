@@ -123,7 +123,9 @@ demand alone.
 
 A film page offers the same pivot: **by day** (day → venue), **by cinema**
 (venue → day), or **by time** (time of day → day → venue). The choice is a view
-preference, so it is remembered in `localStorage` and survives a reload. Opening
+preference, so it is remembered in `localStorage` and survives a reload. The
+global 14-day rail is hidden on a film page, so the page's own day rows are the
+only day strip; the filter bar still narrows the film's sessions. Opening
 a film from a day's time section carries that section into the page
 (`#/film/<key>?time=late-night`): only those times are listed, the heading names
 the section, and **Show all times** clears the range. Venues default to

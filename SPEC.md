@@ -353,10 +353,13 @@ many sessions were hidden and offers a Clear control.
   check: dom: uv run python tests/ui/states.py  (filtered-empty case)
   status: passing (hidden count named, Clear restores the day)
 
-AC-016 [must] The day rail marks exactly one day with aria-current="date" and shows the
-14-day window from today.
+AC-016 [must] On day-scoped pages the day rail marks exactly one day with
+aria-current="date" and shows the 14-day window from today. The film page hides the
+global day rail; its own Days grouping (or cinema/time grouping) is its schedule
+navigation, so there are no two day strips at once.
   check: dom: uv run python tests/ui/layout.py  (rail case, 320/390/1280)
-  status: passing (1 aria-current, 14 days at every width)
+         uv run python tests/ui/film.py  (film page hides the rail)
+  status: passing (1 aria-current, 14 days at every width; film rail hidden)
 
 AC-017 [must] Grouping and sort controls expose aria-pressed/selected state and persist
 across reload via cinemelb-view/cinemelb-sort; "Nearest" and both travel sorts are absent
@@ -445,7 +448,8 @@ snapshot.
   status: passing (2026-12-05: 366 films, 58 cinemas, 16,397 screenings, 131 dates)
 
 AC-030 [should] The film page groups sessions by day, cinema or time, and remembers the
-choice with the day view's preference. Multi-group views start as bounded native
+choice with the day view's preference. It hides the global 14-day day rail (D-052) so
+the page's own day rows are the only day control. Multi-group views start as bounded native
 disclosures (day shells, cinema-day shells, time buckets) whose bodies render on first open
 and are removed on close; a lone group at a level auto-opens. Summaries contain text only;
 cinema venue headings/actions stay visible outside the disclosure. Counts, sorting, time
@@ -2423,6 +2427,27 @@ Consequences: AC-043 and AC-054 updated; `cinemelb/web/app.js`, `app.css` (remov
 change. Revert: restore `cinemaSortBar` and old badge strings; remove `.st-avail-fmt`
 styles and test cases.
 
+### D-052 Hide the global day rail on film pages (2026-12-28)
+
+Context: a film page showed two day controls at once: the global 14-day `#rail` under the
+header (whose links opened the day page, not this film) and the film's own Days grouping as
+collapsible rows. The rail highlighted today and navigated away, so it was both wrong for the
+page and redundant with the film's schedule.
+
+Decision: hide `#rail` on `#/film/...` routes (`render()` sets `rail.hidden` for `film`,
+`trending` and `stats`). The film's own Days grouping (or Cinema/Time grouping, with the
+existing sort/time-scope controls and filter bar) remains the single schedule navigation.
+The rail stays visible on day, cinema, IMAX and other day-scoped routes.
+
+Rejected: making the rail filter the film page to one date (would leave the day collapsibles
+as a second model and hide sessions past the 14-day window); removing the film's Days
+grouping (loses the all-dates overview and grouping persistence); hiding the whole flat
+chrome on film pages (filters and near bar still narrow this film's sessions).
+
+Consequences: AC-016 and AC-030 updated; `cinemelb/web/app.js` (`render`), `tests/ui/film.py`,
+`tests/ui/layout.py`, `docs/site.md`, SPEC; no bundle, CSS or data change. Revert: remove
+`route.name === 'film'` from the rail hidden expression and its test/doc clauses.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2457,6 +2482,7 @@ styles and test cases.
 | 28 (complete 2026-12-28) | Seating catalogue (D-050): `cinemelb/seating.py` derives 15 features from formats, badges and map types; bundle v6 `seating`; chips on cinema index, venue hero and day cinema cards; honest unknown fallback | AC-067 green via `tests/test_seating.py` (4 tests) and `tests/ui/features.py` (seating cases); full checks pass | Revert `seating.py`, export `seating`, chips helpers/CSS/tests/docs; no adapter or DB change |
 | 29 (complete 2026-12-28) | In-site seat maps (D-049): compact Hoyts/IMAX layout+status in cache and bundle v6 `seat_maps`; session-table disclosure with labelled map, legend, accessible summary, token styling and internal mobile scroll; gzip cap raised to 500 KB | AC-068 green via `tests/test_features.py`, `tests/test_seating.py`, `tests/test_export.py` and `tests/ui/features.py`; maps render and toggle at 390/1280; budget holds | Restore 260 KB cap; revert `seat_maps` cache/export/UI/CSS/validation/tests/docs; keep availability counts untouched |
 | 30 (complete 2026-12-28) | Film-page Sort select (Soonest / Soonest by car / Soonest by PT / Nearest, place-gated, `filmSort` persisted with legacy migration) and format-prefixed availability wording (`IMAX · Only accessible seats left`, distinct venue/time/format on collapsed cues) (D-051) | AC-043, AC-054 green via `tests/ui/film.py` and `tests/ui/features.py`; state/layout/search/alias suites pass | Revert `filmSortSelect`, `orderFilmVenues`, `sessionFormatText`, `.st-avail-fmt` CSS and updated tests/docs; bundle unchanged |
+| 31 (complete 2026-12-28) | Film page hides global day rail (D-052); film Days/Cinemas/Times grouping is the single schedule navigation | AC-016, AC-030 green via `tests/ui/film.py` and `tests/ui/layout.py` at 320/390/1280 | Revert `route.name === 'film'` from rail hidden check and test/docs clauses |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

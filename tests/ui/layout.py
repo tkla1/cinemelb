@@ -708,6 +708,9 @@ def main() -> int:
                     if hidden_chrome:
                         check(not data["rail"] and not data["filters"] and not data["nearbar"],
                               f"{label} {hash_}: day chrome hidden ({data['rail']}, {data['filters']}, {data['nearbar']})")
+                    elif hash_.startswith("#/film/"):
+                        check(not data["rail"],
+                              f"{label} {hash_}: film page hides the global day rail")
             routes_ctx.close()
 
             prompt_ctx = browser.new_context(viewport={"width": 1280, "height": 800})

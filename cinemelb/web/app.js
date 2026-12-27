@@ -1063,7 +1063,8 @@
     var nearbar = document.getElementById('nearbar');
     if (nearbar) nearbar.hidden = flat;
     var rail = document.getElementById('rail');
-    if (rail) rail.hidden = route.name === 'trending' || route.name === 'stats';
+    if (rail) rail.hidden = route.name === 'film' || route.name === 'trending' ||
+      route.name === 'stats';
     if (route.name === 'film') renderFilm(main, route.film, route.time, route.history);
     else if (route.name === 'search') renderSearch(main, route.q, route.history);
     else if (route.name === 'trending') renderTrending(main, route.view);
