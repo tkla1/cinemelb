@@ -22,13 +22,15 @@ jobs:
           curl -sS -m 30 -D /tmp/h -o /tmp/b -w 'status=%{http_code}\n' \
             -H "X-Egress-Key: $KEY" -H "Accept: application/json" \
             "$URL/village/api/algolia/sessions/hits?f.c=004"
-          grep -iE '^(x-egress|cf-ray|content-type):' /tmp/h
+          cat /tmp/h
           head -c 100 /tmp/b; echo
-          echo "--- test worker direct"
+          echo "--- test worker direct (oc)"
           curl -sS -m 30 "$T/direct"; echo
           echo "--- test worker spoof cf-connecting-ip"
           curl -sS -m 30 "$T/direct?cf-connecting-ip=203.20.10.10"; echo
           echo "--- test worker x-forwarded-for"
           curl -sS -m 30 "$T/direct?x-forwarded-for=203.20.10.10"; echo
-          echo "--- test worker alarm"
-          curl -sS -m 50 "$T/alarm"; echo
+          echo "--- test worker true-client-ip"
+          curl -sS -m 30 "$T/direct?true-client-ip=203.20.10.10"; echo
+          echo "--- test worker alarm2"
+          curl -sS -m 45 "$T/alarm2"; echo
