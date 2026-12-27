@@ -1442,9 +1442,21 @@
     document.title = shortDay(dayIso) + (scopeLabel ? ' at ' + scopeLabel : '') + ' — cinemelb';
   }
 
-  /* The full search page: every match as a poster tile, not just the six in
-     the header dropdown. Relevance is the default order; the sort applies to
-     the whole result set. */
+  function cinemaSnapshot() {
+    var next = new Map(), when = new Map(), counts = new Map(), c, i;
+    for (i = 0; i < S.rowFilm.length; i++) {
+      if (isPast(i)) continue;
+      c = S.rowCinema[i];
+      counts.set(c, (counts.get(c) || 0) + 1);
+      var k = S.rowDate[i] * 1440 + S.rowMinute[i];
+      if (!(when.get(c) <= k)) { when.set(c, k); next.set(c, i); }
+    }
+    return { next: next, counts: counts };
+  }
+
+  /* The full search page: every film match as a poster tile and every cinema
+     match as a venue row, not just the six quick hits in the header dropdown.
+     Relevance is the default film order; the sort applies to the film set. */
   function renderSearch(main, query, includeHistory) {
     var q = String(query || '').trim();
     var lower = q.toLowerCase();
@@ -1452,14 +1464,16 @@
     if (input && input.value.trim().toLowerCase() !== lower) input.value = q;
 
     if (!lower) {
-      main.innerHTML = '<div class="empty"><h2>Search films</h2>' +
-        '<p>Type a title in the search box above, or <a href="#/">browse today</a>.</p></div>';
+      main.innerHTML = '<div class="empty"><h2>Search films or cinemas</h2>' +
+        '<p>Type a film title or cinema name in the search box above, or ' +
+        '<a href="#/">browse today</a>.</p></div>';
       document.title = 'Search — cinemelb';
       return;
     }
 
     var results = searchMatches(lower, 2000, includeHistory);
     var allMatches = includeHistory ? results : searchMatches(lower, 2000, true);
+    var cinemas = searchCinemaMatches(lower, 2000);
     var hiddenPast = 0;
     if (!includeHistory) {
       for (var h = 0; h < allMatches.length; h++) {
@@ -1469,16 +1483,20 @@
     var toggle = '<button type="button" class="chip" data-search-history ' +
       'aria-pressed="' + (includeHistory ? 'true' : 'false') + '">' +
       'Include past screenings</button>';
+    var count = results.length + ' film' + (results.length === 1 ? '' : 's');
+    if (cinemas.length) {
+      count += ' \u00b7 ' + cinemas.length + ' cinema' +
+        (cinemas.length === 1 ? '' : 's');
+    }
+    if (includeHistory) count += ' \u00b7 including past screenings';
     var head = '<div class="day-head search-head">' +
       '<h1>Results for \u201c' + esc(q) + '\u201d</h1>' +
-      '<span class="count" aria-live="polite">' + results.length + ' film' +
-      (results.length === 1 ? '' : 's') +
-      (includeHistory ? ' \u00b7 including past screenings' : '') + '</span>' +
+      '<span class="count" aria-live="polite">' + count + '</span>' +
       '<div class="view-row">' + toggle +
       (results.length ? searchSortSelect() : '') + '</div>' +
       '</div>';
 
-    if (!results.length) {
+    if (!results.length && !cinemas.length) {
       var empty;
       if (!includeHistory && hiddenPast) {
         empty = '<h2>No upcoming screenings match \u201c' + esc(q) + '\u201d</h2>' +
@@ -1488,8 +1506,8 @@
           (hiddenPast === 1 ? 'it' : 'them') + ', or ' +
           '<a href="#/">browse what is on today</a>.</p>';
       } else {
-        empty = '<h2>No films match \u201c' + esc(q) + '\u201d</h2>' +
-          '<p>Try a shorter title, or ' +
+        empty = '<h2>No films or cinemas match \u201c' + esc(q) + '\u201d</h2>' +
+          '<p>Try a shorter title or cinema name, or ' +
           '<a href="#/">browse what is on today</a>.</p>';
       }
       main.innerHTML = head + '<div class="empty">' + empty + '</div>';
@@ -1497,25 +1515,41 @@
       return;
     }
 
-    var list = results.slice();
-    if (S.searchSort === 'rating') {
-      list.sort(function (a, b) {
-        var ra = filmRating(S.films[a.i]);
-        var rb = filmRating(S.films[b.i]);
-        if (ra === null) ra = -1;
-        if (rb === null) rb = -1;
-        return rb - ra || a.title.localeCompare(b.title);
-      });
-    } else if (S.searchSort === 'title') {
-      list.sort(function (a, b) { return a.title.localeCompare(b.title); });
+    var html = head;
+    if (cinemas.length) {
+      var snap = cinemaSnapshot();
+      html += '<section class="cine-group search-cinemas" ' +
+        'aria-labelledby="search-cinemas-head">' +
+        '<h2 class="cine-group-head" id="search-cinemas-head">Cinemas' +
+        '<span class="cine-group-count">' + cinemas.length + '</span></h2>' +
+        '<ul class="cine-list">';
+      for (var ci = 0; ci < cinemas.length; ci++) {
+        var cinemaIdx = cinemas[ci].i;
+        html += cinemaRow(cinemaIdx, snap.next.get(cinemaIdx),
+          snap.counts.get(cinemaIdx) || 0);
+      }
+      html += '</ul></section>';
     }
-
-    var html = head + '<div class="poster-grid">';
-    for (var i = 0; i < list.length; i++) {
-      var idx = list[i].i;
-      html += filmTile(idx, S.byFilm.get(idx) || [], false, includeHistory);
+    if (results.length) {
+      var list = results.slice();
+      if (S.searchSort === 'rating') {
+        list.sort(function (a, b) {
+          var ra = filmRating(S.films[a.i]);
+          var rb = filmRating(S.films[b.i]);
+          if (ra === null) ra = -1;
+          if (rb === null) rb = -1;
+          return rb - ra || a.title.localeCompare(b.title);
+        });
+      } else if (S.searchSort === 'title') {
+        list.sort(function (a, b) { return a.title.localeCompare(b.title); });
+      }
+      html += '<div class="poster-grid">';
+      for (var i = 0; i < list.length; i++) {
+        var idx = list[i].i;
+        html += filmTile(idx, S.byFilm.get(idx) || [], false, includeHistory);
+      }
+      html += '</div>';
     }
-    html += '</div>';
     main.innerHTML = html;
     document.title = 'Search: ' + q + ' — cinemelb';
   }
@@ -1523,14 +1557,7 @@
   /* The venue index answers "what is in this build", not "what is on": one
      card per room, grouped by chain, with only its next session. */
   function renderCinemas(main) {
-    var next = new Map(), when = new Map(), counts = new Map(), c, i;
-    for (i = 0; i < S.rowFilm.length; i++) {
-      if (isPast(i)) continue;
-      c = S.rowCinema[i];
-      counts.set(c, (counts.get(c) || 0) + 1);
-      var k = S.rowDate[i] * 1440 + S.rowMinute[i];
-      if (!(when.get(c) <= k)) { when.set(c, k); next.set(c, i); }
-    }
+    var snap = cinemaSnapshot(), next = snap.next, counts = snap.counts, c, i;
     var groups = {}, rank = ['Village', 'Hoyts', 'Palace', 'Reading',
       'IMAX', 'Acmi', 'Metro', 'United'];
     for (i = 0; i < S.cinemas.length; i++) {
@@ -1648,6 +1675,29 @@
     }
     main.innerHTML = html;
     document.title = 'IMAX in Melbourne — cinemelb';
+  }
+
+  /* Under the IMAX filter, the widest-screen IMAX venue leads every venue
+     ordering (and collapsed film venue summary) so the flagship screen is
+     first, while the remaining venues keep their normal order. */
+  function imaxLeadCinema() {
+    if (!S.filters || !S.filters.imax || !S.imax || !S.imax.length) return -1;
+    var best = null;
+    for (var i = 0; i < S.imax.length; i++) {
+      var w = S.imax[i].screen_width_m;
+      if (typeof w !== 'number' || w <= 0) continue;
+      if (!best || w > best.screen_width_m) best = S.imax[i];
+    }
+    if (!best) return -1;
+    for (var c = 0; c < S.cinemas.length; c++) {
+      if (S.cinemas[c][0] === best.venue) return c;
+    }
+    return -1;
+  }
+
+  function leadFirst(lead, a, b) {
+    if (lead < 0) return 0;
+    return (a === lead ? 0 : 1) - (b === lead ? 0 : 1);
   }
 
   function filmIndexByKey(key) {
@@ -2210,7 +2260,10 @@
     var order = Array.from(byCinema.keys());
     var mode = S.sort;
     if (sortNeedsPlace(mode) && !S.place) mode = 'soonest';
+    var lead = imaxLeadCinema();
     order.sort(function (a, b) {
+      var leadCmp = leadFirst(lead, a, b);
+      if (leadCmp) return leadCmp;
       var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
       if (mode === 'near') {
         var da = kmTo(a), db = kmTo(b);
@@ -2365,10 +2418,19 @@
         (scarceVenue ? ' \u00b7 ' + esc(scarceVenue) : '') + '</span></p>'
       : '';
 
-    // Name a venue instead of only counting cinemas: with a place, the nearest
-    // one (so the distance matches); without one, the next session's venue.
+    // Name a venue instead of only counting cinemas: under the IMAX filter
+    // the flagship/lead screen is first even if a nearer one also shows it;
+    // otherwise with a place the nearest one, and without one the next session.
+    var lead = imaxLeadCinema();
+    var leadInRows = lead >= 0 && !!venues[lead];
     var near = S.place ? nearestOf(sorted) : null;
     var nearIdx = near ? near.idx : null;
+    if (leadInRows) {
+      nearIdx = lead;
+      var leadKm = S.place ? kmTo(lead) : null;
+      if (leadKm != null) near = { km: leadKm, idx: lead };
+      else near = null;
+    }
     var venueName = nearIdx != null ? S.cinemas[nearIdx][0]
       : (sorted.length ? S.cinemas[S.rowCinema[sorted[0]]][0] : '');
     var meta = venueName
@@ -2677,7 +2739,10 @@
     }
     var order = Array.from(byVenue.keys());
     var mode = S.cinemaSort === 'distance' && S.place ? 'distance' : 'time';
+    var lead = imaxLeadCinema();
     order.sort(function (a, b) {
+      var leadCmp = leadFirst(lead, a, b);
+      if (leadCmp) return leadCmp;
       var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
       if (mode === 'distance') {
         var da = kmTo(a), db = kmTo(b);
@@ -2756,13 +2821,21 @@
     return table[slot];
   }
 
+  function premiumSeatsText(av) {
+    if (!av || av.length < 3 || av[2] == null) return '';
+    return av[2] + ' premium seat' + (av[2] === 1 ? '' : 's') + ' left';
+  }
+
   function availabilityText(av) {
     if (!av) return '';
-    if (av[0] === 1) return av[1] != null ? 'Only ' + av[1] + ' left' : 'Limited seats';
-    if (av[0] === 2) return 'Front rows only';
-    if (av[0] === 3) return 'Sold out';
-    if (av[0] === 4) return 'Accessible seats only';
-    return '';
+    var text = '';
+    if (av[0] === 1) text = av[1] != null ? 'Only ' + av[1] + ' left' : 'Limited seats';
+    else if (av[0] === 2) text = 'Front rows only';
+    else if (av[0] === 3) text = 'Sold out';
+    else if (av[0] === 4) text = 'Accessible seats only';
+    var premium = av[0] === 3 ? '' : premiumSeatsText(av);
+    if (!premium) return text;
+    return text ? text + ' \u00b7 ' + premium : premium;
   }
 
   function availabilityTag(av) {
@@ -2788,7 +2861,8 @@
       var url = !past && S.rowUrl[r] >= 0 ? safeHref(S.bundle.urls[S.rowUrl[r]]) : '';
       var cinema = S.cinemas[S.rowCinema[r]];
       var iso = S.bundle.dates[S.rowDate[r]];
-      var availNote = !past && !sold && av && av[0] !== 0 ? availabilityTag(av) : '';
+      var availNote = !past && !sold && av && (av[0] !== 0 || premiumSeatsText(av))
+        ? availabilityTag(av) : '';
       var cue;
       if (past) cue = '<span class="st-note">Past</span>';
       else if (sold) cue = '<span class="sold-tag">Sold out</span>';
@@ -3075,7 +3149,10 @@
     }
     var order = Array.from(byCinema.keys());
     var mode = S.cinemaSort === 'distance' && S.place ? 'distance' : 'time';
+    var lead = imaxLeadCinema();
     order.sort(function (a, b) {
+      var leadCmp = leadFirst(lead, a, b);
+      if (leadCmp) return leadCmp;
       var byName = S.cinemas[a][0].localeCompare(S.cinemas[b][0]);
       if (mode === 'distance') {
         var da = kmTo(a), db = kmTo(b);
@@ -3271,6 +3348,31 @@
       if (score >= 0 && (includeHistory || filmHasUpcoming(i))) {
         out.push({ i: i, score: score, title: title, alias: aliasHit });
       }
+    }
+    out.sort(function (a, b) {
+      return b.score - a.score || a.title.localeCompare(b.title);
+    });
+    return out.slice(0, limit || 6);
+  }
+
+  /* Cinema search shares the film matcher's ranking. A venue name is the
+     primary signal; chain and suburb matches rank below equally good name
+     hits, so "astor" finds The Astor and "fitzroy" finds its suburb's rooms. */
+  function searchCinemaMatches(q, limit) {
+    var out = [];
+    for (var i = 0; i < S.cinemas.length; i++) {
+      var c = S.cinemas[i];
+      var name = String(c[0] || '');
+      var score = matchScore(name.toLowerCase(), q);
+      var meta = Math.max(
+        matchScore(String(c[1] || '').toLowerCase(), q),
+        matchScore(String(c[2] || '').toLowerCase(), q)
+      );
+      if (meta >= 0) {
+        meta -= 25;
+        if (meta > score) score = meta;
+      }
+      if (score >= 0) out.push({ i: i, score: score, title: name });
     }
     out.sort(function (a, b) {
       return b.score - a.score || a.title.localeCompare(b.title);

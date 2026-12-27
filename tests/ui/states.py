@@ -27,10 +27,21 @@ def main() -> int:
 
     no_score = next(f for f in films
                     if f[10] is None and f[11] is None and f[12] is None)
+    today_iso = date.today().isoformat()
+    upcoming_film_ids = {
+        row[1] for row in screenings
+        if 0 <= row[0] < len(dates) and dates[row[0]] >= today_iso
+    }
+    long_title = max(
+        (film for idx, film in enumerate(films) if idx in upcoming_film_ids),
+        key=lambda f: len(f[1]),
+    )
     no_poster = next(f for f in films if not f[6])
     with_poster = next(f for f in films if f[6])
-    long_title = max(films, key=lambda f: len(f[1]))
-    future_rows = [row for row in screenings if row[0] >= 1] or screenings
+    future_rows = [
+        row for row in screenings
+        if 0 <= row[0] < len(dates) and dates[row[0]] >= today_iso
+    ] or screenings
 
     def film_for(rows):
         return films[rows[0][1]] if rows else None
@@ -49,7 +60,6 @@ def main() -> int:
     busy = max(by_film_day.items(), key=lambda item: len(item[1]))
     busy_film, busy_date = films[busy[0][0]], dates[busy[0][1]]
     indie_names = {c[0] for c in bundle["cinemas"] if "independent" in c[5]}
-    today_iso = date.today().isoformat()
     indie_date = next(
         dates[s[0]] for s in screenings
         if 0 <= s[0] < len(dates) and dates[s[0]] > today_iso
@@ -62,7 +72,10 @@ def main() -> int:
     # chain must still run on some other day, so the empty state is caused by
     # the filter rather than by an absent chain.
     empty_date_idx, empty_chain = 0, ""
-    for candidate_idx in sorted({row[0] for row in screenings if row[0] >= 1}):
+    for candidate_idx in sorted({
+        row[0] for row in screenings
+        if 0 <= row[0] < len(dates) and dates[row[0]] >= today_iso
+    }):
         on_day = {bundle["cinemas"][row[3]][1]
                   for row in screenings if row[0] == candidate_idx}
         elsewhere = {bundle["cinemas"][row[3]][1]

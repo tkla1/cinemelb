@@ -201,8 +201,13 @@ seat types, so it cannot report accessible-only. A failed provider fetch leaves
 its rows unknown and keeps any still-fresh prior entry. Front rows are Hoyts
 rows A/B and IMAX seatId rows 1–2 when the provider returns a seat map; IMAX
 future showtimes that only publish summary counts can still be classified by
-remaining seats but cannot split accessible or front-only. IMAX OCAPI calls are paced
-at 1.5 seconds and back off on 429
+remaining seats but cannot split accessible or front-only. IMAX OCAPI
+`areaCategorySummaries` also reports available **Premium** seats (area category
+`0000000002`); those counts are carried as an optional third field on
+`availability.rows` (`[state, remaining, premium]`) and rendered as
+"N premium seats left" alongside or instead of the ordinary badge (never on sold
+out). Rows from older caches or providers without Premium info stay two-field.
+IMAX OCAPI calls are paced at 1.5 seconds and back off on 429
 because the host allows roughly 50 requests per rolling minute. Cache entries
 expire after 90 minutes; the same 90-minute TTL caps reuse after a failed fetch.
 `refresh` and `export` include availability when the cache exists; the hourly

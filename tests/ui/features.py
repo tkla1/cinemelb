@@ -204,6 +204,57 @@ def main() -> int:
             check(after["pressed"] == "true", "IMAX chip reports pressed")
             check(0 < after["n"] <= before, f"IMAX filter narrows the day ({before} -> {after['n']})")
 
+            # Under the IMAX filter, the widest-screen venue leads venue
+            # ordering even when another IMAX venue has an earlier session.
+            lead_meta = max(imax, key=lambda v: v.get("screen_width_m") or 0)
+            lead_name = lead_meta.get("venue") or ""
+            check(any(c[0] == lead_name for c in bundle["cinemas"]),
+                  f"fixture: widest IMAX venue {lead_name!r} is in the cinema index")
+            lead_idx = next(i for i, c in enumerate(bundle["cinemas"]) if c[0] == lead_name)
+            other_idx = next(i for i, c in enumerate(bundle["cinemas"]) if i != lead_idx)
+            order_film = upcoming[0][1]
+            order_day = len(dates) - 1
+            imax_fmt = next(iter(imax_formats))
+            template = next(r for r in bundle["screenings"] if r[1] == order_film)
+            row_lead = list(template)
+            row_lead[0], row_lead[1], row_lead[2], row_lead[3], row_lead[4], row_lead[9] = (
+                order_day, order_film, 780, lead_idx, imax_fmt, -1)
+            row_other = list(template)
+            row_other[0], row_other[1], row_other[2], row_other[3], row_other[4], row_other[9] = (
+                order_day, order_film, 600, other_idx, imax_fmt, -1)
+
+            def patch_imax_order(route):
+                response = route.fetch()
+                data = response.json()
+                data["screenings"] = [
+                    r for r in data["screenings"]
+                    if not (r[0] == order_day and r[1] == order_film)
+                ]
+                data["screenings"].extend([row_lead, row_other])
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            order_page = browser.new_page(viewport={"width": 390, "height": 844})
+            order_page.route("**/data/bundle.json", patch_imax_order)
+            order_page.goto(base + f"#/day/{dates[order_day]}", wait_until="networkidle")
+            order_page.wait_for_selector(".films .film")
+            order_page.click(".chip[data-filter=imax]")
+            order_page.wait_for_function(
+                "() => document.querySelector('.chip[data-filter=imax]')"
+                "?.getAttribute('aria-pressed') === 'true'")
+            card_sel = f'.film[data-film="{order_film}"]'
+            order_page.wait_for_selector(card_sel)
+            order_meta = order_page.locator(card_sel + " .film-meta").inner_text()
+            check(lead_name in order_meta, f"IMAX lead is named on the collapsed card ({order_meta!r})")
+            order_page.locator(card_sel + " summary").click()
+            order_page.wait_for_selector(card_sel + " .film-body .venue")
+            order_names = order_page.locator(card_sel).evaluate(
+                "el => [...el.querySelectorAll('.film-body .venue .venue-name')]"
+                " .map(v => v.textContent.trim())")
+            check(order_names and order_names[0] == lead_name and len(order_names) >= 2,
+                  f"widest IMAX venue leads venue order ({order_names})")
+            order_page.close()
+
             # Availability badges on the day view (fresh bundle with slots).
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.goto(base + f"#/day/{today}", wait_until="networkidle")
@@ -285,7 +336,7 @@ def main() -> int:
                     if not (r[0] == avail_day and r[1] == avail_film)
                 ]
                 data["screenings"].extend([row_a, row_b])
-                data["availability"]["rows"].extend([[1, 8], [1, 1]])
+                data["availability"]["rows"].extend([[1, 8, 3], [1, 1, 5]])
                 route.fulfill(status=200, content_type="application/json",
                               body=json.dumps(data))
 
@@ -312,11 +363,42 @@ def main() -> int:
             va = next((v for v in venues if name_a in v["name"]), None)
             vb = next((v for v in venues if name_b in v["name"]), None)
             check(va is not None and clock_text(600) in va["times"]
-                  and "Only 8 left" in va["tags"]
+                  and "Only 8 left" in va["tags"][0]
+                  and "3 premium seats left" in va["tags"][0]
                   and vb is not None and clock_text(900) in vb["times"]
-                  and "Only 1 left" in vb["tags"],
-                  f"expanded rows match per-venue availability ({venues})")
+                  and "Only 1 left" in vb["tags"][0]
+                  and "5 premium seats left" in vb["tags"][0],
+                  f"expanded rows match per-venue and premium availability ({venues})")
             avail_page.close()
+
+            # Premium seats can be visible even when ordinary seats are
+            # available (state 0): the IMAX badge appears on its own.
+            prem_row = future_avail[0]
+            prem_film_key = bundle["films"][prem_row[1]][0]
+
+            def patch_premium_only(route):
+                response = route.fetch()
+                data = response.json()
+                slot = len(data["availability"]["rows"])
+                data["availability"]["rows"].append([0, 100, 7])
+                for candidate in data["screenings"]:
+                    if candidate[:4] == prem_row[:4]:
+                        candidate[9] = slot
+                        break
+                route.fulfill(status=200, content_type="application/json",
+                              body=json.dumps(data))
+
+            prem_page = browser.new_page(viewport={"width": 390, "height": 844})
+            prem_page.route("**/data/bundle.json", patch_premium_only)
+            prem_page.goto(base + "#/film/" + quote(prem_film_key), wait_until="networkidle")
+            prem_page.wait_for_selector(".film-hero")
+            open_all_lazy(prem_page)
+            prem_page.wait_for_selector(".session-table")
+            prem_tags = prem_page.evaluate(
+                "() => [...document.querySelectorAll('.st-avail')].map(e => e.textContent.trim())")
+            check("7 premium seats left" in prem_tags,
+                  f"state 0 premium-only badge renders on the film page ({prem_tags[:4]})")
+            prem_page.close()
 
             # D-043 / AC-061: genre filter narrows the day, resets cleanly,
             # escapes labels, and applies on the film route too.

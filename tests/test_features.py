@@ -214,25 +214,41 @@ class AvailabilityTests(unittest.TestCase):
             {"seatId": "2_1_1", "status": "House"},
             {"seatId": "2_2_1", "status": "available"},
         ]}
-        self.assertEqual(parse_imax_seat_map(payload), (3, 5, 2, None))
+        self.assertEqual(parse_imax_seat_map(payload), (3, 5, 2, None, None))
         # Wheelchair/Companion seats from the layout are excluded from ordinary counts.
-        self.assertEqual(parse_imax_seat_map(payload, {"1_1_1"}), (2, 4, 1, 1))
+        self.assertEqual(parse_imax_seat_map(payload, {"1_1_1"}), (2, 4, 1, 1, None))
         only_accessible = {"seatAvailabilities": [
             {"seatId": "1_1_1", "status": "Available"},
             {"seatId": "1_1_2", "status": "Available"},
             {"seatId": "1_2_1", "status": "Sold"},
         ]}
         obs = parse_imax_seat_map(only_accessible, {"1_1_1", "1_1_2"})
-        self.assertEqual(obs, (0, 1, 0, 2))
+        self.assertEqual(obs, (0, 1, 0, 2, None))
         self.assertEqual(classify(obs[0], obs[1], obs[2], obs[3]), "accessible_only")
-        self.assertEqual(parse_imax_seat_map({}), (None, None, None, None))
-        self.assertEqual(parse_imax_seat_map({"seatAvailabilities": []}), (None, None, None, None))
+        self.assertEqual(parse_imax_seat_map({}), (None, None, None, None, None))
+        self.assertEqual(parse_imax_seat_map({"seatAvailabilities": []}),
+                         (None, None, None, None, None))
         # Future showtimes may only publish summary counts, without a seat map.
         summary = {"seatAvailabilities": [], "isSoldOut": False,
                    "summary": {"totalCount": 459, "availableCount": 435}}
-        self.assertEqual(parse_imax_seat_map(summary), (435, 459, None, None))
+        self.assertEqual(parse_imax_seat_map(summary), (435, 459, None, None, None))
         summary["isSoldOut"] = True
-        self.assertEqual(parse_imax_seat_map(summary), (0, 459, None, None))
+        self.assertEqual(parse_imax_seat_map(summary), (0, 459, None, None, None))
+
+    def test_imax_premium_area_category(self):
+        payload = {
+            "seatAvailabilities": [], "isSoldOut": False,
+            "summary": {"totalCount": 459, "availableCount": 82},
+            "areaCategorySummaries": [
+                {"areaCategoryId": "0000000001", "totalCount": 434, "availableCount": 82},
+                {"areaCategoryId": "IMAX-0000000002", "totalCount": 25, "availableCount": 12},
+            ],
+        }
+        self.assertEqual(parse_imax_seat_map(payload), (82, 459, None, None, 12))
+        payload["isSoldOut"] = True
+        self.assertEqual(parse_imax_seat_map(payload), (0, 459, None, None, 0))
+        payload.pop("areaCategorySummaries")
+        self.assertEqual(parse_imax_seat_map(payload), (0, 459, None, None, None))
 
     def test_imax_seat_layout(self):
         layout = {"seatLayout": {"areas": [{"rows": [{"seats": [
@@ -299,7 +315,7 @@ class AvailabilityTests(unittest.TestCase):
         observations = {
             hoyts_key: (7, 100, 2, "hoyts"),
             imax_sold_key: (None, None, None, "imax"),
-            imax_known_key: (50, 400, 5, "imax"),
+            imax_known_key: (50, 400, 5, None, 14, "imax"),
         }
         cache = build_cache(rows, self.cinemas(), self.today,
                             observations=observations, now=self.now)
@@ -312,6 +328,7 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(sessions[imax_known_key]["remaining"], 50)
         self.assertEqual(sessions[imax_known_key]["total"], 400)
         self.assertEqual(sessions[imax_known_key]["source"], "imax")
+        self.assertEqual(sessions[imax_known_key]["premium_remaining"], 14)
         # An unknown observation must not overwrite the schedule's sold-out state.
         self.assertEqual(sessions[imax_sold_key]["state"], "sold_out")
         self.assertEqual(sessions[imax_sold_key]["source"], "schedule")
@@ -347,6 +364,22 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(mixed["sessions"][hoyts_key]["state"], "limited")
         self.assertEqual(mixed["sessions"][hoyts_key]["remaining"], 4)
         self.assertEqual(mixed["sessions"][hoyts_key]["accessible_remaining"], 2)
+
+    def test_premium_remaining_is_an_optional_bundle_row_field(self):
+        key = session_key("hoyts-chadstone", "dune-part-three", "2026-12-27", "18:00:00")
+        rows = self.rows()
+        cache = build_cache(
+            rows, self.cinemas(), self.today,
+            observations={key: (40, 100, None, None, 11, "imax")}, now=self.now,
+        )
+        self.assertEqual(cache["sessions"][key]["premium_remaining"], 11)
+        table, slots = bundle_rows(
+            cache, rows,
+            {"village-rivoli": 0, "imax-melbourne": 1, "hoyts-chadstone": 2},
+            {"dune-part-three": 0, "small-indie": 1},
+            {"2026-12-26": 0, "2026-12-27": 1},
+        )
+        self.assertEqual(table[slots[2]], [AVAILABLE, 40, 11])
 
     def test_threshold_and_ttl_boundaries(self):
         self.assertEqual(classify(12, 100), "limited")

@@ -6,6 +6,7 @@ Run: uv run python tests/ui/search.py
 from __future__ import annotations
 
 import sys
+from urllib.parse import quote
 
 from playwright.sync_api import sync_playwright
 
@@ -145,8 +146,27 @@ def main() -> int:
             empty = page.evaluate(
                 "() => ({h2: document.querySelector('.empty h2')?.textContent || '',"
                 " browse: document.querySelector('.empty a[href=\"#/\"]')?.textContent || ''})")
-            check(empty["h2"] == "Search films" and bool(empty["browse"]),
+            check(empty["h2"] == "Search films or cinemas" and bool(empty["browse"]),
                   f"empty search invites browsing ({empty['h2']!r})")
+
+            # Cinema search: an exact cinema name yields a cinema result with its
+            # next-session count, distinct from the film grid.
+            cinema_name = "IMAX Melbourne"
+            check(any(c[0] == cinema_name for c in bundle["cinemas"]),
+                  "fixture: IMAX Melbourne is in the cinema index")
+            page.goto(base + "#/search/" + quote(cinema_name), wait_until="networkidle")
+            page.wait_for_selector(".search-cinemas .cine-list .cine")
+            cinema = page.evaluate(
+                "() => ({h2: document.getElementById('search-cinemas-head')?.textContent || '',"
+                " names: [...document.querySelectorAll('.search-cinemas .cine-name')]"
+                "   .map(e => e.textContent.trim()),"
+                " count: document.querySelector('.search-head .count')?.textContent || '',"
+                " list: document.querySelector('.search-cinemas ul.cine-list')?.tagName || ''})")
+            check(cinema_name in cinema["names"], f"cinema name search lists the venue ({cinema['names']})")
+            check("cinema" in cinema["count"] and "film" in cinema["count"],
+                  f"search count includes cinemas ({cinema['count']!r})")
+            check(cinema["list"] == "UL" and "Cinemas" in cinema["h2"],
+                  "cinema results use the cinema list group")
 
             browser.close()
     finally:

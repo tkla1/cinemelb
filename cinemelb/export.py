@@ -502,8 +502,9 @@ def _validate(bundle: dict[str, Any]) -> None:
         raise SystemExit("bundle availability table is missing")
     avail_rows = avail["rows"]
     for i, entry in enumerate(avail_rows):
-        if (not isinstance(entry, list) or len(entry) != 2 or entry[0] not in (0, 1, 2, 3, 4)
-                or (entry[1] is not None and (not isinstance(entry[1], int) or entry[1] < 0))):
+        if (not isinstance(entry, list) or len(entry) not in (2, 3) or entry[0] not in (0, 1, 2, 3, 4)
+                or (entry[1] is not None and (not isinstance(entry[1], int) or isinstance(entry[1], bool) or entry[1] < 0))
+                or (len(entry) == 3 and (not isinstance(entry[2], int) or isinstance(entry[2], bool) or entry[2] < 0))):
             raise SystemExit(f"availability row {i} is invalid: {entry!r}")
     for i, row in enumerate(bundle["screenings"]):
         if len(row) != 10:

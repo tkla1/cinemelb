@@ -40,8 +40,13 @@ STATE_CODES = {
     "accessible_only": ACCESSIBLE_ONLY,
 }
 
-#: (remaining, total, front_remaining, accessible_remaining, source)
-Observation = tuple[int | None, int | None, int | None, int | None, str]
+#: (remaining, total, front_remaining, accessible_remaining, source), with
+#: (remaining, total, front_remaining, accessible_remaining,
+#:  premium_remaining, source) for IMAX OCAPI observations.
+Observation = (
+    tuple[int | None, int | None, int | None, int | None, str]
+    | tuple[int | None, int | None, int | None, int | None, int | None, str]
+)
 
 
 def _now_iso(now: datetime | None = None) -> str:
@@ -328,19 +333,52 @@ def parse_imax_seat_layout(payload: Any) -> frozenset[str]:
     return frozenset(out)
 
 
+PREMIUM_AREA_CATEGORY = 2  # OCAPI areaCategoryId 0000000002 (IMAX-0000000002)
+
+
+def _imax_area_category_number(value: Any) -> int | None:
+    text = str(value or "").strip().rsplit("-", 1)[-1]
+    return int(text) if text.isdigit() else None
+
+
+def parse_imax_premium_remaining(payload: Any) -> int | None:
+    """Return available seats in OCAPI's Premium category, or ``None`` when absent.
+
+    ``areaCategorySummaries`` publishes each area's total and available seats,
+    separately from the seat-level ``seatAvailabilities`` list. Premium is
+    area category ``0000000002`` (optionally prefixed with ``IMAX-``).
+    """
+    if not isinstance(payload, dict):
+        return None
+    areas = payload.get("areaCategorySummaries")
+    if not isinstance(areas, list):
+        return None
+    for area in areas:
+        if not isinstance(area, dict):
+            continue
+        if _imax_area_category_number(area.get("areaCategoryId")) != PREMIUM_AREA_CATEGORY:
+            continue
+        if payload.get("isSoldOut") is True:
+            return 0
+        return _nonneg_int(area.get("availableCount"))
+    return None
+
+
 def parse_imax_seat_map(payload: Any, accessible_ids: set[str] | frozenset[str] | None = None
-                        ) -> tuple[int | None, int | None, int | None, int | None]:
-    """Return ``(available, total, front_available, accessible_available)``.
+                        ) -> tuple[int | None, int | None, int | None, int | None, int | None]:
+    """Return ``(available, total, front_available, accessible_available, premium_available)``.
 
     ``seatId`` is ``<screen>_<row>_<seat>``; rows 1 and 2 are the front zone.
     ``House`` and other non-``Available`` statuses count as unavailable seats.
     When the seat layout is known, Wheelchair/Companion seats are excluded from
     ordinary ``available``/``total`` and counted separately as accessible.
     Future showtimes may omit the seat-level map and only provide ``summary``
-    counts; then front and accessible availability are unknown.
+    counts; then front and accessible availability are unknown. Premium seats
+    come from ``areaCategorySummaries`` when the provider publishes them.
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("seatAvailabilities"), list):
-        return None, None, None, None
+        return None, None, None, None, None
+    premium = parse_imax_premium_remaining(payload)
     accessible_set = frozenset(accessible_ids or ())
     seen = valid = available = front = accessible = 0
     for seat in payload["seatAvailabilities"]:
@@ -360,7 +398,7 @@ def parse_imax_seat_map(payload: Any, accessible_ids: set[str] | frozenset[str] 
             if len(parts) >= 2 and parts[1] in ("1", "2"):
                 front += 1
     if seen > 0:
-        return available, valid, front, (accessible if accessible_ids is not None else None)
+        return available, valid, front, (accessible if accessible_ids is not None else None), premium
     summary = payload.get("summary")
     if isinstance(summary, dict):
         remaining = _nonneg_int(summary.get("availableCount"))
@@ -368,8 +406,8 @@ def parse_imax_seat_map(payload: Any, accessible_ids: set[str] | frozenset[str] 
         if payload.get("isSoldOut") is True:
             remaining = 0
         if remaining is not None:
-            return remaining, total, None, None
-    return None, None, None, None
+            return remaining, total, None, None, premium
+    return None, None, None, None, None
 
 
 def imax_showtime_catalog(http: Any, day: str, token: str, base: str,
@@ -476,7 +514,10 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
     for key, observation in (observations or {}).items():
         if key not in selected or not isinstance(observation, (list, tuple)) or len(observation) < 4:
             continue
-        if len(observation) >= 5:
+        premium_remaining: Any = None
+        if len(observation) >= 6:
+            remaining, total, front_remaining, accessible_remaining, premium_remaining, source = observation[:6]
+        elif len(observation) >= 5:
             remaining, total, front_remaining, accessible_remaining, source = observation[:5]
         else:
             remaining, total, front_remaining, source = observation[:4]
@@ -487,6 +528,8 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                  and not isinstance(front_remaining, bool) and front_remaining >= 0 else None)
         accessible = (int(accessible_remaining) if isinstance(accessible_remaining, int)
                       and not isinstance(accessible_remaining, bool) and accessible_remaining >= 0 else None)
+        premium = (int(premium_remaining) if isinstance(premium_remaining, int)
+                   and not isinstance(premium_remaining, bool) and premium_remaining >= 0 else None)
         state = classify(remaining, total, front, accessible)
         if state == "unknown":
             continue
@@ -496,6 +539,8 @@ def build_cache(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
         }
         if accessible is not None:
             entry["accessible_remaining"] = accessible
+        if premium is not None:
+            entry["premium_remaining"] = premium
         sessions[key] = entry
 
     return prune({"schema": 1, "generated_at": stamp, "ttl_minutes": ttl_minutes,
@@ -693,12 +738,12 @@ def fetch_imax(rows: list[dict[str, Any]], cinemas: list[dict[str, Any]],
                     continue
                 showtime_id, layout_id = showtime
                 payload = fetch_json(f"{base}/showtimes/{showtime_id}/seat-availability")
-                remaining, total, front, accessible = parse_imax_seat_map(
+                remaining, total, front, accessible, premium = parse_imax_seat_map(
                     payload, accessible_seats(layout_id)
                 )
                 if remaining is None or total is None:
                     continue
-                out[key] = (remaining, total, front, accessible, "imax")
+                out[key] = (remaining, total, front, accessible, premium, "imax")
     return out
 
 
@@ -729,7 +774,12 @@ def bundle_rows(cache: dict[str, Any], rows: list[dict[str, Any]],
                 remaining = int(rem) if isinstance(rem, int) and rem >= 0 else None
                 slot = seen.get((key,))
                 if slot is None:
-                    table.append([code, remaining])
+                    row = [code, remaining]
+                    premium = entry.get("premium_remaining")
+                    if (isinstance(premium, int) and not isinstance(premium, bool)
+                            and premium >= 0):
+                        row.append(premium)
+                    table.append(row)
                     slot = len(table) - 1
                     seen[(key,)] = slot
         slots.append(slot)

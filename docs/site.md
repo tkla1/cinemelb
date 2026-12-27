@@ -142,7 +142,11 @@ first title: every match becomes a poster tile, ranked by match, with
 shortcut and ends with a **See all N results** row into the same grid. Search
 also matches the published listing title: `BFF26` finds *500 Miles*, and the
 suggestion says "listed as BFF26 500 Miles"; a real title match still ranks
-first. Those strings ship in the bundle's `aliases` map (bundle v3).
+first. Those strings ship in the bundle's `aliases` map (bundle v3). Typing a
+venue name also lists matching cinemas beneath the film matches, with the
+result count splitting films and cinemas (for example `0 films · 1 cinema`); the
+dropdown suggestions stay film-only. An empty results page says
+"Search films or cinemas".
 
 **Filters.** Beyond accessible screenings, the bar separates the big chains
 from the independents: **Cinema chains** covers Hoyts, Village, Reading, Palace
@@ -167,7 +171,9 @@ sessions starting sooner than the drive to the venue plus 20 minutes, not a flat
 20 minutes. Filters are in memory only; grouping and sort are persisted.
 
 **Ticket availability.** Popular films and IMAX sessions carry live seat cues in
-the bundle. A collapsed day card names the earliest scarce session's exact venue
+the bundle. IMAX sessions also call out how many Premium seats remain (for
+example `1 premium seat left`), alongside the ordinary badge and never on a sold
+out show. A collapsed day card names the earliest scarce session's exact venue
 and time (earliest front-only/accessible-only, otherwise earliest limited), so its
 badge matches that venue's expanded session row instead of showing the globally
 fewest seats at a different screening.
