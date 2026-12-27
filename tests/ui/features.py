@@ -676,6 +676,79 @@ def main() -> int:
                   "rank 1 carries its pill on the film hero")
             rank_page.close()
 
+            # Seat maps: compact layouts open inline from sessions that have one.
+            # Choose a film with a Hoyts or IMAX map from the built bundle.
+            map_refs = (bundle.get("seat_maps") or {}).get("sessions") or {}
+            map_layouts = (bundle.get("seat_maps") or {}).get("layouts") or []
+            map_film = None
+            for screening in bundle["screenings"]:
+                key = f"{screening[3]},{screening[1]},{screening[0]},{screening[2]},{screening[8]}"
+                if key in map_refs and map_refs[key][0] < len(map_layouts):
+                    map_film = bundle["films"][screening[1]][0]
+                    break
+            check(map_film is not None, "fixture: at least one session carries a seat map")
+            map_page = browser.new_page(viewport={"width": 390, "height": 844})
+            map_page.goto(base + "#/film/" + quote(map_film), wait_until="networkidle")
+            open_all_lazy(map_page)
+            map_page.wait_for_selector(".session-table")
+            map_page.wait_for_function(
+                "() => document.querySelectorAll('.st-map-btn').length > 0")
+            map_info = map_page.evaluate(
+                "() => ({buttons: document.querySelectorAll('.st-map-btn').length,"
+                " maps: window.CINEMELB.state.seatMaps.sessions,"
+                " rows: window.CINEMELB.state.rowMapLayout.length,"
+                " allocated: [...window.CINEMELB.state.rowMapLayout]"
+                "   .filter(v => v >= 0).length})")
+            check(map_info["buttons"] >= 1 and map_info["allocated"] >= map_info["buttons"],
+                  f"seat maps: mapped sessions expose toggles ({map_info['buttons']} buttons, "
+                  f"{map_info['allocated']} rows)")
+            btn = map_page.locator(".st-map-btn").first
+            panel_id = btn.get_attribute("aria-controls")
+            btn.click()
+            map_page.wait_for_selector("#" + panel_id + " .seat-map")
+            map_state = map_page.evaluate(
+                "id => { const b = document.querySelector('[aria-controls=\"' + id + '\"]');"
+                " const p = document.getElementById(id);"
+                " const m = p.querySelector('.seat-map');"
+                " const cells = m.querySelector('.seat-map-scroll').querySelectorAll('.seat').length;"
+                " const gap = m.querySelectorAll('.seat-gap').length;"
+                " return {expanded: b.getAttribute('aria-expanded'),"
+                "  hidden: p.hidden, rendered: p.querySelector('td').getAttribute('data-rendered'),"
+                "  rows: m.querySelectorAll('.seat-map-line').length,"
+                "  cells, gap, count: m.querySelector('.seat-map-counts').textContent.trim(),"
+                "  legend: m.querySelector('.seat-map-legend').textContent.trim(),"
+                "  aria: m.querySelector('.seat-map-scroll').getAttribute('aria-label'),"
+                "  tabbableSeats: m.querySelectorAll('.seat-map .seat:not([aria-hidden])').length,"
+                "  width: m.querySelector('.seat-map-scroll').clientWidth,"
+                "  scroll: m.querySelector('.seat-map-scroll').scrollWidth}; }",
+                panel_id)
+            check(map_state["expanded"] == "true" and map_state["hidden"] is False
+                  and map_state["rendered"] == "1" and map_state["rows"] > 0
+                  and map_state["cells"] > map_state["gap"],
+                  f"seat maps: button opens an inline seat map ({map_state['rows']} rows)")
+            expected_seats = map_state["cells"] - map_state["gap"]
+            check(str(expected_seats) in map_state["count"] and "seats" in map_state["count"],
+                  f"seat maps: visible count matches cells ({map_state['count']})")
+            check("Available" in map_state["legend"] and "Unavailable" in map_state["legend"]
+                  and ("Wheelchair space" in map_state["legend"]
+                       or "Standard" in map_state["legend"]),
+                  "seat maps: legend names seat types and states")
+            check("Seat map" in map_state["aria"] and "seats" in map_state["aria"],
+                  f"seat maps: grid has a textual image label ({map_state['aria'][:60]!r})")
+            check(map_state["tabbableSeats"] == 0, "seat maps: seats add no tab stops")
+            check(map_state["width"] > 0 and (map_state["width"] >= 320
+                                              and map_state["width"] <= 390),
+                  f"seat maps: map stays inside the phone layout ({map_state['width']}px)")
+            btn.click()
+            check(btn.get_attribute("aria-expanded") == "false"
+                  and map_page.evaluate("id => document.getElementById(id).hidden", panel_id),
+                  "seat maps: button collapses the map")
+            btn.click()
+            check(btn.get_attribute("aria-expanded") == "true"
+                  and map_page.locator("#" + panel_id + " .seat-map").count() == 1,
+                  "seat maps: reopening reuses the rendered map")
+            map_page.close()
+
             # D-042 / AC-060: Stats windows and their exact contract.
             def stat_state(hash_: str) -> dict:
                 trend_page.evaluate("h => { location.hash = h; }", hash_)
@@ -778,6 +851,84 @@ def main() -> int:
                   and fallback_stats["cards"][0]["value"]
                   == f"{expected_stats_cache['7d']['total']:,}",
                   "stats: unknown window falls back to 7 days")
+
+            # Seating tracking: every cinema row shows derived features or an
+            # honest unknown; venue pages repeat them and mark live seat maps.
+            seating_data = bundle["seating"]
+            seat_features = [f[0] for f in seating_data["features"]]
+            seat_labels = {f[0]: f[1] for f in seating_data["features"]}
+            filled = [
+                (i, [seat_labels[seat_features[k]] for k in row])
+                for i, row in enumerate(seating_data["cinemas"]) if row
+            ]
+            unknown = [i for i, row in enumerate(seating_data["cinemas"]) if not row]
+            check(bool(filled) and bool(unknown),
+                  f"seating: bundle has tracked and unknown cinemas "
+                  f"({len(filled)}/{len(seating_data['cinemas'])})")
+            map_cinemas = {
+                int(str(key).split(",", 1)[0])
+                for key in bundle.get("seat_maps", {}).get("sessions", {})
+            }
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.goto(base + "#/cinemas", wait_until="networkidle")
+            page.wait_for_selector(".cine")
+            rows = page.evaluate(
+                "() => [...document.querySelectorAll('.cine')].map(r => ({"
+                "  name: r.querySelector('.cine-name')?.textContent.trim() || '',"
+                "  tags: [...r.querySelectorAll('.cine-seating .seat-tag')]"
+                "    .map(e => e.textContent.trim()),"
+                "  none: r.querySelector('.cine-seating .seat-none')?.textContent.trim() || ''"
+                "}))")
+            by_name = {r["name"]: r for r in rows}
+            check(len(rows) == len(seating_data["cinemas"]),
+                  f"seating: cinema index renders every cinema ({len(rows)})")
+            check(all(
+                by_name.get(bundle["cinemas"][i][0], {}).get("tags") == labels
+                and not by_name.get(bundle["cinemas"][i][0], {}).get("none")
+                for i, labels in filled),
+                f"seating: filled cinema rows match the bundle ({len(filled)})")
+            check(all(
+                not by_name.get(bundle["cinemas"][i][0], {}).get("tags")
+                and by_name.get(bundle["cinemas"][i][0], {}).get("none")
+                == "No seating details published"
+                for i in unknown),
+                f"seating: unknown cinema rows say so ({len(unknown)})")
+            check(page.evaluate(
+                "() => document.documentElement.scrollWidth"
+                " <= document.documentElement.clientWidth"),
+                "seating: cinema index fits the 390px viewport")
+
+            sample_idx, sample_labels = filled[0]
+            sample_name = bundle["cinemas"][sample_idx][0]
+            page.goto(base + "#/cinema/" + quote(sample_name),
+                      wait_until="networkidle")
+            page.wait_for_selector(".cinema-seating")
+            venue = page.evaluate(
+                "() => ({tags: [...document.querySelectorAll("
+                "  '.cinema-seating .seat-tag')].map(e => e.textContent.trim()),"
+                "  note: document.querySelector('.cinema-seating-note')?.textContent.trim() || '',"
+                "  scroll: document.documentElement.scrollWidth,"
+                "  client: document.documentElement.clientWidth})")
+            expected = list(sample_labels)
+            if sample_idx in map_cinemas:
+                expected.append("Live seat map")
+            check(venue["tags"] == expected,
+                  f"seating: venue page repeats its features ({sample_name}: {venue['tags']})")
+            check("seat maps" in venue["note"].lower(),
+                  f"seating: venue page explains the source ({venue['note']!r})")
+            check(venue["scroll"] <= venue["client"],
+                  f"seating: venue page fits 390px ({venue['scroll']}/{venue['client']})")
+
+            unknown_idx = unknown[0]
+            unknown_name = bundle["cinemas"][unknown_idx][0]
+            page.goto(base + "#/cinema/" + quote(unknown_name),
+                      wait_until="networkidle")
+            page.wait_for_selector(".cinema-seating")
+            unknown_text = page.evaluate(
+                "() => document.querySelector('.cinema-seating .seat-none')?.textContent.trim() || ''")
+            check(unknown_text == "No seating details published",
+                  f"seating: unknown venue page uses fallback ({unknown_name})")
+            page.close()
 
             # Zero-upcoming fixture: every screening is moved to today at 00:00,
             # so with a noon clock every row is past and both new pages empty.

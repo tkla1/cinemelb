@@ -99,7 +99,7 @@ discover structure that an aria snapshot would state for free).
 
 - Rewriting the app shell, routing, or data flow. The IIFE and hash routes stay.
 - A framework, bundler, SSR, or hydration. The app must run from three static files.
-- User accounts, watchlists, notifications, seat maps, ticket purchase in-app.
+- User accounts, watchlists, notifications, ticket purchase in-app.
 - Regional Victoria coverage, Event Cinemas, or new adapters (data work, not UI).
 - Runtime ratings/poster APIs, analytics, cookies, or any new third-party runtime call.
 - Replacing native `<details>`/`<select>` with custom widgets where they pass the checks.
@@ -129,10 +129,12 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 
 | Entity | Shape (fields + types) | Source | Validation | Failure mode |
 |---|---|---|---|---|
-| bundle | `{version:5, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[], availability{rows[]}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors | Export aborts — never a half-valid deploy |
+| bundle | `{version:6, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[], availability{generated_at,rows[]}, seat_maps{layouts[],sessions{}}, seating{features[],cinemas[]}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors, seat-map shape/refs and seating indices | Export aborts — never a half-valid deploy |
+| seat_maps | `layouts`: deduplicated compact maps `{rows: [[label, cells], ...]}` where `cells` uses `s r p b d w c g .` (standard, recliner, premium, daybed, DBOX, wheelchair, companion, other, gap); `sessions`: `{"<cinema_i>,<film_i>,<date_i>,<minute>,<screen_i>": [layoutIdx, status]}` keyed on the pre-shift screening fields, with `status` row-major `1 available / 0 unavailable / 2 partly / . gap` | `data/availability.json` entries from Hoyts ticket seat maps and IMAX OCAPI seat-layout + seat-availability (D-049) | cache entries validate `layout` + `seat_status`; `_validate` checks layout chars/length, key ranges and status alignment | No published map or stale cache -> no map button for that session; parse failure -> map omitted, availability counts unchanged |
+| seating | `features`: ordered `[key, label, kind]` list (`kind` in premium/seating/special/access); `cinemas`: one row per bundle cinema of ordered unique feature indices derived from published formats, attribute badges and published seat-map seat types; an unmatched cinema is `[]` | `cinemelb/seating.py::bundle_seating` from session formats/attrs and attached maps (D-050) | `valid_seating` checks row count, feature shape/labels/kinds, unique in-range indices | Cinemas with no published details render `No seating details published`; never inferred from venue name |
 | film row | 15 fields: `[key:str, title:str, year:int\|null, rating:str, runtime:int\|null, genres:str[], poster:str, synopsis:str(<=200), trailer:str, imdb_id:str, imdb:float\|null, rt:int\|null, mc:int\|null, rt_url:str, mc_url:str]` | `store.films()` + ratings + posters | arity 15; imdb 0..10; rt/mc 0..100; imdb 0 and mc 0 normalised to null | Missing score -> null -> chip omitted; never `0` or `—` |
 | cinema row | 10 fields: `[name, chain, suburb, address, website, tags:str[], lat:float\|null, lon:float\|null, phone, booking_url]`; `tags` always carries the derived `independent` tag for non-big-brand venues and never for `CHAIN_BRANDS` (Hoyts, Village, Reading, Palace, IMAX) | `store.cinemas(active_only=True)` + `export._cinema_tags` | arity 10; lat/lon rounded 5dp; `independent` unique and authoritative for the type filter | No coords -> Maps link falls back to name+address; no address and no links -> venue meta omitted; absent tag would read as chain |
-| screening row | 9 ints: `[date_i, film_i, minute, cinema_i, format_i, attr_i, sold:0\|1, url_i(-1=none), screen_i]` | `store.screenings()` | each index in range; minute 0..1439; sold in {0,1}; url -1..len-1 | Dangling index aborts export |
+| screening row | 10 ints: `[date_i, film_i, minute, cinema_i, format_i, attr_i, sold:0\|1, url_i(-1=none), screen_i, availability_slot(-1=none)]` | `store.screenings()` + `availability.bundle_rows` | each index in range; minute 0..1439; sold in {0,1}; url -1..len-1; availability slot -1..len-1 | Dangling index aborts export |
 | dates / formats / attrs / screens / urls | sorted string tables; attrs is `string[][]` of canonical badges (`CC, AD, Open Captions, HI, Subtitled, NFT`) in fixed order | export | attr spellings canonicalised before indexing | UI renders one vocabulary; unknown badge kept verbatim |
 | places | `[[name, lat, lon], ...]` = landmarks + every venue suburb | `geo.known_places()` + registry | lat -90..90, lon -180..180, non-empty name | No places -> export aborts (SPA cannot geocode) |
 | ratings.json | map `film key -> {imdb_id, imdb, rt, mc, rt_url, mc_url, source[], match_method, confidence, needs_review, match_version, fetched_at}` (gitignored) | `cinemelb ratings` | confidence gate; only rows with `needs_review` false and `confidence == "high"` are displayed; runtime ±5 min (or ±10 when either side is 2025+); ambiguous or runtime-mismatched rows -> `needs_review`, never exported; stale review rows rechecked once via `match_version` | Missing file -> all nulls; `--no-ratings` skips; hidden review/low row exports no scores, links or IMDb id |
@@ -143,7 +145,7 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 | new | list of film keys in Flicks' weekly "new" collection; chain release dates are a fallback only when Flicks yields no collection | `cinemelb/buzz.py::new_keys` | `_validate`: keys are exported films, no duplicates | Flicks unreachable -> chain dates within ±7 days, so most independents are untagged |
 | release_date | `films.release_date` ISO `YYYY-MM-DD` or empty; populated by Hoyts/Reading/Village/IMAX adapters where published. Not shipped in the bundle — it feeds the precomputed `new` list | adapters -> `Film.release_date` -> `Store.upsert_films` | `models._clean_date` keeps only a valid ISO date; empty on anything else; a re-scrape never erases a known date | Most independents publish none; `new` then relies on Flicks |
 | buzz.json | `{fetched_at:ISO, source:str, chart:[slug], new:[slug]}` (gitignored) | `cinemelb buzz`, and every `refresh` | 6-hour TTL; unparseable page or network error returns the stale cache, then `{chart:[],new:[]}` | No file -> local-only ranking; never a failed export |
-| derived fields | `minute + 1440` and `date - 1` for starts before 06:00 at index time; first exported day's early rows dropped; `independent` tag on each cinema row | `app.js::index`, `export._cinema_tags` | `isPast`/`isTooSoon` compare absolute minutes; `cinemaKind` reads the tag | A 00:31 session belongs to the previous listing day, shown as `12:31am`; a missing tag falls back to "chain" rather than mislabelling a multiplex |
+| derived fields | `minute + 1440` and `date - 1` for starts before 06:00 at index time; first exported day's early rows dropped; `independent` tag on each cinema row; `rowMapLayout`/`rowMapStatus` joined by pre-shift `cinema,film,date,minute,screen` key | `app.js::index`, `export._cinema_tags`, `availability.bundle_seat_maps`, `seating.bundle_seating` | `isPast`/`isTooSoon` compare absolute minutes; `cinemaKind` reads the tag; map refs validated and ignored if dangling | A 00:31 session belongs to the previous listing day, shown as `12:31am`; a missing tag falls back to "chain" rather than mislabelling a multiplex; a shifted session keeps its original map |
 
 Deploy freshness: `counts` + `generated` + last date are printed in the footer. The app
 checks `Content-Type` before parsing so an SPA-fallback HTML page cannot be "parsed" as
@@ -153,9 +155,10 @@ covers, 217 IMDb-rated, 184 with a Tomatometer (D-018), 238 KB gzipped.
 Security at the data boundary: `Cinema`/`Film`/`Screening.__post_init__` strip C0/C1 control
 characters, so no adapter can put ESC/BEL into the store. `build_bundle` admits only
 `http(s)` values into `urls` and `films[].poster`, so a renderer that forgets a check cannot
-reintroduce a `javascript:` link. The bundle contract is v5: v4 added the `trending` and
-`new` badge maps (D-032), and v5 appends each screening's availability slot plus
-`availability.rows` (D-037).
+reintroduce a `javascript:` link. The bundle contract is v6: v4 added the `trending` and
+`new` badge maps (D-032), v5 appended each screening's availability slot plus
+`availability.rows` (D-037), and v6 adds compact `seat_maps` plus the derived `seating`
+feature table (D-049/D-050).
 
 ## 6. UI inventory and required states
 
@@ -173,13 +176,14 @@ reintroduce a `javascript:` link. The bundle contract is v5: v4 added the `trend
 | Day — by cinema | same | `cinema-card`, `day-sub` | collapsed, expanded, distance, from-time, 1 film vs many, address shown once | same empties |
 | Day — by time | same | `time-section` (`<details open>`) | open, collapsed, empty bucket omitted, late-night >24:00 label, film links carry `?time=<bucket>` | same empties |
 | Venue block + session table | day, film | `venue-block`, `venue-actions`, `session-table` | icon actions, linked / no-url / sold-out / soon rows, time-scoped list, no repeated address, chain branch styled | table omitted when no rows |
-| Film page | `#/film/<key>[?time=<bucket>][&history=1]` | `film-hero`, `film-poster`, `score-chip`, `film-facts`, `trailer`, `session-section`, `scope-clear`, `cinema-sort`, `history-section` | by day / by cinema / by time (persisted), time-scoped from a day bucket, cinema sort time/distance, no poster, no scores, no synopsis, many days, not found, past-only film, include-history from search, lazy group shells, single-group auto-open, expand/close body removal, bounded initial DOM | "Film not found" h1 + title; "No sessions left" only when no past rows; "No <bucket> sessions" + Show all; "N hidden by filters" + Clear; past screenings are static "Past" rows with no ticket link |
+| Film page | `#/film/<key>[?time=<bucket>][&history=1]` | `film-hero`, `film-poster`, `score-chip`, `film-facts`, `trailer`, `session-section`, `scope-clear`, `film-sort`, `history-section` | by day / by cinema / by time (persisted), time-scoped from a day bucket, film sort soonest/car/PT/nearest, no poster, no scores, no synopsis, many days, not found, past-only film, include-history from search, lazy group shells, single-group auto-open, expand/close body removal, bounded initial DOM | "Film not found" h1 + title; "No sessions left" only when no past rows; "No <bucket> sessions" + Show all; "N hidden by filters" + Clear; past screenings are static "Past" rows with no ticket link |
 | Search page | `#/search/<q>[?history=1]` | `search-head`, `search-result-grid`, `search-sort`, `search-history-toggle` | upcoming results, 1 result, 0 upcoming results, 0 results, empty query, long query, sort by relevance/rating/title, past screenings included, past-only results | default excludes films with no upcoming sessions; 0 upcoming results names the query and offers the past-screenings toggle when history exists; empty query invites browsing |
-| View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `cinema-sort` | pressed/unpressed, Nearest absent without place, Distance absent without place, grid active, mobile wrap | n/a |
+| View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `film-sort` | pressed/unpressed, place sorts absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
 | Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
 | Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, venue-name link to its own page, suburb once, no past session, 320px | whole page is the state; no empty build in practice |
-| Cinema page | `#/cinema/<venue>[/<iso>]` | `cinema-page`, `cinema-row`, `venue-actions`, `session-table` | venue details, contact actions, tags, distance, day heading, per-film session table, rail day switching, today/tomorrow recovery, empty day, unknown venue, 320px | `Cinema not found` + `#/cinemas`; `No screenings at <venue> on <day>`; `Nothing left at <venue>`; `No screenings on that day` |
+| Cinema page | `#/cinema/<venue>[/<iso>]` | `cinema-page`, `cinema-row`, `venue-actions`, `session-table` | venue details, contact actions, tags, seating feature chips (or `No seating details published`) + `Live seat map` when mapped, distance, day heading, per-film session table with optional `Seat map` disclosure, rail day switching, today/tomorrow recovery, empty day, unknown venue, 320px | `Cinema not found` + `#/cinemas`; `No screenings at <venue> on <day>`; `Nothing left at <venue>`; `No screenings on that day` |
+| Seat map disclosure | film / cinema / day session tables | `session-table`, `seat-map` | closed by default; lazy-opened per session; labelled rows + seat types (standard, recliner, premium, daybed, DBOX, wheelchair, companion, other); available/unavailable/partly states; gap cells; legend; accessible summary counts; horizontal scroll inside the map on 390px without widening the page; closes/reopens without refetching | no map button for sessions without cached published map; sold-out/past session keeps its map button |
 | Trending page | `#/trending[?view=new\|all]` | `page-nav`, `subnav`, `trending-card`, `empty-state` | ranked up to 15, new, plain, empty, 320px | ranked/new/all include only films with at least one non-past screening; empty list shows "No upcoming screenings" |
 | Stats page | `#/stats[?window=30d\|all]` | `page-nav`, `subnav`, `stats-card`, `stats-row`, `empty-state` | populated, zero, 7d, 30d, all upcoming, 320px | zero rows show cards with 0/'—' and "No sessions in this range" |
 
@@ -251,13 +255,15 @@ brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v4 build) | 1,635,059 | 203.6 KB | 260 KB | 22% |
-| `app.js` | 143,414 | 48.3 KB | 100 KB | 52% |
-| `app.css` (with generated tokens) | 40,361 | 9.0 KB | 12 KB | 25% |
+| `data/bundle.json` (current v6 build) | 1,789,000 | 215.2 KB | 500 KB | 57% |
+| `app.js` | 191,000 | 62.4 KB | 100 KB | 38% |
+| `app.css` (with generated tokens) | 52,000 | 11.4 KB | 12 KB | 5% |
 | `index.html` | 5,025 | 1.9 KB | 6 KB | 69% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 100 KB gz (D-031), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 260 KB gz.
+- JS <= 100 KB gz (D-031), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 500 KB gz
+  (D-049: raised from 260 KB so compact seat maps fit while leaving room; re-measure
+  after export and keep the figures above in sync).
 - Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
   counted in first load. Adding a poster to a card must not add a request per tile beyond
   the image itself.
@@ -427,10 +433,10 @@ spinner.
   check: dom: uv run python tests/ui/layout.py  (reduced-motion case)
   status: passing (spinner 2.4s; no other infinite animation; media query active)
 
-AC-028 [must] Budgets hold: bundle <= 260 KB gz, JS <= 100 KB gz, CSS <= 12 KB gz,
+AC-028 [must] Budgets hold: bundle <= 500 KB gz (D-049), JS <= 100 KB gz, CSS <= 12 KB gz,
 HTML <= 6 KB gz.
   check: budget: uv run python scripts/check_budget.py dist
-  status: passing (bundle 205.2 KB, js 42.4 KB, css 8.5 KB, html 1.9 KB gz)
+  status: passing (bundle 215.2 KB, js 62.4 KB, css 11.4 KB, html 1.9 KB gz, 2026-12-28)
 
 AC-029 [must] A fresh export from the current database reports the same counts as the
 Store, whatever they are on the day: the bundle is the current database, not a frozen
@@ -881,6 +887,41 @@ Activating one opens that venue's cinema page.
   check: dom: uv run python tests/ui/search.py (cinema links and click target);
          uv run python tests/ui/layout.py (Starting soon venue links)
   status: passing (2026-12-28; tests/ui/search.py and tests/ui/layout.py)
+
+AC-067 [must] Every cinema tracked from published session data carries seating
+feature chips derived only from its sessions' formats, canonical attribute badges and
+published seat-map seat types: Gold Class, LUX, Premium seating, Titan Luxe, Vpremium
+(premium); Recliner seats, Daybed seating, Lounge seating, Deluxe seating, Boutique
+recliners, Standard seats (seating); DBOX motion seats, 4DX motion seats (special);
+Wheelchair & mobility, Companion seats (access). Chips appear on `#/cinemas` rows, the
+venue page hero (`Live seat map` appended when the venue has at least one session map),
+and day-view `cinema-card` venue rows when by-cinema listing is used. A cinema with no
+matching published data renders `No seating details published` and is never inferred
+from its name. A `Vmax`/`GMAX`/`IMAX`/`4K`/`35mm`/`Drive-in`/`Gold Sneak` format or event
+does not by itself create a seating chip, and `Boutique + recliner` collapses to the
+single `Boutique recliners` feature.
+  given: built bundle with Hoyts, Village, Palace, Reading, IMAX and independent venues
+  check: unit: uv run python -m unittest tests.test_seating
+         dom: uv run python tests/ui/features.py (seating cases)
+  status: passing (2026-12-28; 37/58 cinemas derived, 21 explicit unknown fallbacks,
+          cinema index + venue page checks pass)
+
+AC-068 [must] Each Hoyts or IMAX session with a cached published seat map exposes a
+`Seat map` disclosure in its session table (`aria-expanded`, `aria-controls`). Opening
+it renders the compact layout with one labelled row per provider row, cells carrying
+type and availability states, a legend for the types present and statuses, and a
+text summary of seat/available/unavailable counts; the grid uses `role="img"` with an
+accessible summary while individual hundred-plus seat cells are hidden from the
+accessibility tree and named by tooltip. Closing and reopening keeps the rendered map
+without refetching; missing/stale cache or an unparseable map renders no button for
+that session. On a 390px viewport the map scrolls inside its own region and never
+widens the page. Bundle validation rejects malformed layouts, malformed status strings,
+out-of-range session keys and dangling references.
+  given: built bundle from fresh availability cache (Hoyts and IMAX maps) or a fixture
+  check: unit: uv run python -m unittest tests.test_features tests.test_seating tests.test_export
+         dom: uv run python tests/ui/features.py (map disclosure, layout and validation cases)
+  status: passing (2026-12-28; 52 shared layouts, 432 session refs in dist; row toggle
+          and internal horizontal scroll verified at 390/1280)
 
 
 ## 10. Decision log
@@ -2275,6 +2316,77 @@ Consequences: AC-066; `cinemelb/web/app.js` (`venueLinkHtml`, `filmCard`, `metaL
 `safeHref`), `cinemelb/web/app.css`, `tests/ui/search.py`, `tests/ui/layout.py`, SPEC;
 no bundle, data, schema or deployment change.
 
+### D-049 In-site seat maps from published Hoyts and IMAX data (2026-12-28)
+
+Context: `availability.py` already fetched Hoyts ticket seat maps and IMAX OCAPI
+seat-availability/seat-layout to classify counts, accessible-only rows and front rows,
+but discarded provider geometry. The user asked that every session whose provider
+publishes a seat map show it in the site, without adding new adapters, regions or
+runtime calls. The existing 260 KB gzip bundle cap left only ~54 KB over the v5 build.
+
+Decision: cache a validated compact representation per selected session
+(`layout: {rows: [[label, cells], ...]}`, one-letter cell codes; `seat_status` flat
+row-major over the same cells) rather than raw provider JSON, and export it as
+top-level `seat_maps.layouts` deduplicated via canonical JSON plus
+`seat_maps.sessions` keyed by original pre-shift screening coordinates
+`cinema,film,date,minute,screen`. Raise the bundle gzip cap to **500 KB** in
+`scripts/check_budget.py` (D-049 supersedes the 260 KB cap in D-024/D-027/D-031;
+user said "We can increase the G zip budget 500 KB"). The browser maps shifted rows
+back through a parallel lookup built before the late-night date shift in `index()`,
+renders the map lazily inside a hidden `tr.st-map-row` opened by a `.st-map-btn`
+delegated on `#main`, uses `role="img"` + summary `aria-label` with seat cells
+`aria-hidden` (hundreds of focus targets rejected), a token-styled legend and an
+internally scrolling `.seat-map-scroll` with `contain: inline-size` so a 390px screen
+never widens. Row keys use every published map, including sold-out/past sessions.
+Village keeps availability counts only (its public index publishes no map). Map
+validation rejects unknown layout/status characters and mismatched lengths, and the
+bundle validator rechecks all session refs.
+
+Rejected: shipping raw provider payloads (large, noisy, unvalidated shape); fetching
+provider maps from the browser (CORS, latency, hourly cache and runtime-network rule);
+both raw JSON and rendered SVG at export time (bundle growth, lost live status); a
+keyboard-focusable button per seat (hundreds of tab stops; `role="img"` exposes the
+summary instead).
+
+Consequences: bundle v6; `data/availability.json` entries may carry `layout` and
+`seat_status`; `seat_maps` 52 deduplicated layouts / 432 session refs in the current
+build, bundle ~215 KB gz against the new 500 KB cap; cache/export/API/UI/test/docs
+touched. Revert: restore 260 KB cap, remove seat-map cache/export/UI/CSS and AC-068,
+keep availability counts as before. Decision date 2026-12-28.
+
+### D-050 Seating feature catalogue from published session data (2026-12-28)
+
+Context: the user asked for premium/unique seating to be tracked across all cinemas.
+The data layer already has session format labels, canonical attribute badges and, for
+Hoyts/IMAX, published seat types, but no unified view; venue names alone cannot
+distinguish seating from screens/presentation or event nights.
+
+Decision: add `cinemelb/seating.py` mapping published evidence (formats, attribute
+regexes, and seat-map type codes) to 15 ordered features with kind premium/seating/
+special/access: Gold Class, LUX, Premium seating, Titan Luxe, Vpremium (premium);
+Recliner seats, Daybed seating, Lounge seating, Deluxe seating, Boutique recliners,
+Standard seats (seating); DBOX motion seats, 4DX motion seats (special); Wheelchair &
+mobility, Companion seats (access). `Boutique + recliner` collapses to one
+`Boutique recliners` feature; formats that only describe screens/events (`Vmax`,
+`GMAX`, `IMAX`, `Europa`, `Vjunior`, `Drive-in`, `4K`, `35mm`, `Gold Sneak`) are
+deliberately excluded; cinemas with no matching published evidence stay empty
+(`No seating details published`). Export a small top-level `seating` table
+(`features: [[key,label,kind]]`, `cinemas: feature indices per cinema`), validate it,
+and render `.seat-tag` chips in the cinema index rows, day-view cinema cards and venue
+page hero, with `Live seat map` appended to venues that have at least one mapped
+session.
+
+Rejected: inferring features from venue names/chain; treating every premium-sounding
+word (e.g. `Vmax`, `Gold Sneak`) as seating; a separate venue schema or hand-curated
+list (drifts from published data); rendering chips as fake controls (static chips
+with text labels; no click target).
+
+Consequences: AC-067; bundle v6 adds `seating`; current build fills 37 of 58 cinemas
+and leaves 21 honest unknown; `cinemelb/seating.py`, `export.py`, `app.js`, `app.css`,
+`tests/test_seating.py`, `tests/ui/features.py`, SPEC/docs touched. Revert: remove
+seating module/export/UI/CSS/AC-067; no adapter or database change. Decision date
+2026-12-28.
+
 ### D-051 Film-page sort control and format-prefixed availability cues (2026-12-28)
 
 Context: the film page only offered the old Time/Distance segment built for a single
@@ -2342,6 +2454,8 @@ styles and test cases.
 | 25 (pending 2026-12-27) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
 | 26 (complete 2026-12-28) | Cinema suggestions and venue page (D-047): top-bar cinema options, `#/cinema/<venue>[/<iso>]` venue page, rail day switching, venue-page links from index/search | AC-065 green via `tests/ui/search.py` (cinema suggestion, venue page, rail day switch) and `tests/ui/layout.py`; full checks pass | Revert `renderCinema`/`openCinema` route, `.sug-cinema`, gallery section/script and manifest entry, CSS block and AC-063/065 wording; restore `cinemaRow` href to `#/day/<today ISO>?cinema=`; no bundle/data change |
 | 27 (complete 2026-12-28) | Linked cinema names everywhere (D-048): `venueLinkHtml` on day cards, expanded venues, day-by-cinema headings, scoped banner, film page, stats, Starting soon and IMAX guide; `safeHref` cinema hashes | AC-066 green via `tests/ui/search.py` and `tests/ui/layout.py`; full checks pass | Revert `venueLinkHtml` call sites and `.venue-name-link` CSS; no bundle, data or route change |
+| 28 (complete 2026-12-28) | Seating catalogue (D-050): `cinemelb/seating.py` derives 15 features from formats, badges and map types; bundle v6 `seating`; chips on cinema index, venue hero and day cinema cards; honest unknown fallback | AC-067 green via `tests/test_seating.py` (4 tests) and `tests/ui/features.py` (seating cases); full checks pass | Revert `seating.py`, export `seating`, chips helpers/CSS/tests/docs; no adapter or DB change |
+| 29 (complete 2026-12-28) | In-site seat maps (D-049): compact Hoyts/IMAX layout+status in cache and bundle v6 `seat_maps`; session-table disclosure with labelled map, legend, accessible summary, token styling and internal mobile scroll; gzip cap raised to 500 KB | AC-068 green via `tests/test_features.py`, `tests/test_seating.py`, `tests/test_export.py` and `tests/ui/features.py`; maps render and toggle at 390/1280; budget holds | Restore 260 KB cap; revert `seat_maps` cache/export/UI/CSS/validation/tests/docs; keep availability counts untouched |
 | 30 (complete 2026-12-28) | Film-page Sort select (Soonest / Soonest by car / Soonest by PT / Nearest, place-gated, `filmSort` persisted with legacy migration) and format-prefixed availability wording (`IMAX · Only accessible seats left`, distinct venue/time/format on collapsed cues) (D-051) | AC-043, AC-054 green via `tests/ui/film.py` and `tests/ui/features.py`; state/layout/search/alias suites pass | Revert `filmSortSelect`, `orderFilmVenues`, `sessionFormatText`, `.st-avail-fmt` CSS and updated tests/docs; bundle unchanged |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 

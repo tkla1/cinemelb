@@ -228,8 +228,10 @@ def build_bundle(
 
     attr_sets: list[list[str]] = []
     attr_index: dict[str, int] = {}
+    row_attrs: list[list[str]] = []
     for r in rows:
         badges = _canonical_attrs(r.get("attributes"))
+        row_attrs.append(badges)
         key = "|".join(badges)
         if key not in attr_index:
             attr_index[key] = len(attr_sets)
@@ -345,6 +347,7 @@ def build_bundle(
         bundle_rows as _avail_bundle_rows,
         bundle_seat_maps as _bundle_seat_maps,
     )
+    from .seating import bundle_seating as _bundle_seating
     from .imax import load_imax
 
     imax_rows = load_imax(cinema_ids=cinema_ids) if imax is None else list(imax)
@@ -357,6 +360,9 @@ def build_bundle(
     )
     seat_maps = _bundle_seat_maps(
         avail_cache, rows, cinema_index, film_index, date_index, screen_index
+    )
+    seating = _bundle_seating(
+        rows, row_attrs, formats, format_index, cinema_index, seat_maps
     )
 
     screening_rows: list[list[int]] = []
@@ -391,7 +397,7 @@ def build_bundle(
     ]
 
     bundle: dict[str, Any] = {
-        "version": 5,
+        "version": 6,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "cinemas": len(cinemas),
@@ -416,6 +422,7 @@ def build_bundle(
             "rows": avail_table,
         },
         "seat_maps": seat_maps,
+        "seating": seating,
         "dates": dates,
         "formats": formats,
         "attrs": attr_sets,
@@ -429,7 +436,7 @@ def build_bundle(
 
 def _validate(bundle: dict[str, Any]) -> None:
     """Fail loudly on a dangling index rather than shipping a broken deploy."""
-    if bundle.get("version") != 5:
+    if bundle.get("version") != 6:
         raise SystemExit(f"unexpected bundle version {bundle.get('version')!r}")
     if not bundle.get("places"):
         raise SystemExit("bundle has no places table — the SPA cannot geocode")
@@ -551,6 +558,10 @@ def _validate(bundle: dict[str, Any]) -> None:
                 or not isinstance(ref[1], str)
                 or not valid_seat_map(map_layouts[ref[0]], ref[1])):
             raise SystemExit(f"seat map session {key!r} is invalid")
+
+    from .seating import valid_seating
+    if not valid_seating(bundle.get("seating"), len(bundle["cinemas"])):
+        raise SystemExit("bundle seating table is missing or invalid")
 
     for i, row in enumerate(bundle["screenings"]):
         if len(row) != 10:

@@ -844,6 +844,12 @@
     S.fresh = bundle.new || [];
     S.imax = bundle.imax || [];
     S.availability = bundle.availability || { rows: [] };
+    S.seating = bundle.seating || { features: [], cinemas: [] };
+    if (!S.seating || !Array.isArray(S.seating.features) ||
+        !Array.isArray(S.seating.cinemas)) {
+      S.seating = { features: [], cinemas: [] };
+    }
+    S.mapCinemas = new Set();
 
     S.seatMaps = bundle.seat_maps || { layouts: [], sessions: {} };
     if (!S.seatMaps || !S.seatMaps.layouts || !S.seatMaps.sessions) {
@@ -857,7 +863,10 @@
     // Rows on the first exported day are dropped — their listing day is not in
     // the build.
     var kept = [];
+    var keptMaps = [];
     var raw = bundle.screenings;
+    var mapSessions = S.seatMaps ? S.seatMaps.sessions : null;
+    var mapLayouts = S.seatMaps ? S.seatMaps.layouts : null;
     for (var i = 0; i < raw.length; i++) {
       var r = raw[i];
       var dateIdx = r[0];
@@ -867,7 +876,17 @@
         dateIdx -= 1;
         minute += 24 * 60;
       }
+      // Seat-map keys use the bundle's original date-index and minute (before
+      // the late-night shift), so look them up while r is still raw.
+      var mapRef = mapSessions
+        ? mapSessions[r[3] + ',' + r[1] + ',' + r[0] + ',' + r[2] + ',' + r[8]] : null;
+      if (!Array.isArray(mapRef) || mapRef.length !== 2 ||
+          typeof mapRef[0] !== 'number' || mapRef[0] < 0 ||
+          mapRef[0] >= mapLayouts.length || typeof mapRef[1] !== 'string') {
+        mapRef = null;
+      }
       kept.push([dateIdx, r[1], minute, r[3], r[4], r[5], r[6], r[7], r[8], r[9] == null ? -1 : r[9]]);
+      keptMaps.push(mapRef);
     }
 
     var n = kept.length;
@@ -899,13 +918,11 @@
       S.rowUrl[i2] = row[7];
       S.rowScreen[i2] = row[8];
       S.rowAvail[i2] = row[9] == null ? -1 : row[9];
-      var mapKey = r[3] + ',' + r[1] + ',' + r[0] + ',' + r[2] + ',' + r[8];
-      var mapRef = S.seatMaps.sessions[mapKey];
-      if (Array.isArray(mapRef) && mapRef.length === 2 &&
-          typeof mapRef[0] === 'number' && mapRef[0] >= 0 &&
-          mapRef[0] < S.seatMaps.layouts.length && typeof mapRef[1] === 'string') {
+      var mapRef = keptMaps[i2];
+      if (mapRef) {
         S.rowMapLayout[i2] = mapRef[0];
         S.rowMapStatus[i2] = mapRef[1];
+        S.mapCinemas.add(row[3]);
       }
 
       var d = byDate.get(row[0]);
@@ -1660,6 +1677,7 @@
           travelBits(nearKm, venueIdx) + '</p>'
         : '') +
       (tagHtml ? '<div class="cine-tags">' + tagHtml + '</div>' : '') +
+      venueSeating(venueIdx) +
       '</div>';
 
     var rel = relative(iso);
@@ -2123,6 +2141,7 @@
       venueActions(cinemaIdx) + '</div>' +
       (c[3] ? '<p class="cine-addr">' + esc(c[3]) + '</p>' : '') +
       (tagHtml ? '<div class="cine-tags">' + tagHtml + '</div>' : '') +
+      seatingLine(cinemaIdx, false) +
       '<p class="cine-next">' + esc(when) + '</p></li>';
   }
 
@@ -2485,7 +2504,7 @@
 
     var meta = byFilm.size + ' film' + (byFilm.size === 1 ? '' : 's') +
       ' \u00b7 ' + rows.length + ' session' + (rows.length === 1 ? '' : 's');
-    var body = venueMeta(cinemaIdx, true);
+    var body = venueMeta(cinemaIdx, true) + seatingLine(cinemaIdx, true);
     for (var k = 0; k < order.length; k++) {
       var film = S.films[order[k]];
       var times = byFilm.get(order[k]).slice().sort(function (a, b) {
@@ -2890,6 +2909,47 @@
       .indexOf(' ' + sub + ' ') >= 0;
   }
 
+  /* Seating features are derived at build time from published session formats,
+     attributes and the seat types in any live seat map for the cinema. Venues
+     that publish none are shown as unknown, never guessed. */
+  function seatingFeatures(cinemaIdx) {
+    var data = S.seating;
+    var idxs = (data && data.cinemas) ? data.cinemas[cinemaIdx] : null;
+    if (!idxs || !idxs.length || !data.features) return [];
+    var out = [];
+    for (var k = 0; k < idxs.length; k++) {
+      var f = data.features[idxs[k]];
+      if (Array.isArray(f) && f.length >= 3 && f[1]) out.push(f);
+    }
+    return out;
+  }
+
+  function seatingTagsHtml(cinemaIdx, withMap) {
+    var feats = seatingFeatures(cinemaIdx), html = '';
+    for (var k = 0; k < feats.length; k++) {
+      var kind = /^(premium|seating|special|access)$/.test(feats[k][2]) ? feats[k][2] : 'other';
+      html += '<span class="seat-tag seat-tag-' + kind + '">' + esc(feats[k][1]) + '</span>';
+    }
+    if (withMap && S.mapCinemas && S.mapCinemas.has(cinemaIdx)) {
+      html += '<span class="seat-tag seat-tag-map">Live seat map</span>';
+    }
+    if (!html) html = '<span class="seat-none">No seating details published</span>';
+    return html;
+  }
+
+  function seatingLine(cinemaIdx, withMap) {
+    return '<p class="cine-seating"><span class="cine-seating-label">Seating</span>' +
+      '<span class="seat-tags">' + seatingTagsHtml(cinemaIdx, withMap) + '</span></p>';
+  }
+
+  function venueSeating(cinemaIdx) {
+    return '<div class="cinema-seating">' +
+      '<span class="cinema-seating-label">Seating</span>' +
+      '<span class="seat-tags">' + seatingTagsHtml(cinemaIdx, true) + '</span></div>' +
+      '<p class="cinema-seating-note">Derived from published session formats, ' +
+      'attributes and seat maps.</p>';
+  }
+
   /* The street address is useful once, on the day-by-cinema card, and noise
      when a film page repeats the same venue for every date. */
   function venueMeta(cinemaIdx, withAddress) {
@@ -3059,8 +3119,9 @@
   }
 
   /* A compact seat map: row labels on the left, one square per seat. The whole
-     grid is exposed as one labelled image; seat titles give mouse-hover detail
-     without adding hundreds of tab stops. */
+     grid is exposed as one labelled image, with one extra tab stop when it
+     scrolls horizontally; seat titles give mouse-hover detail without adding
+     hundreds of tab stops. */
   function seatMapHtml(row) {
     var map = seatMapOf(row);
     if (!map) return '';
@@ -3101,6 +3162,12 @@
     var summary = 'Seat map' + (venue ? ' at ' + venue : '') + ': ' + seats + ' seats, ' +
       opened + ' available, ' + gone + ' unavailable' +
       (partial ? ', ' + partial + ' partly available' : '') + '.';
+    var maxCells = 0;
+    for (var m = 0; m < layoutRows.length; m++) {
+      var width = (layoutRows[m][1] || '').length;
+      if (width > maxCells) maxCells = width;
+    }
+    var scrollable = maxCells > 21 ? ' tabindex="0"' : '';
     var typeLegend = '';
     for (var k = 0; k < SEAT_TYPE_ORDER.length; k++) {
       var typeCode = SEAT_TYPE_ORDER[k];
@@ -3118,7 +3185,7 @@
       '<p class="seat-map-counts">' + seats + ' seats \u00b7 ' + opened + ' available' +
       (partial ? ' \u00b7 ' + partial + ' partly available' : '') +
       ' \u00b7 ' + gone + ' unavailable</p>' +
-      '<div class="seat-map-scroll" role="img" aria-label="' + esc(summary) + '">' +
+      '<div class="seat-map-scroll" role="img"' + scrollable + ' aria-label="' + esc(summary) + '">' +
       body + '</div>' +
       '<div class="seat-map-legend" aria-label="Seat map key">' + typeLegend +
       '<span class="seat-map-divider" aria-hidden="true"></span>' + statusLegend + '</div>' +

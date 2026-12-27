@@ -8,9 +8,11 @@ from pathlib import Path
 
 from cinemelb.availability import (
     ACCESSIBLE_ONLY, AVAILABLE, FRONT_ONLY, LIMITED, SOLD_OUT,
-    build_cache, bundle_rows, classify, imax_showtime_catalog, imax_showtime_index,
+    build_cache, bundle_rows, bundle_seat_maps, classify, hoyts_seat_layout,
+    imax_seat_layout_map, imax_showtime_catalog, imax_showtime_index,
     load_cache, parse_hoyts_seat_map, parse_hoyts_ticket, parse_imax_seat_layout,
-    parse_imax_seat_map, popular_films, prune, save_cache, select_sessions, session_key,
+    parse_imax_seat_map, popular_films, prune, save_cache, select_sessions,
+    session_key, valid_seat_layout, valid_seat_map,
 )
 from cinemelb.imax import load_imax
 
@@ -396,6 +398,108 @@ class AvailabilityTests(unittest.TestCase):
         key = session_key("village-rivoli", "dune-part-three", "2026-12-26", "19:00:00")
         self.assertIn(key, prune(cache, datetime(2026, 12, 26, 7, 29, tzinfo=timezone.utc))["sessions"])
         self.assertNotIn(key, prune(cache, datetime(2026, 12, 26, 7, 31, tzinfo=timezone.utc))["sessions"])
+
+    def test_hoyts_compact_seat_layout(self):
+        payload = {"rows": [
+            {"name": "A", "seats": [
+                {"typeId": "standard"},
+                {"typeId": "gap"},
+                {"typeId": "wheelchair"},
+                {"typeId": "recliner", "sold": True},
+                {"group": [{"typeId": "daybed"}, {"typeId": "daybed"}]},
+            ]},
+            {"name": "B", "seats": [
+                {"typeId": "standard", "unavailable": True},
+                {"typeId": "standard"},
+            ]},
+            {"name": "C", "seats": [{"typeId": "gap"}]},
+        ]}
+        layout, status = hoyts_seat_layout(payload)
+        self.assertEqual(layout, {"rows": [["A", "s.wrb"], ["B", "ss..."]]})
+        self.assertEqual(status, "1.10101...")
+        self.assertTrue(valid_seat_layout(layout))
+        self.assertTrue(valid_seat_map(layout, status))
+        self.assertEqual(hoyts_seat_layout({"rows": []}), (None, None))
+        self.assertEqual(hoyts_seat_layout(None), (None, None))
+        self.assertFalse(valid_seat_layout({"rows": [["A", "x"]]}))
+        self.assertFalse(valid_seat_layout({"rows": [["A", "s"], ["B", ""]]}))
+        self.assertFalse(valid_seat_map(layout, "1"))
+        self.assertFalse(valid_seat_map(layout, "1.1x101..."))
+
+    def test_imax_compact_seat_layout(self):
+        layout_payload = {"seatLayout": {"areas": [
+            {"areaCategoryId": "0000000001", "rows": [{"label": "A", "seats": [
+                {"id": "1_1_1", "type": "Wheelchair",
+                 "position": {"columnNumber": 1}},
+                {"id": "1_1_2", "type": "Companion",
+                 "position": {"columnNumber": 2}},
+                {"id": "1_1_3", "type": "Normal",
+                 "position": {"columnNumber": 4}},
+            ]}]},
+            {"areaCategoryId": "0000000002", "rows": [{"label": "B", "seats": [
+                {"id": "2_1_1", "type": "Normal",
+                 "position": {"columnNumber": 2}},
+            ]}]},
+        ]}}
+        availability_payload = {"seatAvailabilities": [
+            {"seatId": "1_1_1", "status": "Available"},
+            {"seatId": "1_1_2", "status": "Available"},
+            {"seatId": "1_1_3", "status": "Unavailable"},
+            {"seatId": "2_1_1", "status": "Available"},
+        ]}
+        # Third standard seat is sold; the premium row's normal seat becomes p.
+        availability_payload["seatAvailabilities"][2]["status"] = "Available"
+        layout, status = imax_seat_layout_map(layout_payload, availability_payload)
+        self.assertEqual(layout, {"rows": [["A", "wc.s"], ["B", ".p.."]]})
+        self.assertEqual(status, "11.1.1..")
+        self.assertTrue(valid_seat_map(layout, status))
+        availability_payload["seatAvailabilities"][2]["status"] = "Unavailable"
+        layout2, status2 = imax_seat_layout_map(layout_payload, availability_payload)
+        self.assertEqual(status2, "11.0.1..")
+        self.assertEqual(imax_seat_layout_map(None, availability_payload), (None, None))
+        self.assertEqual(imax_seat_layout_map(layout_payload, {}), (None, None))
+
+    def test_bundle_seat_maps_keys_and_validation(self):
+        rows = self.rows()
+        key = session_key("hoyts-chadstone", "dune-part-three", "2026-12-27", "18:00:00")
+        layout = {"rows": [["A", "srb"]]}
+        cache = build_cache(
+            rows, self.cinemas(), self.today,
+            observations={key: (40, 100, None, None, 5, "hoyts")},
+            maps={key: (layout, "101")}, now=self.now,
+        )
+        self.assertEqual(cache["sessions"][key]["layout"], layout)
+        self.assertEqual(cache["sessions"][key]["seat_status"], "101")
+        maps = bundle_seat_maps(
+            cache, rows,
+            {"village-rivoli": 0, "imax-melbourne": 1, "hoyts-chadstone": 2},
+            {"dune-part-three": 0, "small-indie": 1},
+            {"2026-12-26": 0, "2026-12-27": 1},
+            {"": 0},
+        )
+        self.assertEqual(maps["layouts"], [layout])
+        self.assertEqual(maps["sessions"], {"2,0,1,1080,0": [0, "101"]})
+        # Duplicate layout objects share one index; unknown/invalid entries drop.
+        key2 = session_key("village-rivoli", "dune-part-three", "2026-12-26", "19:00:00")
+        cache["sessions"][key2] = {"layout": layout, "seat_status": "101"}
+        maps2 = bundle_seat_maps(
+            cache, rows,
+            {"village-rivoli": 0, "imax-melbourne": 1, "hoyts-chadstone": 2},
+            {"dune-part-three": 0, "small-indie": 1},
+            {"2026-12-26": 0, "2026-12-27": 1},
+            {"": 0},
+        )
+        self.assertEqual(len(maps2["layouts"]), 1)
+        self.assertEqual(maps2["sessions"]["0,0,0,1140,0"], [0, "101"])
+        cache["sessions"][key2] = {"layout": layout, "seat_status": "10"}
+        maps3 = bundle_seat_maps(
+            cache, rows,
+            {"village-rivoli": 0, "imax-melbourne": 1, "hoyts-chadstone": 2},
+            {"dune-part-three": 0, "small-indie": 1},
+            {"2026-12-26": 0, "2026-12-27": 1},
+            {"": 0},
+        )
+        self.assertNotIn("0,0,0,1140,0", maps3["sessions"])
 
     def test_cache_round_trip_and_bundle_slots(self):
         import tempfile

@@ -39,7 +39,7 @@ class TestBundleAliases(unittest.TestCase):
 
     def test_bundle_v4_ships_aliases(self):
         bundle = build_bundle(self.store, buzz={"chart": [], "new": []})
-        self.assertEqual(bundle["version"], 5)
+        self.assertEqual(bundle["version"], 6)
         self.assertEqual(bundle["aliases"], {"parky": ["BFF26 Parky"]})
         film = next(row for row in bundle["films"] if row[0] == "parky")
         self.assertEqual(film[1], "Parky")

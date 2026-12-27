@@ -11,7 +11,7 @@ scripts/harvest_registry.py   → data/cinemas.json     (where venues are)
 scripts/enrich_registry.py    → data/cinemas.json     (what platforms call them)
 cinemelb refresh              → data/cinemelb.sqlite3 (what's on)
 cinemelb buzz                 → data/buzz.json        (Flicks chart + new week)
-cinemelb availability         → data/availability.json (seat states for popular films and every IMAX session)
+cinemelb availability         → data/availability.json (seat states, plus compact seat maps where Hoyts/IMAX publish them)
 cinemelb <query>              → answers
 ```
 
@@ -216,6 +216,28 @@ because the host allows roughly 50 requests per rolling minute. Cache entries
 expire after 90 minutes; the same 90-minute TTL caps reuse after a failed fetch.
 `refresh` and `export` include availability when the cache exists; the hourly
 CI workflow refreshes it.
+
+Cache entries for sessions whose provider published a seat map also carry two
+compact, validated fields: `layout` (`{"rows": [[label, cells], ...]}` with
+one-character cell codes: `s` standard, `r` recliner, `p` premium, `b` daybed,
+`d` DBOX, `w` wheelchair, `c` companion, `g` other, `.` gap) and `seat_status`
+(a flattened row-major string of `1` available, `0` unavailable, `2` partly
+available, `.` gap, exactly as long as the sum of cell counts). Hoyts maps come
+from the ticket seat-map endpoint (`hoyts_seat_layout`); IMAX maps combine the
+OCAPI seat-layout endpoint's `seatLayout.areas` with the decimal availability
+string (`imax_seat_layout_map`). The export deduplicates layouts and writes
+bundle v6 `seat_maps` (`layouts` plus `sessions` keyed
+`cinema,film,date,minute,screen` using the screening's original pre-shift
+coordinates, with `[layout index, status]` values); validation rejects unknown
+characters, length mismatches, out-of-range indices and dangling keys. The film
+page exposes each published map through a lazy **Seat map** disclosure; Village
+has counts only, so no map. See SPEC D-047/D-049 and AC-068.
+
+The same pass derives a venue seating catalogue (`cinemelb/seating.py`) from
+session formats, canonical attribute badges and published seat-map types. It
+exports bundle v6 `seating` (`features: [[key, label, kind]]`, `cinemas: [feature
+indices per cinema]`), with no guessed venue features; venues with no matching
+evidence have an empty list. See SPEC D-050 and AC-067.
 
 ### `serve` — a read-only web page
 

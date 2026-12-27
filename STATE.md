@@ -24,9 +24,39 @@ for each, and expose a tool that answers:
 | CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,availability,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
 | Static site | **https://melb.mov** (custom domain) · https://cinemelb.pages.dev — `python -m cinemelb export` → Cloudflare Pages |
-| Tests | 218 tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
+| Tests | 238 unit tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
+
+### Seating catalogue and in-site seat maps (2026-12-28, D-049/D-050, phases 28–29)
+
+- `cinemelb/seating.py` maps published session formats, canonical attribute badges
+  and seat-map type codes to 15 ordered features (premium / seating / special /
+  access; 8 formats such as Vmax/GMAX/IMAX excluded as screen or event labels).
+  Export writes bundle v6 `seating` (`features`, one feature-index list per
+  cinema); current data fills 37 of 58 venues, the rest stay honestly unknown.
+  Chips show on `#/cinemas`, venue hero, and day-view venue cards; `Live seat
+  map` appends where a mapped session exists.
+- `availability.py` now keeps validated compact `layout` + `seat_status` on
+  cached Hoyts/IMAX sessions (`data/availability.json`; 2,385 sessions observed,
+  430 with maps). `refresh`/CLI write maps through `build_cache(maps=...)`;
+  `bundle_seat_maps` emits bundle v6 `seat_maps.layouts` (deduped) +
+  `seat_maps.sessions` keyed by original pre-shift screening coordinates to
+  match each session row. Validation rechecks layout/status chars, lengths and
+  every ref.
+- Sessions with a map get a lazy **Seat map** button in the session-table notes
+  cell; opening expands a labelled `role="img"` summary grid (token-styled seat
+  shapes by type, available/unavailable/partial states, legend, no per-seat tab
+  stops) with an internally scrolling region on phones (`contain: inline-size`)
+  and no extra network request. Village remains counts-only. Current export:
+  52 deduped layouts / 432 session refs; bundle ~215 KB gz (cap raised to
+  500 KB, D-049).
+- Available evidence: `data/availability.json` (fresh maps at export), no new
+  CI secrets or workflows; `.github/workflows/availability.yml` already runs
+  the refresh that populates map fields, and `deploy.yml` deploys on push.
+- Docs: SPEC v10 §3/§5/§6/§8, D-049/D-050, AC-067/AC-068; `docs/site.md`,
+  `docs/reference.md`. Tests: `tests/test_seating.py`, `tests/test_features.py`,
+  `tests/test_export.py`, `tests/ui/features.py`.
 
 ### CI egress proxy and Village fallback (2026-12-27)
 

@@ -59,22 +59,26 @@ instead of "parsing" an HTML error page as JSON.
 
 ## Bundle shape
 
-The bundle is index-table shaped. A screening is nine integers pointing into
+The bundle is index-table shaped. A screening is ten integers pointing into
 shared tables (date, film, minute, cinema, format, attribute set, sold-out,
-ticket URL, screen), and the whole ~16.4k-screening dataset is about 1.65 MB
-raw, or roughly 205 KB gzipped over the wire. Attribute spellings are
-canonicalised
+ticket URL, screen, availability slot), and the whole ~16.7k-screening dataset
+is about 1.79 MB raw, or roughly 215 KB gzipped over the wire (500 KB cap,
+D-049). Attribute spellings are canonicalised
 (`Closed Captioning Available` → `CC`), synopses are capped at 200 characters,
 and rows are sorted by date then minute so a day is a contiguous slice.
 
 The contract is versioned rather than back-compatible: a field change bumps
-`version`. `build_bundle` validates arity, indices, counts, aliases, badges and
-ranges before writing; a failure aborts the export rather than shipping a
-half-valid deploy. Current version is v5: v4 added `trending` (film key → rank
-1..15) and `new` (film keys opening this week), both precomputed by
-`cinemelb/buzz.py` so the browser carries no ranking code; v5 appends each
-screening's availability slot and `availability.rows` (D-037). `SPEC.md` §5 is
-the authoritative field contract.
+`version`. `build_bundle` validates arity, indices, counts, aliases, badges,
+seat-map layouts/refs, seating indices and ranges before writing; a failure
+aborts the export rather than shipping a half-valid deploy. Current version is
+v6: v4 added `trending` (film key → rank 1..15) and `new` (film keys opening
+this week), both precomputed by `cinemelb/buzz.py` so the browser carries no
+ranking code; v5 appended each screening's availability slot and
+`availability.rows` (D-037); v6 adds compact `seat_maps` (`layouts` plus
+`session key → [layout index, status]`) from Hoyts/IMAX published maps (D-049)
+and a derived `seating` feature table (`features`, one feature-index row per
+cinema) from formats, badges and map seat types (D-050). `SPEC.md` §5 is the
+authoritative field contract.
 
 The UI reads that one file once and then works in memory: a day by day rail,
 accessible-screening, cinema-type and chain filters, per-film pages with every
@@ -180,9 +184,9 @@ duplicated in the browser. Two session-level filters cut the list down further:
 sessions starting sooner than the drive to the venue plus 20 minutes, not a flat
 20 minutes. Filters are in memory only; grouping and sort are persisted.
 
-**Ticket availability.** Popular films and IMAX sessions carry live seat cues in
-the bundle. Every badge is prefixed with that session's format (or `Standard` when
-no format is listed; IMAX sessions always read `IMAX`), for example
+**Ticket availability and seat maps.** Popular films and IMAX sessions carry live
+seat cues in the bundle. Every badge is prefixed with that session's format (or
+`Standard` when no format is listed; IMAX sessions always read `IMAX`), for example
 `IMAX · Only 3 seats left`, `LUX · Only 1 seat left` or
 `IMAX · Only accessible seats left`. The wording is specific: `Only N seats left`
 (or `Limited seats left` when the exact count is unknown), `Only front-row seats
@@ -192,6 +196,32 @@ never on a sold out show. A collapsed day card names the earliest scarce session
 format, exact venue and time (earliest front-only/accessible-only, otherwise earliest
 limited), so its badge matches that venue's expanded session row instead of showing
 the globally fewest seats or crossing formats at a different screening.
+
+Hoyts and IMAX sessions with a cached published seat map get a **Seat map** button
+in their session-table notes cell on film, cinema and day views. Opening it expands
+a labelled grid inside that table row: seat shapes distinguish standard, recliner,
+premium, daybed, DBOX, wheelchair, companion and other seats, while fill/stroke
+shows available, unavailable, partly available (groups) and gaps; a legend and a
+counts summary sit above it. The grid itself is a single `role="img"` with a text
+summary for screen readers; individual seats carry hover titles rather than
+hundreds of tab stops. On a phone it scrolls horizontally inside its own region
+without widening the page. Closed by default and filled on first open from the
+already-loaded bundle (no extra request); a session with no published or still-fresh
+cached map has no button.
+
+**Seating features.** Each venue carries a small derived list of seating features
+from published evidence only — session formats (`Gold Class`, `LUX`, `Premium`,
+`Titan Luxe`, `Vpremium`, `4DX`, `DBOX`), canonical attribute badges (recliner,
+daybed, lounge, deluxe, boutique recliner, mobility/wheelchair, companion, …) and
+published seat-map seat types. The chips group as premium (Gold Class, LUX, Premium
+seating, Titan Luxe, Vpremium), seating (Recliner seats, Daybed seating, Lounge
+seating, Deluxe seating, Boutique recliners, Standard seats), special (DBOX motion
+seats, 4DX motion seats) and access (Wheelchair & mobility, Companion seats). They
+appear on `#/cinemas` rows, the venue page hero, and the day view's venue cards
+(where `Live seat map` is appended for venues with a mapped session). Formats that
+describe screens or events (`Vmax`, `GMAX`, `IMAX`, `4K`, `35mm`, `Drive-in`,
+`Gold Sneak`) do not create a seating chip; venues with no match say
+`No seating details published`.
 
 ## Location and travel time
 
