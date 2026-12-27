@@ -1904,7 +1904,8 @@ Decision: `.github/workflows/refresh.yml` runs daily at 07:15 Melbourne plus Fri
 refreshes ratings/posters/availability, exports, runs every T1 check and deploys through
 pinned Wrangler 4.166.0; `record` commits `data/refresh-status.json`. A separate
 `.github/workflows/availability.yml` shares concurrency group `refresh`, runs hourly
-11:00–23:00 Melbourne, restores the refresh state cache read-only plus its own
+at minute 17 from 11:17–23:17 Melbourne (off the top of the hour, when GitHub's
+scheduler is overloaded and may delay or drop runs), restores the refresh state cache read-only plus its own
 `data/availability.json` cache, never writes refresh-status or the refresh cache, and
 skips the deploy when `scripts/check_noop.py` sees the canonical bundle (all keys except
 `generated`) unchanged. `scripts/security_gate.py` publishes `result`/`report` through

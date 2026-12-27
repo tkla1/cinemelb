@@ -406,8 +406,9 @@ the meaning of `scrape_runs.ok`.
 ### Availability workflow
 
 `.github/workflows/availability.yml` shares concurrency group `refresh`.
-Schedule: hourly on the hour 11:00–23:00 Melbourne (`cron: "0 11-23 * * *"`,
-`timezone: "Australia/Melbourne"`), plus `workflow_dispatch` with `dry_run`.
+Schedule: hourly at minute 17, 11:17–23:17 Melbourne (`cron: "17 11-23 * * *"`,
+`timezone: "Australia/Melbourne"`), plus `workflow_dispatch` with `dry_run`. The offset
+avoids GitHub's top-of-hour scheduler load, which can delay or drop runs.
 It restores the refresh state cache (`cinemelb-state-v2-`, read-only) and the
 availability cache (`cinemelb-avail-v1-`, restore-keys `cinemelb-avail-v1-`),
 runs `uv run python -m cinemelb availability` (which writes

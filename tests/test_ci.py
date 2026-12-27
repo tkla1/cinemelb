@@ -51,7 +51,7 @@ class CiHelperTests(unittest.TestCase):
 
     def test_availability_workflow_is_hourly_and_scoped(self):
         text = (ROOT / ".github" / "workflows" / "availability.yml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'cron: "0 11-23 \* \* \*"')
+        self.assertRegex(text, r'cron: "17 11-23 \* \* \*"')
         self.assertIn('timezone: "Australia/Melbourne"', text)
         self.assertIn("group: refresh", text)
         self.assertIn("python -m cinemelb availability", text)

@@ -329,7 +329,7 @@ periodic data workflows and a push-triggered deploy-only workflow:
   refreshes ratings/posters/availability, exports,
   runs the T1 checks, deploys with pinned Wrangler 4.166.0, and writes
   `data/refresh-status.json` from the write-scoped `record` job.
-- **`.github/workflows/availability.yml`** (hourly 11:00–23:00 Melbourne) shares
+- **`.github/workflows/availability.yml`** (hourly 11:17–23:17 Melbourne, off the top of the hour) shares
   concurrency group `refresh`, restores the refresh state cache read-only plus
   its own `data/availability.json` cache, runs `cinemelb availability`,
   re-exports from cached scrape state, and runs the same checks. It never

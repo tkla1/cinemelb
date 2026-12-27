@@ -4,10 +4,12 @@ name: Refresh ticket availability
 # most popular films and every upcoming IMAX session, rebuild the site from cached scrape state and
 # deploy only when the canonical bundle has changed. Shares the refresh
 # concurrency group and never writes refresh-status or the refresh cache.
+# Minute 17 keeps it off the top of the hour, when GitHub's scheduler is most
+# overloaded and most likely to delay or drop the run.
 
 on:
   schedule:
-    - cron: "0 11-23 * * *"
+    - cron: "17 11-23 * * *"
       timezone: "Australia/Melbourne"
   workflow_dispatch:
     inputs:
