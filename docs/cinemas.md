@@ -130,7 +130,7 @@ entry, not code.
 | Platform | Venues | How |
 |---|---|---|
 | Hoyts | 12 | JSON API — `/api/sessions` returns the whole chain in one ~9 MB request |
-| Village | 14 | same-origin `/api/algolia/sessions/hits?f.c=<cinemaId>` proxy (one call per venue) |
+| Village | 14 | same-origin `/api/algolia/sessions/hits?f.c=<cinemaId>` proxy (one call per venue); when blocked (CI), falls back to Flicks' `/cinema/sessions/<flicks_slug>/<date>/` timetable (14 days) |
 | Palace (incl. The Astor, The Kino, Pentridge) | 9 | per-venue Next.js data payload |
 | Reading | 7 | SPA API at `prod-api.readingcinemas.com.au` — anonymous token from `/settings/1`, then Bearer auth |
 | Moving Story (Lido, Classic Elsternwick, Cameo Belgrave) | 3 | server-rendered HTML, date-addressed `/now-showing/<date>` pages |
@@ -157,6 +157,10 @@ does not exist, so these are stated plainly.
   listing programme prefixes ("BFF26 Parky", "JIFF: …", "Cult Classix: …",
   "Astor: …") are stripped before the key is built, with the published title
   kept in `aka`.
+- **Village on CI lacks accessibility and sold-out data.** GitHub runners are
+  403 from Village's index, so the adapter falls back to Flicks' timetable.
+  That path has sessions, times, formats and ticket links, but not captions,
+  audio description or sold-out flags (the local/AU index path carries them).
 - **Upstream sites change.** These are scrapers against undocumented endpoints;
   a redesign breaks an adapter. `uv run python -m cinemelb doctor` and
   `uv run python scripts/verify.py` exist to make that failure loud rather than

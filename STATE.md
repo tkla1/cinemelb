@@ -28,17 +28,29 @@ for each, and expose a tool that answers:
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
 
-### CI egress proxy (2026-12-27)
+### CI egress proxy and Village fallback (2026-12-27)
 
 - GitHub's US runners are 403 from Village (Cloudflare) and Reading
   (CloudFront/WAF); Australian IPs get 200. `egress/` deploys
   `cinemelb-egress`, a Cloudflare Worker whose Durable Object is pinned to
   Oceania (`locationHint: "oc"`), with an `EGRESS_KEY` secret and an allowlist
-  of the two origins (GET only).
-- `cinemelb/http.py` rewrites those two hosts through it when
+  of Reading only (GET only).
+- The DO fixes Reading, but Village still answers 403 through it: the
+  Cloudflare WAF decides by visitor country, which follows the caller rather
+  than the colo (`cf.colo` is already `MEL`; a no-visitor fetch from the DO is
+  still 403). Village is therefore not proxied.
+- `cinemelb/http.py` rewrites Reading through the proxy when
   `CINEMELB_EGRESS_URL` (production variable) and `CINEMELB_EGRESS_KEY`
   (production secret, fetch steps only) are set. Local runs without them go
   direct.
+- `VillageAdapter` falls back to Flicks' public timetable
+  (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`, 14 days)
+  when the Village index query fails and the venue has `flicks_slug`. Flicks
+  supplies films (title, rating, director, poster), times, premium format
+  labels (Gold Class, Vmax, Vpremium, Drive-In, Vjunior, …) and Village ticket
+  links; it carries no captions/audio-description labels or sold-out flags, so
+  those stay empty/unknown on the fallback path. A day page that fails marks
+  the venue `partial`; all days failing is a venue error.
 
 ### Metadata confidence fix (2026-12-27, D-044, phase 24)
 

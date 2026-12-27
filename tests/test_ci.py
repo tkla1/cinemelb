@@ -105,33 +105,32 @@ class EgressTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 http = ProbeHttp(Path(tmp))
+                # Village is not proxied: the WAF 403s the worker too, so the
+                # adapter falls back to Flicks instead.
                 http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
                          params={"f.c": "303"})
-                url, headers = http.session.calls[0]
                 self.assertEqual(
-                    url,
-                    "https://egress.example/village/api/algolia/sessions/hits?f.c=303",
+                    http.session.calls[0][0],
+                    "https://villagecinemas.com.au/api/algolia/sessions/hits?f.c=303",
                 )
-                self.assertEqual(headers.get("X-Egress-Key"), "test-key")
+                self.assertNotIn("X-Egress-Key", http.session.calls[0][1])
                 # The cache stays keyed on the original URL, not the proxy URL.
-                http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
-                         params={"f.c": "303"})
-                self.assertEqual(len(http.session.calls), 1)
-
-                http.get("https://prod-api.readingcinemas.com.au/settings/1", fresh=True)
-                self.assertEqual(http.session.calls[1][0],
-                                 "https://egress.example/reading/settings/1")
+                http.get("https://prod-api.readingcinemas.com.au/settings/1")
+                url, headers = http.session.calls[1]
+                self.assertEqual(url, "https://egress.example/reading/settings/1")
+                self.assertEqual(headers.get("X-Egress-Key"), "test-key")
+                http.get("https://prod-api.readingcinemas.com.au/settings/1")
+                self.assertEqual(len(http.session.calls), 2)
 
                 http.get("https://example.com/x", fresh=True)
                 self.assertEqual(http.session.calls[2][0], "https://example.com/x")
                 self.assertNotIn("X-Egress-Key", http.session.calls[2][1])
 
                 os.environ.pop("CINEMELB_EGRESS_URL")
-                http.get("https://villagecinemas.com.au/api/algolia/sessions/hits",
-                         params={"f.c": "303"}, fresh=True)
+                http.get("https://prod-api.readingcinemas.com.au/settings/1", fresh=True)
                 self.assertEqual(
                     http.session.calls[3][0],
-                    "https://villagecinemas.com.au/api/algolia/sessions/hits?f.c=303",
+                    "https://prod-api.readingcinemas.com.au/settings/1",
                 )
                 self.assertNotIn("X-Egress-Key", http.session.calls[3][1])
         finally:

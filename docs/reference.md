@@ -305,16 +305,26 @@ Two workflows keep **https://melb.mov** current without a local machine:
   canonical bundle (all keys except top-level `generated`) and skips the deploy
   when nothing changed; `scripts/check_live.py` checks the deployed hashes.
 
-- **Egress proxy (`egress/`).** Village (Cloudflare) and Reading
-  (CloudFront/WAF) answer non-Australian IPs with 403, so GitHub's US runners
-  cannot fetch them directly. `cinemelb-egress` is a small Cloudflare Worker
-  whose Durable Object is pinned to the Oceania location hint (`oc`) so it runs
-  in an Australian colo for any caller. `cinemelb/http.py` rewrites those two
-  hosts to `https://cinemelb-egress.thomasklash.workers.dev/<source>/…` when
+- **Egress proxy (`egress/`).** Reading (CloudFront/WAF) answers non-Australian
+  IPs with 403, so GitHub's US runners cannot fetch it directly.
+  `cinemelb-egress` is a small Cloudflare Worker whose Durable Object is pinned
+  to the Oceania location hint (`oc`) so it runs in an Australian colo for any
+  caller. `cinemelb/http.py` rewrites `prod-api.readingcinemas.com.au` to
+  `https://cinemelb-egress.thomasklash.workers.dev/reading/…` when
   `CINEMELB_EGRESS_URL` (environment variable) and `CINEMELB_EGRESS_KEY`
   (production secret) are set; local runs without them go direct. Deploy with
   `cd egress && npx wrangler@4.166.0 deploy`; set the `EGRESS_KEY` secret with
-  `wrangler secret put EGRESS_KEY`.
+  `wrangler secret put EGRESS_KEY`. Village is not proxied: its Cloudflare WAF
+  still 403s the worker because the visitor-country signal follows the caller.
+- **Village fallback to Flicks.** When the Village Algolia index is blocked,
+  `VillageAdapter` reads Flicks' public timetable
+  (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`) for the
+  next 14 days from today (Melbourne). Flicks lists the same Village sessions,
+  format labels and Village ticket links, plus film title/rating/director/
+  poster, but has no accessibility labels or sold-out flags. A day page that
+  fails marks the venue `partial`; if every day fails the venue reports an
+  error. The fallback request goes direct (Flicks is not on the egress
+  allowlist).
 
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare

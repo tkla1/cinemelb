@@ -1,18 +1,21 @@
 // Authenticated egress proxy for cinema sources that refuse non-Australian IPs.
 //
-// GitHub Actions runners are in US datacentres; Village (Cloudflare) and
-// Reading (CloudFront/WAF) answer them 403 while Australian clients get 200.
-// A Durable Object pinned to the Oceania location hint ("oc") executes in an
-// Australian colo regardless of where the caller runs, so both CI and local
-// machines reach these two hosts through an Australian egress path.
+// GitHub Actions runners are in US datacentres; Reading (CloudFront/WAF)
+// answers them 403 while Australian clients get 200. A Durable Object pinned
+// to the Oceania location hint ("oc") executes in an Australian colo
+// regardless of where the caller runs, so CI reaches Reading through an
+// Australian egress path.
+//
+// Village is deliberately absent: its Cloudflare WAF still returns 403 to this
+// worker because the visitor-country signal follows the caller, so the Village
+// adapter falls back to Flicks when its index is blocked (see
+// cinemelb/adapters/village.py).
 //
 // Routes: GET /<source>/<path>?<query>
-//   village -> https://villagecinemas.com.au
 //   reading -> https://prod-api.readingcinemas.com.au
 // Every request must carry X-Egress-Key matching the EGRESS_KEY secret.
 
 const HOSTS = {
-  village: "https://villagecinemas.com.au",
   reading: "https://prod-api.readingcinemas.com.au",
 };
 
@@ -51,8 +54,6 @@ export class Egress {
     const out = new Headers();
     const ct = upstream.headers.get("Content-Type");
     if (ct) out.set("Content-Type", ct);
-    out.set("X-Egress-Cola", (request.cf && request.cf.colo) || "");
-    out.set("X-Egress-Upstream-Ray", upstream.headers.get("cf-ray") || "");
     return new Response(upstream.body, { status: upstream.status, headers: out });
   }
 }

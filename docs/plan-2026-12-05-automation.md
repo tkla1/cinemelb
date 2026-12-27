@@ -978,8 +978,30 @@ proxies confirmed the block is geo-based (AU datacenter allowed, US rejected).
 Fix: `egress/` is a Cloudflare Worker (`cinemelb-egress`) with a Durable
 Object pinned by `locationHint: "oc"`, which executes in a Melbourne colo
 regardless of caller location. It requires `X-Egress-Key`, accepts GET only,
-and forwards only to Village and Reading. `cinemelb/http.py` rewrites those
-two hosts when `CINEMELB_EGRESS_URL` (production environment variable) and
+and forwards only to Reading. `cinemelb/http.py` rewrites that host when
+`CINEMELB_EGRESS_URL` (production environment variable) and
 `CINEMELB_EGRESS_KEY` (production secret, mapped only on fetch steps) are set,
-so local runs are unchanged. The temporary probe workflow and worker were
-removed.
+so local runs are unchanged. The temporary probe workflow and probe workers
+(`cinemelb-alarm-test`, `cinemelb-us-caller`, `cinemelb-geo-probe`) and the
+probe variable `CINEMELB_ALARM_TEST_URL` were removed.
+
+### 15.1 Reading fixed by proxy; Village falls back to Flicks (2026-12-27)
+
+The first CI dry run through the proxy showed Reading recovered while all 14
+Village venues still got 403: the DO did run in a Melbourne colo (`cf.colo` =
+`MEL`), but Village's WAF judges the visitor country from the caller, and
+neither a US caller with a visitor-country header nor a no-visitor fetch from
+the DO passed (TLS/403 failures). Village was dropped from the egress allowlist.
+
+Instead, `VillageAdapter` keeps the Algolia index as its primary source and,
+when that query fails and the venue has a `flicks_slug` (all 14 Village venues
+do), reads Flicks' public timetable
+(`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`, 14 days
+from today). Flicks pages carry the same sessions, format labels (Gold Class,
+Vmax, Vpremium, Drive-In, …) and Village ticket links, plus film title, rating,
+director and poster; they lack captions/audio-description labels and sold-out
+flags, so those stay unknown on the fallback path. A failed day page marks the
+venue `partial`; all days failing is a venue error. A probe from a GitHub
+runner confirmed Flicks returns 200 directly (no egress proxy needed); its
+session pages are robots-allowed while `/api/*` and `/share/session/*` are not
+used.
