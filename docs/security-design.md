@@ -180,7 +180,7 @@ runners. `refresh.yml`, `availability.yml` and `deploy.yml` start from
 `refresh` `concurrency` group so only one refresh-class run mutates caches/deploys, and
 pin every external action to a full commit SHA. The Cloudflare API token and account id
 are step-scoped secrets mapped only on the deploy step — not exported to scrape, test or
-record steps. `deploy.yml` is manual `workflow_dispatch` only: it restores cached state
+record steps. `deploy.yml` runs on pushes to `master` only: it restores cached state
 read-only, fails when `data/cinemelb.sqlite3` is absent, exports and runs the T1 checks
 before its deploy job; it never runs `cinemelb refresh` or `cinemelb availability`,
 coverage gates or status/cache writes. Third-party scanners (`gitleaks`, `ruff`) are

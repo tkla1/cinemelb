@@ -294,7 +294,7 @@ check. Cached URLs are requested at 300×444 from the IMDb image CDN, roughly
 ## Automation (GitHub Actions)
 
 Three workflows keep **https://melb.mov** current without a local machine — two
-periodic data workflows and a manual deploy-only workflow:
+periodic data workflows and a push-triggered deploy-only workflow:
 
 - **`.github/workflows/refresh.yml`** (daily 07:15 Melbourne, plus Friday and
   Saturday 16:00 for weekend listings) scrapes all venues with a single
@@ -310,14 +310,15 @@ periodic data workflows and a manual deploy-only workflow:
   writes the refresh cache or status file. `scripts/check_noop.py` compares the
   canonical bundle (all keys except top-level `generated`) and skips the deploy
   when nothing changed; `scripts/check_live.py` checks the deployed hashes.
-- **`.github/workflows/deploy.yml`** is manual `workflow_dispatch` only (optional
-  `dry_run`). It restores the same seven-path refresh state cache and the
-  availability cache read-only, fails if the cached scrape state is absent,
-  re-exports the site, runs the T1 checks, uploads `dist`, then deploys with pinned
-  Wrangler 4.166.0 using production-scoped Cloudflare secrets and checks live
-  hashes. It never runs `cinemelb refresh` or `cinemelb availability`, the coverage
-  gate or `refresh_status.py`, and writes no cache or status file. Use it to publish
-  code changes without re-checking sessions or tickets.
+- **`.github/workflows/deploy.yml`** runs on every push to `master`. It restores
+  the same seven-path refresh state cache and the availability cache read-only,
+  fails if the cached scrape state is absent, re-exports the site, runs the T1
+  checks, uploads `dist`, then deploys with pinned Wrangler 4.166.0 using
+  production-scoped Cloudflare secrets and checks live hashes. It never runs
+  `cinemelb refresh` or `cinemelb availability`, the coverage gate or
+  `refresh_status.py`, and writes no cache or status file. Push code changes to
+  `master` to publish without re-checking sessions or tickets; the scheduled
+  refresh's heartbeat commits use `GITHUB_TOKEN`, so they do not retrigger it.
 
 - **Egress proxy (`egress/`).** Reading (CloudFront/WAF) answers non-Australian
   IPs with 403, so GitHub's US runners cannot fetch it directly.

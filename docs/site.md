@@ -29,7 +29,15 @@ npx wrangler pages deploy dist --project-name cinemelb --branch main
 week's openings) when the network allows; without it the build still ranks
 films on local demand and falls back to chain release dates for `New`.
 
-For a release, commit first and run the deterministic gate instead:
+To publish a code change from GitHub Actions without refreshing data, push it
+to `master`: **Deploy site** (`.github/workflows/deploy.yml`) runs automatically.
+It restores the latest scheduled scrape state and availability cache read-only
+(failing clearly if no state cache exists), re-exports the site, runs the T1
+checks, uploads `dist`, deploys with pinned Wrangler and verifies the live asset
+hashes. It never runs `cinemelb refresh` or `cinemelb availability`; those stay
+in the scheduled periodic workflows.
+
+The local deterministic gate remains available as a verification/fallback path:
 
 ```bash
 uv run python scripts/release.py --dry-run   # every check, no push/deploy
@@ -37,19 +45,11 @@ uv run python scripts/release.py             # check -> push -> deploy -> live h
 ```
 
 It refuses a dirty tree, runs the syntax/token/contrast/manifest/bundle/budget/
-security/unit/UI checks, rebuilds `dist`, pushes the current branch, deploys
-with a pinned wrangler to the Pages project, and polls
-`https://cinemelb.pages.dev` until the live hashed asset names match the build.
-`--dry-run` stops after the checks. The data refresh above remains a manual
-pre-step because it needs network and the ratings/posters rights.
-
-To publish a code change from GitHub Actions without refreshing data, dispatch
-**Deploy site** (`.github/workflows/deploy.yml`). It restores the latest scheduled
-scrape state and availability cache read-only (failing clearly if no state cache
-exists), re-exports the site, runs the T1 checks, uploads `dist`, deploys with
-pinned Wrangler and verifies the live asset hashes. It never runs `cinemelb
-refresh` or `cinemelb availability`; those stay in the scheduled periodic
-workflows.
+security/unit/UI checks, rebuilds `dist`, pushes the current branch, deploys with
+a pinned wrangler to the Pages project, and polls `https://cinemelb.pages.dev`
+until the live hashed asset names match the build. `--dry-run` stops after the
+checks. The data refresh above remains a manual pre-step because it needs network
+and the ratings/posters rights.
 
 `_headers` gives the hashed assets a one-year immutable cache and the bundle
 five minutes with revalidation. A `404.html` is deliberately absent: Cloudflare

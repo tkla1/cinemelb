@@ -43,14 +43,14 @@ for each, and expose a tool that answers:
   `CINEMELB_EGRESS_URL` (production variable) and `CINEMELB_EGRESS_KEY`
   (production secret, fetch steps only) are set. Local runs without them go
   direct.
-- `.github/workflows/deploy.yml` (manual dispatch, D-046) rebuilds and deploys
+- `.github/workflows/deploy.yml` (runs on pushes to master, D-046) rebuilds and deploys
   code from the latest cached scrape state: it restores the seven-path state cache
   and availability cache read-only, fails if `data/cinemelb.sqlite3` is absent,
   exports and runs the T1 checks, then deploys with pinned Wrangler 4.166.0 and
-  checks live hashes. It never runs `cinemelb refresh`, `cinemelb availability`,
-  the coverage gate or `refresh-status.json` and saves no cache; periodic data
-  refresh stays in `refresh.yml` and `availability.yml`, sharing `refresh`
-  concurrency.
+  checks live hashes. Pushing to `master` is the normal deploy path. It never runs
+  `cinemelb refresh`, `cinemelb availability`, the coverage gate or
+  `refresh-status.json` and saves no cache; periodic data refresh stays in
+  `refresh.yml` and `availability.yml`, sharing `refresh` concurrency.
 - `availability.yml` restores the same seven-path state cache as `refresh.yml`
   (actions/cache versions keys by the path list, so a shorter list never
   matched), and its deploy job runs only when the build restored state
@@ -132,11 +132,13 @@ python -m cinemelb export --out dist
 npx wrangler pages deploy dist --project-name cinemelb --branch main
 ```
 
-For a committed release, `uv run python scripts/release.py` is the deterministic
-gate: it refuses a dirty tree, runs the full T0-T3 ladder (including all five
-Playwright suites), rebuilds `dist`, pushes the current branch, deploys with a
-pinned wrangler, and polls the production alias until its hashed assets match.
-`--dry-run` runs every check and stops before push/deploy.
+Pushing a commit to `master` triggers the **Deploy site** workflow (D-046),
+which verifies and publishes from the latest cached state. For local verification,
+`uv run python scripts/release.py --dry-run` runs the full T0-T3 ladder
+(including all five Playwright suites), rebuilds `dist`, and stops before
+push/deploy. A full `scripts/release.py` run remains a local fallback that also
+pushes and deploys with a pinned wrangler and polls the production alias until
+its hashed assets match.
 
 `dist/` is gitignored — it is a build artifact of `data/cinemelb.sqlite3`.
 `cinemelb/web/` is the source shell and is committed (`.gitignore` had a blanket

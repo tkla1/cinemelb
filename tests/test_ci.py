@@ -87,7 +87,8 @@ class CiHelperTests(unittest.TestCase):
 
     def test_deploy_workflow_is_deploy_only_and_uses_cached_state(self):
         text = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
-        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("  push:\n    branches: [master]", text)
+        self.assertNotIn("workflow_dispatch:", text)
         self.assertNotIn("schedule:", text)
         self.assertIn("group: refresh", text)
         self.assertNotIn("cinemelb refresh", text)
@@ -105,7 +106,7 @@ class CiHelperTests(unittest.TestCase):
         self.assertEqual(text.count("CLOUDFLARE_API_TOKEN:"), 1)
         self.assertEqual(text.count("CLOUDFLARE_ACCOUNT_ID:"), 1)
         self.assertEqual(text.count("OMDB_API_KEY:"), 1)
-        self.assertIn("if: inputs.dry_run != true", text)
+        self.assertNotIn("dry_run", text)
         self.assertRegex(text, r"grep -Eq .*4\\\.166\\\.0")
 
     def test_refresh_workflow_wires_egress_secret_only_on_fetch_steps(self):
