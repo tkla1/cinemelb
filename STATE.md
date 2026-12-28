@@ -24,7 +24,7 @@ for each, and expose a tool that answers:
 | CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,availability,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
 | Static site | **https://melb.mov** (custom domain) · https://cinemelb.pages.dev — `python -m cinemelb export` → Cloudflare Pages |
-| Tests | 238 unit tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
+| Tests | 239 unit tests, 1 skipped; `uv run python -m unittest discover -s tests` + 7 Playwright UI suites (`layout`, `states`, `search`, `film`, `alias`, `search_history`, `features`) |
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
 
@@ -57,6 +57,17 @@ for each, and expose a tool that answers:
 - Docs: SPEC v10 §3/§5/§6/§8, D-049/D-050, AC-067/AC-068; `docs/site.md`,
   `docs/reference.md`. Tests: `tests/test_seating.py`, `tests/test_features.py`,
   `tests/test_export.py`, `tests/ui/features.py`.
+
+### Deploy availability cache selection (2026-12-28, D-053)
+
+- `deploy.yml` now copies the state cache's `data/availability.json` aside
+  before restoring `cinemelb-avail-v1`, then `scripts/pick_availability.py`
+  keeps the valid copy with the newest session observation (max `fetched_at`,
+  then `generated_at`). Previously the older availability cache could
+  overwrite the refresh cache's fresh counts and seat maps, leaving live with
+  zero availability after TTL pruning. Caches stay read-only; no cache is
+  saved. Covered in `tests/test_ci.py`; docs in D-053,
+  `docs/reference.md`, `docs/security-design.md`.
 
 ### CI egress proxy and Village fallback (2026-12-27)
 

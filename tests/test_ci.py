@@ -42,6 +42,42 @@ class CiHelperTests(unittest.TestCase):
             self.assertIn("report=security.json\n", text)
             self.assertIn("result=fail\n", text)
 
+    def test_pick_availability_chooses_fresher_valid_cache(self):
+        from scripts.pick_availability import freshness, pick
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state.json"
+            cache = root / "availability.json"
+
+            def write(path, stamp, fetched, count=1):
+                sessions = {
+                    f"s{i}": {"state": "available", "fetched_at": fetched}
+                    for i in range(count)
+                }
+                path.write_text(
+                    json.dumps({"schema": 1, "generated_at": stamp, "sessions": sessions}),
+                    encoding="utf-8",
+                )
+
+            write(state, "2026-12-28T00:02:00Z", "2026-12-28T00:02:00Z")
+            write(cache, "2026-12-27T17:12:00Z", "2026-12-27T17:12:00Z")
+            self.assertGreater(freshness(json.loads(state.read_text())), freshness(json.loads(cache.read_text())))
+            self.assertEqual(pick(state, cache), "state cache")
+            self.assertEqual(cache.read_bytes(), state.read_bytes())
+
+            write(cache, "2026-12-28T01:00:00Z", "2026-12-28T01:00:00Z")
+            self.assertEqual(pick(state, cache), "availability cache")
+            self.assertEqual(
+                json.loads(cache.read_text())["generated_at"], "2026-12-28T01:00:00Z"
+            )
+
+            cache.write_text("{broken", encoding="utf-8")
+            self.assertEqual(pick(state, cache), "state cache")
+
+            state.unlink()
+            cache.unlink()
+            self.assertEqual(pick(state, cache), "none")
+
     def test_no_cross_job_output_or_run_tag_in_refresh_workflow(self):
         text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertNotIn("CINEMELB_RUN_TAG", text)
@@ -98,6 +134,20 @@ class CiHelperTests(unittest.TestCase):
         self.assertNotIn("CINEMELB_EGRESS", text)
         self.assertIn("Restore refresh state cache", text)
         self.assertIn("Restore availability cache", text)
+        self.assertIn("Save state-cache availability", text)
+        self.assertIn("scripts/pick_availability.py", text)
+        self.assertLess(
+            text.index("Restore refresh state cache"),
+            text.index("Save state-cache availability"),
+        )
+        self.assertLess(
+            text.index("Save state-cache availability"),
+            text.index("Restore availability cache"),
+        )
+        self.assertLess(
+            text.index("Restore availability cache"),
+            text.index("Pick newest availability cache"),
+        )
         self.assertIn("Require cached scrape state", text)
         self.assertIn("uv run python -m cinemelb export --out dist", text)
         self.assertIn("scripts/check_live.py", text)

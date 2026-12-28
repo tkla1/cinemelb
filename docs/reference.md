@@ -338,6 +338,9 @@ periodic data workflows and a push-triggered deploy-only workflow:
   when nothing changed; `scripts/check_live.py` checks the deployed hashes.
 - **`.github/workflows/deploy.yml`** runs on every push to `master`. It restores
   the same seven-path refresh state cache and the availability cache read-only,
+  saves the state cache's availability copy aside, restores the dedicated
+  availability cache, and uses `scripts/pick_availability.py` to keep whichever
+  copy has the newest session observations (the caches stay read-only),
   fails if the cached scrape state is absent, re-exports the site, runs the T1
   checks, uploads `dist`, then deploys with pinned Wrangler 4.166.0 using
   production-scoped Cloudflare secrets and checks live hashes. It never runs

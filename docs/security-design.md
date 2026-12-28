@@ -207,9 +207,11 @@ robots-allowed path), which carries no user data and needs no new secret.
 newest-first restore keys, and are restored only by the same-repository workflows. The hourly availability workflow restores
 the refresh state with an exact restore key and restores/updates only
 `data/availability.json`; it never writes `data/refresh-status.json` or the refresh state
-cache. `deploy.yml` restores both caches read-only and never saves a cache; it fails
-without a cached scrape database, and its deploy job still requires its build job's
-T1 checks. Caches can speed a rebuild but cannot bypass the bundle validation,
+cache. `deploy.yml` restores both caches read-only and never saves a cache; it selects
+the fresher restored `data/availability.json` (the state cache's copy or the dedicated
+availability cache's copy) with the repository's `scripts/pick_availability.py`, then
+fails without a cached scrape database, and its deploy job still requires its build
+job's T1 checks. Caches can speed a rebuild but cannot bypass the bundle validation,
 security gate, budget check or unit suite — every deploy job depends on them.
 
 **Deploy integrity.** Deploys go through pinned Wrangler 4.166.0 only from `main` and only

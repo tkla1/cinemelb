@@ -2449,6 +2449,35 @@ Consequences: AC-016 and AC-030 updated; `cinemelb/web/app.js` (`render`), `test
 `tests/ui/layout.py`, `docs/site.md`, SPEC; no bundle, CSS or data change. Revert: remove
 `route.name === 'film'` from the rail hidden expression and its test/doc clauses.
 
+### D-053 Pick the fresher availability cache on deploy (2026-12-28)
+
+Context: `refresh.yml` stores `data/availability.json` inside the `cinemelb-state-v2`
+state cache, while `availability.yml` stores it in `cinemelb-avail-v1`. `deploy.yml`
+restored the state cache first and the availability cache second, so when the refresh
+had written newer availability and seat maps than the last hourly cache, the older
+availability file overwrote it. `export` then pruned entries older than the 90-minute
+TTL, publishing a bundle with no counts or seat maps even though the state cache held
+fresh ones.
+
+Decision: `.github/workflows/deploy.yml` copies `data/availability.json` to
+`$RUNNER_TEMP/availability-state.json` immediately after restoring the state cache,
+restores `cinemelb-avail-v1`, then runs `scripts/pick_availability.py`. The helper
+validates both files and writes the one with the higher freshness rank — newest
+`fetched_at` across sessions, then `generated_at`, then session count — to
+`data/availability.json`. Both caches stay read-only; only the workspace file is
+overwritten. Missing or malformed copies are ignored.
+
+Rejected: reordering the two cache restores (still last-wins and breaks whichever cache
+is older); making `refresh.yml` save the dedicated availability cache as well (leaves
+the existing stale dedicated cache on the next deploy and duplicates writers); failing
+the deploy when availability is stale (blocks code releases for a data-only refresh
+lag).
+
+Consequences: the deploy build uses the freshest availability from either periodic
+workflow; TTL pruning still applies per entry. `tests/test_ci.py` covers the helper and
+step order; `docs/reference.md` and `docs/security-design.md` are updated. No bundle,
+schema, token, secret or cache-key change.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |

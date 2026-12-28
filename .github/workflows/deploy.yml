@@ -68,6 +68,14 @@ jobs:
           restore-keys: |
             cinemelb-state-v2-
 
+      - name: Save state-cache availability
+        run: |
+          if [ -s data/availability.json ]; then
+            cp data/availability.json "$RUNNER_TEMP/availability-state.json"
+          else
+            rm -f "$RUNNER_TEMP/availability-state.json"
+          fi
+
       - name: Restore availability cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -75,6 +83,12 @@ jobs:
           key: cinemelb-avail-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             cinemelb-avail-v1-
+
+      - name: Pick newest availability cache
+        run: |
+          uv run python scripts/pick_availability.py \
+            --state "$RUNNER_TEMP/availability-state.json" \
+            --cache data/availability.json
 
       - name: Require cached scrape state
         run: |
