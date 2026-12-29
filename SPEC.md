@@ -785,7 +785,8 @@ venue actions and 320/390/1280 geometry are preserved.
 AC-059 [must] `#/trending` defaults to `view=trending`, accepts `?view=new` and `?view=all`,
 and falls back to `trending` for unknown values. The page title is
 `Trending in Melbourne — cinemelb`, the h1 is `Trending in Melbourne`; subnav links are
-Trending / New this week / All upcoming with `aria-current="page"` on the active view.
+symbol-only Trending / New this week / All upcoming (no visible text; each has an
+`aria-label` and `title` with its name) with `aria-current="page"` on the active view.
 Trending orders S.trending keys by rank ascending and lists up to 15 ranked films (ranks 1..15, pills only on ranks 1..5); New uses S.fresh order deduped; All lists
 every film with at least one non-past screening sorted by upcoming count descending, then
 title case-insensitive A-Z, then key. Only films with at least one non-past screening appear.
@@ -802,7 +803,8 @@ Stats for their own routes, and focus moves to the h1.
 
 AC-060 [must] `#/stats` defaults to `window=7d`, accepts `?window=30d` and `?window=all`, and
 falls back to `7d` for unknown values. The page title is `Melbourne cinema stats — cinemelb`,
-the h1 is `Melbourne cinema stats`; subnav links are 7 days / 30 days / All upcoming with
+the h1 is `Melbourne cinema stats`; subnav links are symbol-only 7 days / 30 days / All
+upcoming (no visible text; each has an `aria-label` and `title` with its name) with
 `aria-current="page"` on the active window. Windows are 7d=[today,today+7),
 30d=[today,today+30), all=[today,dates.length); a row is included iff its date is in range
 and `!isPast(row)`. Cards are Upcoming sessions (included row count), Films on screen
@@ -1074,9 +1076,10 @@ bad source, repo URL, window, traffic counts or repo stats at export.
 
 AC-081 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
 `focusable="false"`) supplies the restored symbols: the six page-nav routes, the
-stats and trending view tabs, filter chips (the wheelchair mark for Accessible
-screenings), the freshness title, stats cards, stats sections, usage metric labels,
-and every trending rank. Primary surfaces are compact without dropping below the
+stats and trending view tabs (symbol-only, named by `aria-label`/`title`), filter chips
+(Accessible screenings is a symbol-only wheelchair button with an `aria-label`/`title`;
+IMAX and travel chips keep their labels), the freshness title, stats cards, stats
+sections, usage metric labels, and every trending rank. Primary surfaces are compact without dropping below the
 44px mobile target or introducing horizontal scroll: trending cards form two columns
 at >=760px, stats and usage metric grids form two columns from 320px, and page/panels
 use tighter padding and gaps. No route may ship an icon font or a network icon
@@ -1084,7 +1087,7 @@ request.
   given: built bundle at 320/390/1280 and a fixed Melbourne clock
   check: dom: uv run python tests/ui/offbeat.py
          layout: uv run python tests/ui/layout.py
-  status: passing (2026-12-29; 6 nav icons, stats/trending symbols, chip icons and 0px overflow at 320/390/1280)
+  status: passing (2026-12-30; 6 nav icons, symbol-only wheelchair chip and stats/trending tabs with accessible names, 0px overflow at 320/390/1280)
 
 
 ## 10. Decision log
@@ -2929,6 +2932,26 @@ merging master the budgets hold at CSS 14.5 KB gz (D-055 cap 16 KB), JS 71.7 KB 
 (cap 120 KB) and HTML 5.8 KB gz (cap 8 KB); the merged bundle is 214.0 KB gz after
 availability refresh.
 
+### D-064 Symbol-only controls for Accessible screenings, stats and trending (2026-12-30)
+
+Context: after D-063, the wheelchair chip still paired its symbol with
+`Accessible screenings`, and stats/trending tabs paired symbols with visible labels;
+the request was symbols only, with no visible text.
+
+Decision: Accessible screenings is a square 44px icon-only chip (`chip-icon`,
+`aria-label`/`title` `Accessible screenings`, `aria-pressed`), while IMAX and travel
+chips keep their text. Stats and trending view tabs render only the symbol inside a
+44px square link, with the tab name in `aria-label` and `title` and the active state in
+`aria-current="page"`. No hidden text span is rendered. UI and feature tests read tab
+names from `aria-label`; the symbol set and bundle are unchanged.
+
+Rejected: emoji or text labels beside the symbols (the request was symbols only),
+removing accessible names (screen readers and hover tooltips need the tab names), and
+shrinking the controls below 44px.
+
+Consequences: AC-059, AC-060 and AC-081 updated; `components.json`, gallery notes,
+`docs/site.md` and `tests/ui/{offbeat,features}.py` follow; no new tokens.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2970,6 +2993,7 @@ availability refresh.
 | 35 (complete 2026-12-29) | Offbeat redesign (D-061): one red-curtain themed card per independent venue with a seven-day programme, `+N more` day links, blurbs/quotes/minis and `pine` removed, per-cinema `cine-*` tones added | AC-078 green via `tests/ui/offbeat.py`, `tests/ui/layout.py`; full checks pass | Revert Offbeat renderer/CSS/tests/docs and `cine-*`/`curtain-deep` tokens; restore `pine` |
 | 36 (complete 2026-12-29) | Venue pages with nothing today (D-062): `cinemaFilmsHtml` shared card renderer, `Nothing showing today` plus all later-dated showings grouped by date, index-row prefix when the next session is later | AC-049/065 green via `tests/ui/search.py` (nothing-today venue and index card), `tests/ui/layout.py`; full checks pass | Revert `renderCinema`'s nothing-today branch, `cinemaFilmsHtml` extraction, index prefix and `.cinema-upcoming*` CSS; no bundle change |
 | 37 (complete 2026-12-29) | Shared inline symbols + compact surfaces (D-063): `UI_ICONS`/`uiIcon` wired into page nav, chips (wheelchair), trending ranks/tabs, stats tabs/cards/sections, freshness and usage labels; icon-only GitHub links in footer and usage panel; tightened spacing, two-column trending (>=760px), two-column stats/usage grids from 320px | AC-080/AC-081 green via `tests/ui/offbeat.py`, `tests/ui/layout.py` (6 nav icons, 4 stat / 4 metric icons, 3 subnav icons, 0px overflow 320/390/1280); static, bundle, budget, security and 246 unit tests pass | Revert `UI_ICONS`/`uiIcon` and icon wiring, footer/usage label markup, spacing/grid CSS, gallery/manifest notes, and the icon tests; restore visible GitHub link text; no bundle change |
+| 38 (complete 2026-12-30) | Symbol-only controls (D-064): Accessible screenings chip is icon-only (`chip-icon`, `aria-label`/`title`); stats and trending tabs become 44px symbol-only links with `aria-label`/`title`; tests read active tab names from `aria-label`; `states.py` no-score fixture uses a film with upcoming screenings | AC-059/060/081 green via `tests/ui/offbeat.py`, `tests/ui/features.py`, `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the chip/subnav markup, `chip-icon`/`.subnav a` CSS, test queries and fixture guard; no bundle or token change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

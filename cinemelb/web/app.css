@@ -315,6 +315,7 @@ a:hover { color: var(--accent); }
   white-space: nowrap;
 }
 .chip .ui-icon { width: 15px; height: 15px; }
+.chip.chip-icon { width: var(--tap); padding: 0; }
 .chip:hover { border-color: var(--line-2); color: var(--text); }
 .chip.is-on,
 .chip[aria-pressed="true"] {
@@ -1384,13 +1385,13 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 
 .subnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 .subnav a {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: var(--tap); padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--tap); min-height: var(--tap); padding: 0;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--panel); color: var(--text-2);
   font-size: 13px; text-decoration: none;
 }
-.subnav .ui-icon { width: 15px; height: 15px; }
+.subnav .ui-icon { width: 17px; height: 17px; }
 .subnav a:hover { border-color: var(--line-2); color: var(--text); }
 .subnav a[aria-current="page"] {
   border-color: var(--accent); background: var(--accent-dim); color: var(--accent-2);

@@ -81,11 +81,15 @@ def main() -> int:
                   "footer: external credit link is safely opened")
             chips = page.evaluate(
                 "() => [...document.querySelectorAll('#filters .chip')].map(c => ({"
-                "  text: c.textContent.trim(), icon: !!c.querySelector('svg.ui-icon')}))")
-            check([c["text"] for c in chips] == ["Accessible screenings", "IMAX",
-                                                 "Leaves time to get there"]
+                "  text: c.textContent.trim(), label: c.getAttribute('aria-label') || '',"
+                "  title: c.getAttribute('title') || '',"
+                "  icon: !!c.querySelector('svg.ui-icon')}))")
+            check([c["text"] for c in chips] == ["", "IMAX", "Leaves time to get there"],
+                  f"filters: Accessible screenings shows only the wheelchair symbol ({chips})")
+            check(chips[0]["label"] == "Accessible screenings"
+                  and chips[0]["title"] == "Accessible screenings"
                   and all(c["icon"] for c in chips),
-                  f"filters: chips carry decorative icons ({chips})")
+                  f"filters: chips carry decorative icons and accessible names ({chips})")
             check("sessions updated" in foot["meta"],
                   f"footer: session update time is named ({foot['meta']!r})")
             check("availability updated" in foot["meta"]
@@ -115,7 +119,11 @@ def main() -> int:
                 "  statIcons: main.querySelectorAll('.stat-card .stat-label svg.ui-icon').length,"
                 "  sectionIcons: main.querySelectorAll('.stats-section h2 svg.ui-icon').length,"
                 "  metricIcons: usageEl.querySelectorAll('.usage-label svg.ui-icon').length,"
-                "  subnavIcons: main.querySelectorAll('.subnav a svg.ui-icon').length,"
+                "  subnav: [...main.querySelectorAll('.subnav a')].map(a => ({"
+                "    label: a.getAttribute('aria-label') || '',"
+                "    title: a.getAttribute('title') || '',"
+                "    text: a.textContent.trim(),"
+                "    icon: !!a.querySelector('svg.ui-icon')})),"
                 "  stamp: usageEl.querySelector('.usage-stamp time')?.getAttribute('datetime') || '',"
                 "  scroll: document.documentElement.scrollWidth"
                 "    <= document.documentElement.clientWidth + 1}; }")
@@ -154,9 +162,13 @@ def main() -> int:
                   and "GitHub" in stats["repo"]["label"],
                   f"stats: repo link is an icon with an accessible name ({stats['repo']})")
             check(stats["freshIcon"] and stats["statIcons"] == 4
-                  and stats["sectionIcons"] == 3 and stats["metricIcons"] == 4
-                  and stats["subnavIcons"] == 3,
-                  f"stats: card, section, metric and subnav icons are present ({stats})")
+                  and stats["sectionIcons"] == 3 and stats["metricIcons"] == 4,
+                  f"stats: card, section and metric icons are present ({stats})")
+            check([a["label"] for a in stats["subnav"]]
+                  == ["7 days", "30 days", "All upcoming"]
+                  and all(a["icon"] and a["text"] == "" and a["title"] == a["label"]
+                          for a in stats["subnav"]),
+                  f"stats: window tabs show only symbols with accessible names ({stats['subnav']})")
             check(stats["stamp"] == usage["fetched_at"],
                   f"stats: usage snapshot time matches ({stats['stamp']})")
             check(stats["scroll"], "stats: freshness and usage fit 390px")
@@ -169,12 +181,19 @@ def main() -> int:
                 " return {cards: main.querySelectorAll('.trend-card').length,"
                 "   ranks: [...main.querySelectorAll('.trend-rank')].map(r => ({"
                 "     text: r.textContent.trim(), icon: !!r.querySelector('svg.ui-icon')})),"
-                "   subnavIcons: main.querySelectorAll('.subnav a svg.ui-icon').length}; }")
+                "   subnav: [...main.querySelectorAll('.subnav a')].map(a => ({"
+                "     label: a.getAttribute('aria-label') || '',"
+                "     title: a.getAttribute('title') || '',"
+                "     text: a.textContent.trim(),"
+                "     icon: !!a.querySelector('svg.ui-icon')}))}; }")
             check(trend["cards"] > 0 and len(trend["ranks"]) == trend["cards"]
                   and all(r["icon"] and r["text"][0] == "#" for r in trend["ranks"]),
                   f"trending: every rank carries a symbol ({trend['ranks'][:3]})")
-            check(trend["subnavIcons"] == 3,
-                  f"trending: view tabs carry symbols ({trend['subnavIcons']})")
+            check([a["label"] for a in trend["subnav"]]
+                  == ["Trending", "New this week", "All upcoming"]
+                  and all(a["icon"] and a["text"] == "" and a["title"] == a["label"]
+                          for a in trend["subnav"]),
+                  f"trending: view tabs show only symbols with accessible names ({trend['subnav']})")
 
             # Offbeat: every independent venue appears once, each card has its
             # own theme and a seven-day programme captured from the bundle.

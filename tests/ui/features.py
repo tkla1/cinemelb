@@ -555,7 +555,7 @@ def main() -> int:
                     " const active = main.querySelector('.subnav [aria-current=\"page\"]');"
                     " return {title: document.title,"
                     "   h1: main.querySelector('h1')?.textContent.trim() || '',"
-                    "   active: active ? active.textContent.trim() : '',"
+                    "   active: active ? active.getAttribute('aria-label') || '' : '',"
                     "   cards: [...main.querySelectorAll('.trend-item')].map(li => ({"
                     "     href: li.querySelector('a.trend-card')?.getAttribute('href') || '',"
                     "     title: li.querySelector('.trend-title')?.textContent.trim() || '',"
@@ -763,7 +763,7 @@ def main() -> int:
                     " return {title: document.title,"
                     "   h1: main.querySelector('h1')?.textContent.trim() || '',"
                     "   active: main.querySelector('.subnav [aria-current=\"page\"]')"
-                    "     ?.textContent.trim() || '',"
+                    "     ?.getAttribute('aria-label') || '',"
                     "   cards: [...main.querySelectorAll('.stat-card')].map(c => ({"
                     "     label: c.querySelector('.stat-label')?.textContent.trim() || '',"
                     "     value: c.querySelector('.stat-value')?.textContent.trim() || '',"
@@ -961,7 +961,7 @@ def main() -> int:
                     " return {cards: main.querySelectorAll('.trend-item').length,"
                     "  empty: main.querySelector('.empty h2')?.textContent.trim() || '',"
                     "  active: main.querySelector('.subnav [aria-current=\"page\"]')"
-                    "    ?.textContent.trim() || ''}; }")
+                    "    ?.getAttribute('aria-label') || ''}; }")
                 check(z["cards"] == 0 and z["empty"] == "No upcoming screenings"
                       and z["active"] == active_label,
                       f"zero fixture trending/{active_label}: empty state ({z})")

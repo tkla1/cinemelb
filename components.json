@@ -1,7 +1,7 @@
 {
   "$schema": "./components.schema.json",
   "version": 1,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "components": [
     {
       "id": "film-card",
@@ -405,7 +405,7 @@
         "--radius"
       ],
       "a11y": {
-        "chip": "aria-pressed; icon-led labels keep visible text",
+        "chip": "aria-pressed; Accessible screenings is icon-only with an aria-label and title; IMAX and travel chips keep visible text",
         "select": "native",
         "clear": "button"
       },

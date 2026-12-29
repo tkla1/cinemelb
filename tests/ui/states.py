@@ -25,13 +25,14 @@ def main() -> int:
     screenings = bundle["screenings"]
     dates = bundle["dates"]
 
-    no_score = next(f for f in films
-                    if f[10] is None and f[11] is None and f[12] is None)
     today_iso = date.today().isoformat()
     upcoming_film_ids = {
         row[1] for row in screenings
         if 0 <= row[0] < len(dates) and dates[row[0]] >= today_iso
     }
+    no_score = next(f for i, f in enumerate(films)
+                    if i in upcoming_film_ids
+                    and f[10] is None and f[11] is None and f[12] is None)
     long_title = max(
         (film for idx, film in enumerate(films) if idx in upcoming_film_ids),
         key=lambda f: len(f[1]),
