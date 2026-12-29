@@ -90,6 +90,13 @@ no credentials, no state change. A hostile page that rebinds gets 421.
 5. Run `uv run python scripts/security_gate.py`; it fails on the old patterns, leaked
    secrets, and the Python/JS sinks.
 
+Exported static pages (D-056) use this rule: bundle text is escaped with
+`html.escape` for HTML text/attributes (`_esc`), JSON-LD is serialised with
+`json_for_script`, and external URLs are filtered through `safe_href` (`_safe_url`).
+They are public generated files, not per-user output; `tests/test_seo.py` carries the
+hostile-text and unsafe-URL fixture, and `check_security.py` requires the helpers to
+remain in `export.py`.
+
 ## 6. Adding a new adapter
 
 - Return model objects; do not write SQL or HTML.

@@ -195,6 +195,7 @@ def main() -> int:
         ("bundle", [PY, "scripts/check_bundle.py", "dist/data/bundle.json",
                     "--titles", "--against-db"]),
         ("budget", [PY, "scripts/check_budget.py", "dist"]),
+        ("seo", [PY, "scripts/check_seo.py"]),
         ("security", [PY, "scripts/security_gate.py"]),
         ("unit tests", [PY, "-m", "unittest", "discover", "-s", "tests"]),
     ):

@@ -1,7 +1,7 @@
 {
   "$schema": "./components.schema.json",
   "version": 1,
-  "updated": "2026-12-27",
+  "updated": "2026-12-29",
   "components": [
     {
       "id": "film-card",
@@ -85,6 +85,10 @@
       ],
       "states": [
         "hidden-empty",
+        "open",
+        "collapsed",
+        "phone-default-collapsed",
+        "remembered-choice",
         "rows",
         "ticket-link",
         "no-url",
@@ -102,9 +106,10 @@
         "--focus-ring"
       ],
       "a11y": {
-        "element": "section/ol",
+        "element": "details/summary + ol",
         "heading": "Starting soon",
-        "timeLink": "Tickets for <time> at <venue>, <day>"
+        "timeLink": "Tickets for <time> at <venue>, <day>",
+        "disclosure": "summary shows the title and count; phone starts collapsed, desktop open; an explicit choice persists in localStorage cinemelb-soon"
       },
       "examples": [
         "gallery/starting-soon--today"
@@ -694,7 +699,7 @@
         "--text-3"
       ],
       "a11y": {
-        "status": "text Loading showtimes\u2026"
+        "status": "text Loading showtimes…"
       },
       "examples": [],
       "since": "2026-11-26"
@@ -709,6 +714,7 @@
       "props": [],
       "states": [
         "default",
+        "compact",
         "scrolled",
         "light",
         "dark",
@@ -955,7 +961,9 @@
       ],
       "states": [
         "default",
-        "current"
+        "current",
+        "icon-links",
+        "320px"
       ],
       "tokens": [
         "--bg",
@@ -969,7 +977,8 @@
         "--tap"
       ],
       "a11y": {
-        "aria": "nav has aria-label Explore; current route link has aria-current=page"
+        "aria": "nav has aria-label Explore; current route link has aria-current=page",
+        "icons": "Trending and Stats are icon links with an sr-only name and title"
       },
       "examples": [
         "gallery/page-nav--trending"

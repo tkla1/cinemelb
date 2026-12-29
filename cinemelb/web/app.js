@@ -111,6 +111,10 @@
     filmSort: 'soonest', // film view venues: 'soonest' | 'car' | 'pt' | 'near'
     layout: 'list',    // day view: 'list' | 'grid' (grid = poster tiles)
     searchSort: 'relevance',  // search view: 'relevance' | 'rating' | 'title'
+    soonOpen: null,    // Starting soon disclosure: 'open' | 'closed' | null (by width)
+    cardHtml: Object.create(null),   // lazy card bodies for this render
+    cardsOpen: Object.create(null),  // card keys the reader opened (survives Back)
+    activeRouteKey: '',
     routeKey: '',      // last route, for moving focus only on navigation
     renderedOnce: false,
     place: null,       // { name, lat, lon, source } once a location is set
@@ -500,6 +504,12 @@
     }
     renderNear();
     render();
+    // renderNear replaces the focused Clear button before the render focus
+    // snapshot runs, so put focus back on the place input explicitly.
+    var nearInput = document.getElementById('near-q');
+    if (nearInput) {
+      try { nearInput.focus({ preventScroll: true }); } catch (e) { nearInput.focus(); }
+    }
   }
 
   /* iOS Safari's failure modes are worth naming: a permission that was denied
@@ -624,12 +634,16 @@
     var hit = bundlePlace(q);
     if (hit) { setPlace(hit, true); return; }
 
+    var restoreNearFocus = !!input && document.activeElement === input;
     if (input) input.disabled = true;
-    nearProgress('Looking up \u201c' + q + '\u201d\u2026');
+    nearProgress('Looking up “' + q + '”…');
     geocodeRemote(q).then(function (place) {
       if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
       setPlace(place, true);
+      if (restoreNearFocus && input) {
+        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+      }
     }).catch(function (err) {
       if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
@@ -802,7 +816,7 @@
   // --------------------------------------------------------------- indexing
   function loadBundle() {
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', './data/bundle.json', true);
+    xhr.open('GET', '/data/bundle.json', true);
     xhr.onload = function () {
       // Pages serves the SPA shell for a missing file with a 200. Parsing that
       // as JSON would fail confusingly, so check the type before the parse.
@@ -995,18 +1009,27 @@
 
   // -------------------------------------------------------------- rendering
   function pageNav(active) {
+    var up = '<svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+      '<path d="M2.5 11.5 6.5 7.5l3 3 4.5-5M10.5 5.5H14V9" fill="none" stroke="currentColor"' +
+      ' stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var bars = '<svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+      '<path d="M3 13V8.5M8 13V3.5M13 13V6.5" fill="none" stroke="currentColor"' +
+      ' stroke-width="1.8" stroke-linecap="round"/></svg>';
     var items = [
-      ['today', '#/', 'Today'],
-      ['cinemas', '#/cinemas', 'Cinemas'],
-      ['imax', '#/imax', 'IMAX'],
-      ['trending', '#/trending', 'Trending'],
-      ['stats', '#/stats', 'Stats']
+      ['today', '#/', 'Today', ''],
+      ['cinemas', '#/cinemas', 'Cinemas', ''],
+      ['imax', '#/imax', 'IMAX', ''],
+      ['trending', '#/trending', 'Trending', up],
+      ['stats', '#/stats', 'Stats', bars]
     ];
     var html = '<nav class="page-nav" id="page-nav" aria-label="Explore">';
     for (var i = 0; i < items.length; i++) {
+      var icon = items[i][3];
       html += '<a href="' + items[i][1] + '" data-nav="' + items[i][0] + '"' +
+        (icon ? ' class="nav-icon" aria-label="' + items[i][2] + '"' : '') +
         (items[i][0] === active ? ' aria-current="page"' : '') + '>' +
-        items[i][2] + '</a>';
+        (icon ? icon + '<span class="sr-only">' + items[i][2] + '</span>' : items[i][2]) +
+        '</a>';
     }
     return html + '</nav>';
   }
@@ -1034,9 +1057,42 @@
     }
   }
 
+  /* Rebuilt controls (filters, view switches, sorts) replace the focused
+     element. Name it before the swap so the same control gets focus back. */
+  function focusKey(el) {
+    if (!el || el === document.body || !el.getAttribute) return null;
+    if (el.id) return '#' + el.id;
+    if (el.hasAttribute('data-filter')) {
+      return '[data-filter="' + el.getAttribute('data-filter') + '"]';
+    }
+    if (el.hasAttribute('data-clear')) return '[data-clear]';
+    if (el.hasAttribute('data-view')) {
+      return '[data-view="' + el.getAttribute('data-view') + '"][data-view-kind="' +
+        el.getAttribute('data-view-kind') + '"]';
+    }
+    if (el.hasAttribute('data-layout-toggle')) return '[data-layout-toggle]';
+    if (el.hasAttribute('data-near-clear')) return '[data-near-clear]';
+    return null;
+  }
+
+  function restoreFocus(selector) {
+    if (!selector) return;
+    var next = document.querySelector(selector);
+    if (!next && selector === '[data-clear]') {
+      next = document.querySelector('#filters [data-filter]');
+    } else if (!next && selector === '#chain') {
+      next = document.getElementById('cinema-type');
+    } else if (!next && selector === '[data-near-clear]') {
+      next = document.getElementById('near-q');
+    }
+    if (!next) return;
+    try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
+  }
+
   function render() {
     var main = document.getElementById('main');
     if (!S.bundle) return;
+    var focusSel = focusKey(document.activeElement);
     // A persisted travel sort outlives the place it was chosen for.
     if (!S.place && sortNeedsPlace(S.sort)) S.sort = 'soonest';
     // Route first: the rail highlights whichever day the route names, so
@@ -1048,6 +1104,7 @@
       (route.cinema ? '|cinema=' + route.cinema : '') +
       (route.view ? '|view=' + route.view : '') + (route.window ? '|window=' + route.window : '');
     var changed = routeKey !== S.routeKey;
+    if (changed) S.soonContext = null;
     syncSearchInput(route, changed);
     syncNav(route);
     if (changed && route.name !== 'search') closeSuggest();
@@ -1062,6 +1119,9 @@
     if (filters) filters.hidden = flat;
     var nearbar = document.getElementById('nearbar');
     if (nearbar) nearbar.hidden = flat;
+    main.classList.toggle('is-near', !!S.place);
+    S.cardHtml = Object.create(null);
+    S.activeRouteKey = routeKey;
     var rail = document.getElementById('rail');
     if (rail) rail.hidden = route.name === 'film' || route.name === 'trending' ||
       route.name === 'stats';
@@ -1075,9 +1135,12 @@
     else renderDay(main, route.date, route.cinema);
 
     S.routeKey = routeKey;
-    // Move focus to the new page's heading on navigation, not on every filter
-    // re-render. A screen reader should start at the new content.
+    // A new route starts at the top; Back/Forward returns to the list position
+    // saved on that history entry rather than inheriting the previous offset.
     if (changed && S.renderedOnce) {
+      var savedY = window.history && window.history.state &&
+        typeof window.history.state.scrollY === 'number' ? window.history.state.scrollY : 0;
+      window.scrollTo(0, savedY);
       var heading = main.querySelector('h1');
       try {
         if (heading) {
@@ -1087,6 +1150,8 @@
           main.focus({ preventScroll: true });
         }
       } catch (e) { /* focus options unsupported */ }
+    } else if (focusSel) {
+      restoreFocus(focusSel);
     }
     S.renderedOnce = true;
   }
@@ -1129,8 +1194,48 @@
     return -1;
   }
 
+  function slugifyName(name) {
+    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  // Real path URLs exist for crawlers and no-JS readers (generated at export).
+  // Hash routes remain the in-app navigation; a path is only read on first
+  // load, when there is no hash to honour.
+  function pathRoute() {
+    var path = location.pathname || '/';
+    var idx = path.indexOf('/index.html');
+    if (idx >= 0) path = path.slice(0, idx) + '/';
+    if (path === '/' || path === '') return '';
+    var segs;
+    try {
+      segs = path.split('/').filter(Boolean).map(decodeURIComponent);
+    } catch (e) { return ''; }
+    if (segs[0] === 'cinemas') {
+      if (segs.length === 1) return '/cinemas';
+      if (segs.length === 2) {
+        var counts = {};
+        for (var i = 0; i < S.cinemas.length; i++) {
+          var base = slugifyName(S.cinemas[i][0]) || ('cinema-' + (i + 1));
+          counts[base] = (counts[base] || 0) + 1;
+          var slug = counts[base] === 1 ? base : base + '-' + counts[base];
+          if (slug === segs[1]) {
+            return '/cinema/' + encodeURIComponent(S.cinemas[i][0]);
+          }
+        }
+      }
+      return '';
+    }
+    if (segs[0] === 'films') {
+      if (segs.length === 1) return '/trending?view=all';
+      if (segs.length === 2) return '/film/' + encodeURIComponent(segs[1]);
+    }
+    return '';
+  }
+
   function parseRoute() {
     var h = location.hash.replace(/^#/, '');
+    if (!h) h = pathRoute();
     if (h.indexOf('/film/') === 0) {
       var rest = h.slice(6);
       var time = '';
@@ -1148,13 +1253,19 @@
       return { name: 'film', film: decodeURIComponent(rest), time: time || null,
                history: historyFlag, date: null, q: null };
     }
-    if (h.indexOf('/search/') === 0) {
-      var search = h.slice(8);
+    if (h === '/search' || h.indexOf('/search/') === 0 || h.indexOf('/search?') === 0) {
+      var search = h.indexOf('/search/') === 0 ? h.slice(8) : '';
       var searchFlag = false;
       var spos = search.indexOf('?');
+      var searchQuery = '';
       if (spos >= 0) {
-        var sparams = search.slice(spos + 1).split('&');
+        searchQuery = search.slice(spos + 1);
         search = search.slice(0, spos);
+      } else if (h.indexOf('/search?') === 0) {
+        searchQuery = h.slice(h.indexOf('?') + 1);
+      }
+      if (searchQuery) {
+        var sparams = searchQuery.split('&');
         for (var sp = 0; sp < sparams.length; sp++) {
           var spair = sparams[sp].split('=');
           if (spair[0] === 'history' && spair[1] === '1') searchFlag = true;
@@ -1237,11 +1348,69 @@
               '</a>';
     }
     rail.innerHTML = html;
+    // On a deep-linked day the active pill can sit far down the rail; bring it
+    // into view when the highlighted day changes, but leave a manual rail scroll
+    // alone when an unrelated control (filter, sort) re-renders the page.
+    var activeEl = rail.querySelector('.rail-day.is-active');
+    var activeKey = (current || (dates[start] || '') + '|' + S.route.name);
+    if (activeEl && S.railShown !== activeKey && rail.scrollWidth > rail.clientWidth) {
+      var rr = rail.getBoundingClientRect();
+      var ar = activeEl.getBoundingClientRect();
+      rail.scrollLeft += (ar.left + ar.width / 2) - (rr.left + rr.width / 2);
+    }
+    S.railShown = activeKey;
+  }
+
+  /* Closed cards keep their rows out of the DOM until opened, so a 50-film day
+     does not parse tens of thousands of hidden session nodes on first load.
+     Opened cards remember their key so Back restores the open card with its
+     body already filled. */
+  function cardBodyAttrs(key, open, html) {
+    S.cardHtml[key] = html;
+    if (open) return ' data-card-open="1"';
+    return ' data-lazy-card="' + esc(key) + '"';
+  }
+
+  function hydrateCardBody(details) {
+    if (!details || !details.open) return;
+    var body = details.querySelector('[data-lazy-card]');
+    if (!body) return;
+    var key = body.getAttribute('data-lazy-card');
+    var html = S.cardHtml && S.cardHtml[key];
+    if (typeof html !== 'string') return;
+    body.innerHTML = html;
+    body.removeAttribute('data-lazy-card');
+  }
+
+  function onCardToggle(event) {
+    var details = event.target;
+    if (!details || !details.classList) return;
+    if (!details.classList.contains('film') && !details.classList.contains('film-details')) return;
+    var key = details.getAttribute('data-card-key');
+    if (key) {
+      if (details.open) S.cardsOpen[key] = true;
+      else delete S.cardsOpen[key];
+    }
+    if (details.open) {
+      hydrateCardBody(details);
+    } else if (key) {
+      // Put a closed card back to its empty lazy placeholder so a page full of
+      // viewed-and-closed cards does not keep their session rows in the DOM.
+      var closedBody = details.querySelector('.film-body');
+      if (closedBody) {
+        closedBody.innerHTML = '';
+        closedBody.removeAttribute('data-card-open');
+        closedBody.setAttribute('data-lazy-card', key);
+      }
+    }
   }
 
   function renderFilters() {
     var box = document.getElementById('filters');
-    var html = '<button type="button" class="chip' +
+    var html = filtersActive()
+      ? '<button type="button" class="chip chip-clear" data-clear>Clear</button>'
+      : '';
+    html += '<button type="button" class="chip' +
       (S.filters.accessible ? ' is-on' : '') +
       '" data-filter="accessible" aria-pressed="' + S.filters.accessible + '">' +
       'Accessible screenings</button>';
@@ -1308,10 +1477,12 @@
       html += '</select>';
     }
 
-    if (filtersActive()) {
-      html += '<button type="button" class="chip chip-clear" data-clear>Clear</button>';
-    }
     box.innerHTML = html;
+  }
+
+  function resetFilterScroll() {
+    var box = document.getElementById('filters');
+    if (box) box.scrollLeft = 0;
   }
 
   function filtersActive() {
@@ -1492,6 +1663,7 @@
       return;
     }
 
+    S.soonContext = { rows: rows, isToday: dateIdx === S.today };
     var html = head + scopeLine + startingSoon(rows, dateIdx === S.today);
     if (S.group === 'cinema') html += dayByCinema(rows);
     else if (S.group === 'time') html += dayByTime(rows);
@@ -1709,6 +1881,7 @@
           '<a href="#/day/' + iso + '?cinema=' + encodeURIComponent(c[0]) +
           '">See every cinema on ' + esc(shortDay(iso)) + '</a>') + '</p></div>';
     } else {
+      S.soonContext = { rows: rows, isToday: dateIdx === S.today };
       html += startingSoon(rows, dateIdx === S.today) +
         '<div class="films cinema-films">';
       for (var k = 0; k < order.length; k++) {
@@ -2343,19 +2516,28 @@
       '</span></li>';
   }
 
+  function soonIsOpen() {
+    if (S.soonOpen === 'open') return true;
+    if (S.soonOpen === 'closed') return false;
+    return !(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+  }
+
   function startingSoon(rows, isToday) {
     if (!isToday) return '';
     var picks = soonPicks(rows);
     if (!picks.length) return '';
-    var html = '<section class="soon" aria-labelledby="soon-head">' +
-      '<div class="soon-head"><h2 id="soon-head">Starting soon</h2>' +
+    var html = '<details class="soon"' + (soonIsOpen() ? ' open' : '') + '>' +
+      '<summary class="soon-head"><h2 id="soon-head">Starting soon</h2>' +
       '<span class="soon-count">' + picks.length + ' film' +
-      (picks.length === 1 ? '' : 's') + ' \u00b7 next 2 hours</span></div>' +
+      (picks.length === 1 ? '' : 's') + ' \u00b7 next 2 hours</span>' +
+      '<svg class="soon-caret" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+      '<path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"' +
+      ' stroke-linecap="round" stroke-linejoin="round"/></svg></summary>' +
       '<ol class="soon-list">';
     for (var i = 0; i < picks.length; i++) {
       html += soonRow(picks[i]);
     }
-    return html + '</ol></section>';
+    return html + '</ol></details>';
   }
 
   /* The grid is the browsing view: one poster per film, same ordering as the
@@ -2519,14 +2701,18 @@
     }
 
     var near = S.place ? nearestOf(rows) : null;
-    return '<details class="film cinema-card">' +
+    var key = S.activeRouteKey + '|c|' + cinemaIdx;
+    var open = !!S.cardsOpen[key];
+    return '<details class="film cinema-card" data-card-key="' + esc(key) + '"' +
+      (open ? ' open' : '') + '>' +
       '<summary><div class="film-main">' +
         '<h2 class="film-title">' + venueLinkHtml(cinema) + '</h2>' +
         metaLine(null, meta, near) +
       '</div>' +
       '<div class="film-times"><span class="time">from ' + clock(first) + '</span></div>' +
       '</summary>' +
-      '<div class="film-body">' + body + '</div></details>';
+      '<div class="film-body"' + cardBodyAttrs(key, open, body) + '>' +
+        (open ? body : '') + '</div></details>';
   }
 
   /* "By time" pivots the day: the same film cards, but split into the part of
@@ -2648,8 +2834,18 @@
       (scope ? '?time=' + encodeURIComponent(scope.slug) : '');
     var openLabel = 'Open the film page for ' + film[1] +
       (scope ? ', ' + scope.name + ' sessions' : '');
+    var cardKey = S.activeRouteKey + '|f|' + filmIdx + '|' + (scopeSlug || '');
+    var cardOpen = !!S.cardsOpen[cardKey];
+    var bodyHtml = scoreChips(film) +
+      (film[7] ? '<p class="synopsis">' + esc(film[7]) + '</p>' : '') +
+      venueBlocks(sorted) +
+      '<p class="film-link"><a href="' + filmHref + '">' +
+      (scope ? 'All ' + esc(scope.name.toLowerCase()) + ' times for this film →'
+             : 'All times for this film →') +
+      '</a></p>';
     return '<div class="film film-card" data-film="' + filmIdx + '">' +
-      '<details class="film-details">' +
+      '<details class="film-details" data-card-key="' + esc(cardKey) + '"' +
+      (cardOpen ? ' open' : '') + '>' +
       '<summary>' + poster +
       '<div class="film-main">' +
         '<div class="film-head"><h2 class="film-title">' + esc(film[1]) + '</h2>' +
@@ -2659,15 +2855,8 @@
         availLine +
       '</div>' +
       '</summary>' +
-      '<div class="film-body">' +
-        scoreChips(film) +
-        (film[7] ? '<p class="synopsis">' + esc(film[7]) + '</p>' : '') +
-        venueBlocks(sorted) +
-        '<p class="film-link"><a href="' + filmHref + '">' +
-        (scope ? 'All ' + esc(scope.name.toLowerCase()) + ' times for this film →'
-               : 'All times for this film →') +
-        '</a></p>' +
-      '</div></details>' +
+      '<div class="film-body"' + cardBodyAttrs(cardKey, cardOpen, bodyHtml) + '>' +
+        (cardOpen ? bodyHtml : '') + '</div></details>' +
       // Separate sibling control, visible even while the details is closed:
       // the summary discloses, this link navigates. No nested interactive
       // content and no click conflict.
@@ -3941,7 +4130,13 @@
   function submitSearch() {
     var input = document.getElementById('q');
     var q = input ? input.value.trim() : '';
-    if (!q) return;
+    if (!q) {
+      if (S.route && S.route.name === 'search') {
+        closeSuggest();
+        location.hash = '#/';
+      }
+      return;
+    }
     var box = document.getElementById('suggest');
     var items = box && sugIndex >= 0 ? box.querySelectorAll('.sug') : null;
     if (items && items[sugIndex]) {
@@ -3957,6 +4152,12 @@
 
   /* Chips toggle on click; selects only react to change. Handling a select on
      click would re-render the bar while its native menu is still open. */
+  function focusIfPresent(selector) {
+    var next = document.querySelector(selector);
+    if (!next) return;
+    try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
+  }
+
   function onChip(event) {
     var chip = event.target.closest('[data-filter]');
     if (!chip) return;
@@ -3968,6 +4169,8 @@
     }
     S.filters[key] = !S.filters[key];
     render();
+    resetFilterScroll();
+    focusIfPresent('[data-filter="' + key + '"]');
   }
 
   function onSelect(event) {
@@ -3983,6 +4186,8 @@
     else if (id === 'within') S.filters.within = parseInt(event.target.value, 10) || 0;
     else return;
     render();
+    resetFilterScroll();
+    focusIfPresent('#' + id);
   }
 
   function onView(event) {
@@ -3994,6 +4199,7 @@
     else S.group = value;
     saveView();
     render();
+    focusIfPresent('[data-view="' + value + '"][data-view-kind="' + kind + '"]');
   }
 
   function onSort(event) {
@@ -4015,13 +4221,17 @@
       return;
     }
     render();
-    if (id === 'film-sort') {
-      // The control is re-rendered, so put focus back on the select.
-      var next = document.getElementById('film-sort');
-      if (next) {
-        try { next.focus({ preventScroll: true }); } catch (e) { /* old browser */ }
-      }
-    }
+    focusIfPresent('#' + id);
+  }
+
+  function onSoonToggle(event) {
+    var summary = event.target.closest ? event.target.closest('summary.soon-head') : null;
+    if (!summary) return;
+    var details = summary.parentNode;
+    if (!details || !details.classList || !details.classList.contains('soon')) return;
+    // Click fires before the default toggle, so details.open is still the old state.
+    S.soonOpen = details.open ? 'closed' : 'open';
+    try { localStorage.setItem('cinemelb-soon', S.soonOpen); } catch (e) { /* private mode */ }
   }
 
   function onLayout(event) {
@@ -4033,6 +4243,7 @@
     if (S.layout === 'grid') S.group = 'film';
     saveView();
     render();
+    focusIfPresent('[data-layout-toggle]');
   }
 
   function saveView() {
@@ -4048,15 +4259,48 @@
     } catch (e) { /* private mode */ }
   }
 
+  function syncThemeButton() {
+    var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    var btn = document.getElementById('theme');
+    if (btn) {
+      var label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b0b14' : '#f6f4ef');
+  }
+
   function onTheme() {
     var root = document.documentElement;
     var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
+    syncThemeButton();
     try { localStorage.setItem('cinemelb-theme', next); } catch (e) { /* private mode */ }
+  }
+
+  function refreshSoon() {
+    var old = document.querySelector('#main .soon');
+    if (!old || !S.soonContext) return;
+    var html = startingSoon(S.soonContext.rows, S.soonContext.isToday);
+    if (!html) { old.remove(); return; }
+    var wasOpen = old.open;
+    var hadFocus = old.contains(document.activeElement);
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    var next = tmp.firstElementChild;
+    if (!next) return;
+    next.open = wasOpen;
+    old.parentNode.replaceChild(next, old);
+    if (hadFocus) {
+      var summary = next.querySelector('summary');
+      if (summary) { try { summary.focus({ preventScroll: true }); } catch (e) {} }
+    }
   }
 
   function tickClock() {
     var now = melbourneNow();
+    var prevMinute = S.nowMinute;
     S.nowMinute = now.minute;
     var el = document.getElementById('clock');
     if (el) el.textContent = clock(now.minute) + ' Melbourne';
@@ -4064,13 +4308,15 @@
     // calendar to roll yet.
     if (!S.bundle) return;
     var idx = S.bundle.dates.indexOf(now.date);
-    if (idx >= 0 && idx !== S.today) { S.today = idx; render(); }
+    if (idx >= 0 && idx !== S.today) { S.today = idx; render(); return; }
+    if (S.nowMinute !== prevMinute) refreshSoon();
   }
 
   function boot() {
     try {
       var saved = localStorage.getItem('cinemelb-theme');
       if (saved) document.documentElement.setAttribute('data-theme', saved);
+      syncThemeButton();
       var savedPlace = localStorage.getItem('cinemelb-place');
       if (savedPlace) {
         var p = JSON.parse(savedPlace);
@@ -4097,6 +4343,8 @@
         }
         if (savedView.searchSort) S.searchSort = savedView.searchSort;
       }
+      var savedSoon = localStorage.getItem('cinemelb-soon');
+      if (savedSoon === 'open' || savedSoon === 'closed') S.soonOpen = savedSoon;
       var savedSort = localStorage.getItem('cinemelb-sort');
       // A stored sort can name a mode this build dropped, or a travel mode
       // whose place is gone; only a known key is restored.
@@ -4167,9 +4415,28 @@
     });
 
     document.addEventListener('click', function (event) {
+      var skip = event.target.closest ? event.target.closest('a.skip') : null;
+      if (skip) {
+        event.preventDefault();
+        var mainEl = document.getElementById('main');
+        if (!mainEl) return;
+        var landing = mainEl.querySelector('h1') || mainEl;
+        var topBar = document.querySelector('.top');
+        var railEl = document.getElementById('rail');
+        var covered = topBar ? topBar.getBoundingClientRect().bottom : 0;
+        if (railEl && !railEl.hidden) {
+          covered = Math.max(covered, railEl.getBoundingClientRect().bottom);
+        }
+        var y = landing.getBoundingClientRect().top + window.scrollY - covered - 8;
+        try { mainEl.focus({ preventScroll: true }); } catch (e) { mainEl.focus(); }
+        window.scrollTo(0, Math.max(0, y));
+        return;
+      }
       if (event.target.closest('[data-clear]')) {
         S.filters = { accessible: false, imax: false, kind: '', chain: '', genre: '', later: false, after: 0, within: 0 };
         render();
+        resetFilterScroll();
+        focusIfPresent('#filters [data-filter]');
       }
     });
 
@@ -4179,15 +4446,40 @@
     document.getElementById('main').addEventListener('click', onView);
     document.getElementById('main').addEventListener('click', onSearchHistory);
     document.getElementById('main').addEventListener('click', onLayout);
+    document.getElementById('main').addEventListener('click', onSoonToggle);
     document.getElementById('main').addEventListener('click', onSeatMap);
     document.getElementById('main').addEventListener('change', onSort);
     // `toggle` does not bubble, so delegate in the capture phase.
     document.addEventListener('toggle', onFilmToggle, true);
+    document.addEventListener('toggle', onCardToggle, true);
     document.getElementById('theme').addEventListener('click', onTheme);
     window.addEventListener('hashchange', function () {
       closeSuggest();
       render();
     });
+
+    try {
+      var st = history.state && typeof history.state === 'object' ? history.state : {};
+      if (typeof st.scrollY !== 'number') {
+        st.scrollY = 0;
+        history.replaceState(st, '');
+      }
+    } catch (e) { /* history state unavailable */ }
+    var scrollPending = false;
+    window.addEventListener('scroll', function () {
+      if (scrollPending) return;
+      scrollPending = true;
+      var save = function () {
+        scrollPending = false;
+        try {
+          var prev = history.state && typeof history.state === 'object' ? history.state : {};
+          prev.scrollY = window.scrollY;
+          history.replaceState(prev, '');
+        } catch (e) { /* history state unavailable */ }
+      };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(save);
+      else save();
+    }, { passive: true });
 
     tickClock();
     setInterval(tickClock, 30000);

@@ -3,8 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>cinemelb — Melbourne cinema showtimes</title>
-<meta name="description" content="Every film at every Melbourne cinema — multiplex, arthouse and independent — in one page. Search a film, browse a day, or see what is still catchable later today.">
+<!-- seo:begin -->
+<title>Melbourne cinema showtimes &amp; session times | cinemelb</title>
+<meta name="description" content="Every film at every Melbourne cinema — multiplex, arthouse and independent — in one page. Browse today's session times, cinemas and films.">
+<link rel="canonical" href="https://melb.mov/">
+<meta property="og:site_name" content="cinemelb">
+<meta property="og:locale" content="en_AU">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://melb.mov/">
+<meta property="og:title" content="Melbourne cinema showtimes &amp; session times | cinemelb">
+<meta property="og:description" content="Every film at every Melbourne cinema — multiplex, arthouse and independent — in one page. Browse today's session times, cinemas and films.">
+<meta name="twitter:card" content="summary">
+<!-- seo:end -->
 <meta name="theme-color" content="#0b0b14">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0b14'/%3E%3Crect x='6' y='8' width='20' height='16' rx='2.5' fill='none' stroke='%23e8b04b' stroke-width='1.9'/%3E%3Cpath d='M12 8v16M20 8v16' stroke='%23e8b04b' stroke-width='1.9'/%3E%3C/svg%3E">
@@ -19,7 +29,7 @@ try {
 <link rel="stylesheet" href="./assets/app.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to showtimes</a>
+<a class="skip" href="#main">Skip to main content</a>
 
 <header class="top">
   <div class="top-inner">
@@ -49,8 +59,13 @@ try {
 
     <div class="top-meta">
       <span class="clock" id="clock" title="Time in Melbourne"></span>
-      <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme" title="Switch colour theme">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+        <svg class="theme-ico theme-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"
+                fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <svg class="theme-ico theme-moon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <path d="M15.5 12.2A6.5 6.5 0 0 1 7.8 4.5a6.5 6.5 0 1 0 7.7 7.7Z"
                 fill="currentColor"/>
         </svg>
@@ -63,8 +78,12 @@ try {
   <a href="#/" data-nav="today" aria-current="page">Today</a>
   <a href="#/cinemas" data-nav="cinemas">Cinemas</a>
   <a href="#/imax" data-nav="imax">IMAX</a>
-  <a href="#/trending" data-nav="trending">Trending</a>
-  <a href="#/stats" data-nav="stats">Stats</a>
+  <a class="nav-icon" href="#/trending" data-nav="trending" aria-label="Trending">
+    <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 11.5 6.5 7.5l3 3 4.5-5M10.5 5.5H14V9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="sr-only">Trending</span></a>
+  <a class="nav-icon" href="#/stats" data-nav="stats" aria-label="Stats">
+    <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 13V8.5M8 13V3.5M13 13V6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="sr-only">Stats</span></a>
 </nav>
 
 <nav class="rail" id="rail" aria-label="Choose a day"></nav>
@@ -83,7 +102,7 @@ try {
     </button>
     <form class="near-form" id="near-form" role="search" autocomplete="off">
       <input id="near-q" type="text" name="near" spellcheck="false"
-             placeholder="or enter a suburb or address"
+             placeholder="Suburb or address"
              aria-label="Suburb or address, or use my location"
              enterkeyhint="search">
     </form>
@@ -92,10 +111,12 @@ try {
 </div>
 
 <main class="main" id="main" tabindex="-1">
+  <!-- prerender:begin -->
   <div class="loading">
     <div class="spinner" aria-hidden="true"></div>
     <p>Loading showtimes…</p>
   </div>
+  <!-- prerender:end -->
 </main>
 
 <footer class="foot">

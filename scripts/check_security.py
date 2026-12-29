@@ -75,6 +75,10 @@ def check_export() -> None:
         fail(EXPORT, 1, "site must be built aside and renamed into place")
     if "url = safe_href(" not in text:
         fail(EXPORT, 1, "bundle URLs must be filtered with safe_href()")
+    if "html.escape(" not in text:
+        fail(EXPORT, 1, "static HTML must escape text with html.escape()")
+    if "json_for_script(" not in text:
+        fail(EXPORT, 1, "static JSON-LD must use json_for_script()")
 
 
 def check_serve() -> None:

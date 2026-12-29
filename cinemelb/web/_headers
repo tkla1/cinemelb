@@ -1,5 +1,6 @@
-# Cloudflare Pages serves the SPA shell for every path. Hash routing means the
-# app never requests a deep path, but this keeps any hand-typed URL working.
+# Hash routes are the in-app navigation; /cinemas/... and /films/... are
+# real pre-rendered pages (see export.py), so crawlers never need the SPA shell.
+# Unknown paths still fall back to the SPA shell via Pages' 200.html rule.
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
