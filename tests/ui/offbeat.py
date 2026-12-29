@@ -68,6 +68,7 @@ def main() -> int:
                 "   target: link?.getAttribute('target') || '',"
                 "   rel: link?.getAttribute('rel') || '',"
                 "   label: link?.getAttribute('aria-label') || '',"
+                "   title: link?.getAttribute('title') || '',"
                 "   linkText: link?.textContent.trim() || '',"
                 "   icon: !!link?.querySelector('svg.ui-icon'),"
                 "   meta: document.getElementById('foot-meta')?.textContent.trim() || ''}; }")
@@ -79,6 +80,26 @@ def main() -> int:
             check(foot["target"] == "_blank"
                   and "noopener" in foot["rel"] and "noreferrer" in foot["rel"],
                   "footer: external credit link is safely opened")
+            check(foot["title"] == "",
+                  f"footer: GitHub symbol has no hover title text ({foot['title']!r})")
+            nav = page.evaluate(
+                "() => [...document.querySelectorAll('#page-nav a')].map(a => {"
+                "  const icon = a.querySelector('svg.ui-icon');"
+                "  const label = a.querySelector('.sr-only');"
+                "  const box = icon?.getBoundingClientRect();"
+                "  const lbox = label?.getBoundingClientRect();"
+                "  return {label: a.getAttribute('aria-label') || '',"
+                "    title: a.getAttribute('title') || '',"
+                "    after: getComputedStyle(a, '::after').content,"
+                "    iconVisible: !!(box && box.width > 8 && box.height > 8),"
+                "    labelVisible: !!(lbox && lbox.width > 2),"
+                "    width: a.getBoundingClientRect().width}; })")
+            check(len(nav) == 6
+                  and all(n["label"] and n["title"] == "" and n["iconVisible"]
+                          and not n["labelVisible"]
+                          and n["after"] in ("none", "normal", '""')
+                          and n["width"] >= 44 for n in nav),
+                  f"nav: mobile shows six symbol-only links with no visible text ({nav})")
             chips = page.evaluate(
                 "() => [...document.querySelectorAll('#filters .chip')].map(c => ({"
                 "  text: c.textContent.trim(), label: c.getAttribute('aria-label') || '',"
@@ -87,9 +108,9 @@ def main() -> int:
             check([c["text"] for c in chips] == ["", "IMAX", "Leaves time to get there"],
                   f"filters: Accessible screenings shows only the wheelchair symbol ({chips})")
             check(chips[0]["label"] == "Accessible screenings"
-                  and chips[0]["title"] == "Accessible screenings"
+                  and chips[0]["title"] == ""
                   and all(c["icon"] for c in chips),
-                  f"filters: chips carry decorative icons and accessible names ({chips})")
+                  f"filters: chips carry decorative icons and accessible names without tooltip text ({chips})")
             check("sessions updated" in foot["meta"],
                   f"footer: session update time is named ({foot['meta']!r})")
             check("availability updated" in foot["meta"]
@@ -166,7 +187,7 @@ def main() -> int:
                   f"stats: card, section and metric icons are present ({stats})")
             check([a["label"] for a in stats["subnav"]]
                   == ["7 days", "30 days", "All upcoming"]
-                  and all(a["icon"] and a["text"] == "" and a["title"] == a["label"]
+                  and all(a["icon"] and a["text"] == "" and a["title"] == ""
                           for a in stats["subnav"]),
                   f"stats: window tabs show only symbols with accessible names ({stats['subnav']})")
             check(stats["stamp"] == usage["fetched_at"],
@@ -191,7 +212,7 @@ def main() -> int:
                   f"trending: every rank carries a symbol ({trend['ranks'][:3]})")
             check([a["label"] for a in trend["subnav"]]
                   == ["Trending", "New this week", "All upcoming"]
-                  and all(a["icon"] and a["text"] == "" and a["title"] == a["label"]
+                  and all(a["icon"] and a["text"] == "" and a["title"] == ""
                           for a in trend["subnav"]),
                   f"trending: view tabs show only symbols with accessible names ({trend['subnav']})")
 

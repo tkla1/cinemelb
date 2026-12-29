@@ -1447,7 +1447,7 @@
     html += '<button type="button" class="chip chip-icon' +
       (S.filters.accessible ? ' is-on' : '') +
       '" data-filter="accessible" aria-pressed="' + S.filters.accessible +
-      '" aria-label="Accessible screenings" title="Accessible screenings">' +
+      '" aria-label="Accessible screenings">' +
       uiIcon('wheelchair') + '</button>';
 
     html += '<button type="button" class="chip' +
@@ -2219,8 +2219,7 @@
     ];
     var sub = '<nav class="subnav" aria-label="Trending view">';
     for (i = 0; i < tabs.length; i++) {
-      sub += '<a href="' + tabs[i][1] + '" aria-label="' + tabs[i][2] +
-        '" title="' + tabs[i][2] + '"' +
+      sub += '<a href="' + tabs[i][1] + '" aria-label="' + tabs[i][2] + '"' +
         (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' +
         uiIcon(tabs[i][3]) + '</a>';
     }
@@ -2637,8 +2636,7 @@
     ];
     var sub = '<nav class="subnav" aria-label="Stats window">';
     for (i = 0; i < tabs.length; i++) {
-      sub += '<a href="' + tabs[i][1] + '" aria-label="' + tabs[i][2] +
-        '" title="' + tabs[i][2] + '"' +
+      sub += '<a href="' + tabs[i][1] + '" aria-label="' + tabs[i][2] + '"' +
         (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' +
         uiIcon(tabs[i][3]) + '</a>';
     }

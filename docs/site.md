@@ -416,5 +416,7 @@ questions. Shared UI symbols are inline SVGs from `UI_ICONS`/`uiIcon` in `app.js
 (`ui-icon`, `aria-hidden`, `currentColor`, no icon font or network request): page
 navigation, filter chips (the icon-only wheelchair button for Accessible
 screenings), trending ranks and symbol-only tabs, stats symbol-only tabs plus
-cards/sections, freshness and usage labels, and icon-only GitHub links. Primary surfaces stay dense: 10px main top padding, two-column stats/usage
+cards/sections, freshness and usage labels, and icon-only GitHub links. Symbol-only
+controls stay visual symbols at every width and never reveal text on hover or focus;
+their names live in `aria-label`/`sr-only`. Primary surfaces stay dense: 10px main top padding, two-column stats/usage
 grids from 320px, and two-column trending cards at >=760px.

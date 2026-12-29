@@ -405,7 +405,7 @@
         "--radius"
       ],
       "a11y": {
-        "chip": "aria-pressed; Accessible screenings is icon-only with an aria-label and title; IMAX and travel chips keep visible text",
+        "chip": "aria-pressed; Accessible screenings is icon-only with an aria-label and no hover title; IMAX and travel chips keep visible text",
         "select": "native",
         "clear": "button"
       },
@@ -979,7 +979,7 @@
       ],
       "a11y": {
         "aria": "nav has aria-label Explore; current route link has aria-current=page",
-        "icons": "all six route links are icon links with aria-label tooltips and sr-only labels; phones show the labels after the icons hide"
+        "icons": "all six route links are symbol-only at every width, with aria-label and sr-only names and no visible text, hover tooltip or title; phones keep the symbols in 44px targets"
       },
       "examples": [
         "gallery/page-nav--trending"
