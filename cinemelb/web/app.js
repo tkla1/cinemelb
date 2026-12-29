@@ -1044,20 +1044,24 @@
   // -------------------------------------------------------------- rendering
   function pageNav(active) {
     var items = [
-      ['today', '#/', 'Today', 'calendar'],
-      ['cinemas', '#/cinemas', 'Cinemas', 'film'],
-      ['offbeat', '#/offbeat', 'Offbeat', 'curtain'],
-      ['imax', '#/imax', 'IMAX', 'screen'],
-      ['trending', '#/trending', 'Trending', 'flame'],
-      ['stats', '#/stats', 'Stats', 'bars']
+      ['today', '#/', 'Today', 'calendar', true],
+      ['cinemas', '#/cinemas', 'Cinemas', 'film', true],
+      ['offbeat', '#/offbeat', 'Offbeat', 'curtain', true],
+      ['imax', '#/imax', 'IMAX', 'screen', true],
+      ['trending', '#/trending', 'Trending', 'flame', false],
+      ['stats', '#/stats', 'Stats', 'bars', false]
     ];
     var html = '<nav class="page-nav" id="page-nav" aria-label="Explore">';
     for (var i = 0; i < items.length; i++) {
       var icon = uiIcon(items[i][3]).replace('class="ui-icon"', 'class="ui-icon nav-ico"');
-      html += '<a class="nav-icon" href="' + items[i][1] + '" data-nav="' + items[i][0] + '"' +
-        ' aria-label="' + items[i][2] + '"' +
+      var labelled = items[i][4];
+      html += '<a class="' + (labelled ? 'nav-label' : 'nav-icon') +
+        '" href="' + items[i][1] + '" data-nav="' + items[i][0] + '"' +
+        (labelled ? '' : ' aria-label="' + items[i][2] + '"') +
         (items[i][0] === active ? ' aria-current="page"' : '') + '>' +
-        icon + '<span class="sr-only">' + items[i][2] + '</span></a>';
+        icon + (labelled
+          ? '<span>' + items[i][2] + '</span>'
+          : '<span class="sr-only">' + items[i][2] + '</span>') + '</a>';
     }
     return html + '</nav>';
   }

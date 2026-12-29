@@ -87,19 +87,30 @@ def main() -> int:
                 "  const icon = a.querySelector('svg.ui-icon');"
                 "  const label = a.querySelector('.sr-only');"
                 "  const box = icon?.getBoundingClientRect();"
+                "  const r = a.getBoundingClientRect();"
                 "  const lbox = label?.getBoundingClientRect();"
+                "  const visible = [...a.querySelectorAll('span')]"
+                "    .filter(s => !s.classList.contains('sr-only'))"
+                "    .map(s => s.textContent.trim()).join(' ');"
                 "  return {label: a.getAttribute('aria-label') || '',"
+                "    name: a.getAttribute('aria-label') || a.textContent.trim(),"
+                "    visible: visible, srOnly: !!label,"
                 "    title: a.getAttribute('title') || '',"
                 "    after: getComputedStyle(a, '::after').content,"
                 "    iconVisible: !!(box && box.width > 8 && box.height > 8),"
                 "    labelVisible: !!(lbox && lbox.width > 2),"
-                "    width: a.getBoundingClientRect().width}; })")
+                "    width: r.width, height: r.height}; })")
             check(len(nav) == 6
-                  and all(n["label"] and n["title"] == "" and n["iconVisible"]
-                          and not n["labelVisible"]
-                          and n["after"] in ("none", "normal", '""')
-                          and n["width"] >= 44 for n in nav),
-                  f"nav: mobile shows six symbol-only links with no visible text ({nav})")
+                  and [n["name"] for n in nav] ==
+                      ["Today", "Cinemas", "Offbeat", "IMAX", "Trending", "Stats"]
+                  and [n["visible"] for n in nav] ==
+                      ["Today", "Cinemas", "Offbeat", "IMAX", "", ""]
+                  and all(n["title"] == "" and n["iconVisible"]
+                          and not n["labelVisible"] and n["height"] >= 44
+                          and n["after"] in ("none", "normal", '""') for n in nav)
+                  and all(n["srOnly"] and n["label"] and n["width"] >= 44
+                          for n in nav[4:]),
+                  f"nav: named sections show labels, Trending/Stats stay symbols ({nav})")
             chips = page.evaluate(
                 "() => [...document.querySelectorAll('#filters .chip')].map(c => ({"
                 "  text: c.textContent.trim(), label: c.getAttribute('aria-label') || '',"

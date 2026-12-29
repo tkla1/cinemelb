@@ -1356,6 +1356,8 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 .page-nav .ui-icon { width: 15px; height: 15px; }
 .page-nav a:hover { color: var(--text); }
 .page-nav a[aria-current="page"] { color: var(--accent-2); font-weight: 620; }
+.page-nav a.nav-label { gap: 5px; padding: 0 8px; }
+.page-nav a.nav-label .nav-ico { width: 16px; height: 16px; }
 .page-nav a.nav-icon {
   position: relative; justify-content: center;
   min-width: 36px; padding: 0;
@@ -1740,7 +1742,10 @@ a.stat-name:hover { color: var(--accent); }
     min-width: var(--tap); min-height: var(--tap);
     margin: 0 0 0 2px; padding: 0 6px;
   }
-  /* Symbols stay symbols on every width: six 44px links fit 320px. */
+  /* Today, Cinemas, Offbeat and IMAX keep their names; Trending and Stats stay
+     44px symbols. The row scrolls inside itself if it outgrows the viewport. */
+  .page-nav a.nav-label { padding: 0 6px; gap: 4px; }
+  .page-nav a.nav-label .nav-ico { width: 15px; height: 15px; }
   .page-nav a.nav-icon { min-width: var(--tap); padding: 0; gap: 0; }
   .near-icon { width: 16px; height: 16px; }
   .main { padding: 10px 12px 56px; }

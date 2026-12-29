@@ -166,7 +166,7 @@ feature table (D-049/D-050).
 | Surface | Route | Component ids | States required | Empty / loading / error |
 |---|---|---|---|---|
 | App shell | all | `app-header`, `brand`, `theme-toggle`, `clock` | default, scrolled/sticky, compact phone bar (53px), light, dark, 320px | clock and `/` key hint hidden <640px; no loading state |
-| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), Trending/Stats icon links, single phone row, 320px | Today for day/film/search; route name for others; icon links keep their name in sr-only text and title |
+| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), labelled sections with symbols, Trending/Stats icon links, single phone row, 320px | Today for day/film/search; route name for others; Today/Cinemas/Offbeat/IMAX show visible labels; Trending/Stats keep their names in aria-label and sr-only text with no title |
 | Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, cinema matches (up to 2), keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match ... or any cinema"; suggestions closed on route change |
 | Day rail | all | `day-rail`, `day-rail-item` | default, hover, focus-visible, current (`aria-current="date"`), 14-day window, scrolled | not rendered before bundle; no error state |
 | Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
@@ -246,7 +246,7 @@ Component set (all real, all in `app.js` today):
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
 | `loading` | stable | shell markup | first paint only |
-| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; each route has an inline symbol; current route marked `aria-current="page"` |
+| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; each route has an inline symbol, Today/Cinemas/Offbeat/IMAX show visible labels, Trending/Stats stay symbol-only; current route marked `aria-current="page"` |
 | `trending-card` | stable | `trendCard` | poster, rank with flame/trend symbol, title, badges and next upcoming session meta; links to `#/film/<key>` |
 | `stats-card` | stable | `statCard` | optional leading symbol, metric label, value and optional note; renders in icon-led state |
 | `stats-row` | stable | `statRow` | name, count and a proportional bar; optional link |
@@ -983,12 +983,13 @@ scroll to 0.
 
 AC-073 [must] At 320px poster-grid badges stay inside their tiles; long film titles can
 use two lines below the badges; dark Rotten Tomatoes score text meets 4.5:1 on both card
-surfaces; icon-only nav links stay symbols at every width and never reveal visible text on
-hover or focus while keeping their accessible names.
+surfaces; Today/Cinemas/Offbeat/IMAX nav links show their visible labels with symbols at
+every width, while Trending/Stats stay symbol-only and never reveal visible text on hover
+or focus while keeping their accessible names.
   check: unit: uv run python scripts/check_contrast.py
-         dom: uv run python scratch/verify_fixes.py (badge case), tests/ui/offbeat.py (nav symbols)
+         dom: uv run python scratch/verify_fixes.py (badge case), tests/ui/offbeat.py (nav labels/symbols)
   status: passing (2026-12-30; badge overflow 0 at 320px, dark score-rt 5.81:1,
-          six 44px nav symbols at 390px, no title or ::after text)
+          four labelled nav sections + two 44px symbol links at 390px, no title or ::after text)
 
 AC-074 [must] Closed day and cinema card bodies stay out of the DOM until opened; opening
 hydrates them once, and Back restores a previously opened card open with its body filled
@@ -1075,7 +1076,9 @@ bad source, repo URL, window, traffic counts or repo stats at export.
   status: passing (2026-12-29; icon-only footer/repo links, snapshot and absent-usage route checked)
 
 AC-081 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
-`focusable="false"`) supplies the restored symbols: the six page-nav routes, the
+`focusable="false"`) supplies the restored symbols: the six page-nav routes (Today,
+Cinemas, Offbeat and IMAX pair their symbol with a visible label; Trending and Stats
+stay symbol-only with accessible names), the
 stats and trending view tabs (symbol-only, named by `aria-label` with no hover title),
 filter chips (Accessible screenings is a symbol-only wheelchair button with an `aria-label`
 and no hover title; IMAX and travel chips keep their labels), the freshness title, stats cards, stats
@@ -1087,7 +1090,7 @@ request.
   given: built bundle at 320/390/1280 and a fixed Melbourne clock
   check: dom: uv run python tests/ui/offbeat.py
          layout: uv run python tests/ui/layout.py
-  status: passing (2026-12-30; 6 nav icons, symbol-only wheelchair chip and stats/trending tabs with accessible names, 0px overflow at 320/390/1280)
+  status: passing (2026-12-30; 6 nav icons with labels on four named sections and symbol-only Trending/Stats, symbol-only wheelchair chip and stats/trending tabs with accessible names, 0px overflow at 320/390/1280)
 
 
 ## 10. Decision log
@@ -2974,6 +2977,27 @@ Consequences: D-064 refined; AC-059, AC-060, AC-073 and AC-081 updated; CSS tool
 rules and mobile label override removed; `components.json`, gallery notes,
 `docs/site.md` and `tests/ui/offbeat.py` follow; no token, bundle or route change.
 
+### D-066 Named nav sections keep visible labels; only Trending and Stats stay symbol-only (2026-12-30)
+
+Context: D-065 removed the phone label override from every top-nav link to stop the
+Stats/Trending labels showing on small screens. That also removed the visible names
+of Today, Cinemas, Offbeat and IMAX, leaving six bare symbols and no text for sections
+that should keep their names.
+
+Decision: render Today, Cinemas, Offbeat and IMAX as `nav-label` links with their inline
+symbol plus a visible text label at every width; render Trending and Stats as 44px
+`nav-icon` links with `aria-label` + `sr-only` names, no visible text, and no title or
+hover/focus tooltip. The phone row remains one horizontally scrollable 44px strip.
+Static `cinemelb/web/index.html` and `pageNav` render the same mixed markup.
+
+Rejected: making all six links symbol-only (hides section names); restoring visible
+text or tooltips to Trending/Stats (the D-064/D-065 regression); dropping the symbols
+from the labelled sections.
+
+Consequences: D-065 refined; AC-073 and AC-081 updated; `components.json`, gallery and
+`docs/site.md` follow; `tests/ui/offbeat.py` checks four visible labels and zero visible
+text on the two symbol-only links; no token, bundle or route change.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -3017,6 +3041,7 @@ rules and mobile label override removed; `components.json`, gallery notes,
 | 37 (complete 2026-12-29) | Shared inline symbols + compact surfaces (D-063): `UI_ICONS`/`uiIcon` wired into page nav, chips (wheelchair), trending ranks/tabs, stats tabs/cards/sections, freshness and usage labels; icon-only GitHub links in footer and usage panel; tightened spacing, two-column trending (>=760px), two-column stats/usage grids from 320px | AC-080/AC-081 green via `tests/ui/offbeat.py`, `tests/ui/layout.py` (6 nav icons, 4 stat / 4 metric icons, 3 subnav icons, 0px overflow 320/390/1280); static, bundle, budget, security and 246 unit tests pass | Revert `UI_ICONS`/`uiIcon` and icon wiring, footer/usage label markup, spacing/grid CSS, gallery/manifest notes, and the icon tests; restore visible GitHub link text; no bundle change |
 | 38 (complete 2026-12-30) | Symbol-only controls (D-064): Accessible screenings chip is icon-only (`chip-icon`, `aria-label`/`title`); stats and trending tabs become 44px symbol-only links with `aria-label`/`title`; tests read active tab names from `aria-label`; `states.py` no-score fixture uses a film with upcoming screenings | AC-059/060/081 green via `tests/ui/offbeat.py`, `tests/ui/features.py`, `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the chip/subnav markup, `chip-icon`/`.subnav a` CSS, test queries and fixture guard; no bundle or token change |
 | 39 (complete 2026-12-30) | Symbols stay symbol-only everywhere (D-065): remove mobile nav label override, nav `::after` tooltip and `title` on symbol-only controls; phone nav shows six 44px symbols with `sr-only` names hidden; tests reject visible label text and hover titles | AC-059/060/073/081 green via `tests/ui/offbeat.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert mobile nav CSS, tooltip removal, title removal and test assertions; restore labels/tooltip rules; no bundle or token change |
+| 40 (complete 2026-12-30) | Named nav sections keep labels (D-066): Today/Cinemas/Offbeat/IMAX render symbols + visible labels; Trending/Stats stay symbol-only 44px links without tooltips; static index and JS renderer match | AC-073/081 green via `tests/ui/offbeat.py` (four labelled sections, two symbol-only links, 44px targets, 0px page overflow), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert nav markup/CSS and test assertions; restore all-symbol nav; no bundle or token change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
