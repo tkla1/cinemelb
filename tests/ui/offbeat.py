@@ -102,9 +102,9 @@ def main() -> int:
                 "    width: r.width, height: r.height}; })")
             check(len(nav) == 6
                   and [n["name"] for n in nav] ==
-                      ["Today", "Cinemas", "Offbeat", "IMAX", "Trending", "Stats"]
+                      ["Films", "Cinemas", "Offbeat", "IMAX", "Trending", "Stats"]
                   and [n["visible"] for n in nav] ==
-                      ["Today", "Cinemas", "Offbeat", "IMAX", "", ""]
+                      ["Films", "Cinemas", "Offbeat", "IMAX", "", ""]
                   and all(n["title"] == "" and n["iconVisible"]
                           and not n["labelVisible"] and n["height"] >= 44
                           and n["after"] in ("none", "normal", '""') for n in nav)

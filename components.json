@@ -980,7 +980,7 @@
       ],
       "a11y": {
         "aria": "nav has aria-label Explore; current route link has aria-current=page",
-        "icons": "all six route links carry an inline symbol and no hover tooltip or title; Today, Cinemas, Offbeat and IMAX show visible text labels at every width, while Trending and Stats stay symbol-only with aria-label and sr-only names in 44px targets"
+        "icons": "all six route links carry an inline symbol and no hover tooltip or title; Films, Cinemas, Offbeat and IMAX show visible text labels at every width, while Trending and Stats stay symbol-only with aria-label and sr-only names in 44px targets"
       },
       "examples": [
         "gallery/page-nav--trending"

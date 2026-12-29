@@ -713,10 +713,10 @@ def main() -> int:
             # new pages carry their exact title/h1 and hide the day chrome,
             # and focus lands on the h1 after in-app navigation.
             route_cases = [
-                ("#/", None, None, "Today", False),
-                ("#/day/" + bundle["dates"][1], None, None, "Today", False),
-                ("#/film/" + quote(film[0]), None, None, "Today", False),
-                ("#/search/dune", None, None, "Today", False),
+                ("#/", None, None, "Films", False),
+                ("#/day/" + bundle["dates"][1], None, None, "Films", False),
+                ("#/film/" + quote(film[0]), None, None, "Films", False),
+                ("#/search/dune", None, None, "Films", False),
                 ("#/trending", "Trending in Melbourne \u2014 cinemelb",
                  "Trending in Melbourne", "Trending", True),
                 ("#/trending?view=new", "Trending in Melbourne \u2014 cinemelb",
@@ -802,7 +802,7 @@ def main() -> int:
                 ("cinemas/" + cinema_slug + "/", first_cinema, "Cinemas",
                  first_cinema, "#/cinema/"),
                 ("films/" + quote(first_film[0]) + "/", first_film[1],
-                 "Today", first_film[1], "#/cinema/"),
+                 "Films", first_film[1], "#/cinema/"),
             ]
             for rel, exp_h1, exp_nav, exp_title_part, link_prefix in path_cases:
                 path_page.goto(base + rel, wait_until="networkidle")

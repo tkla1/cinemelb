@@ -1044,7 +1044,7 @@
   // -------------------------------------------------------------- rendering
   function pageNav(active) {
     var items = [
-      ['today', '#/', 'Today', 'calendar', true],
+      ['today', '#/', 'Films', 'calendar', true],
       ['cinemas', '#/cinemas', 'Cinemas', 'film', true],
       ['offbeat', '#/offbeat', 'Offbeat', 'curtain', true],
       ['imax', '#/imax', 'IMAX', 'screen', true],

@@ -414,7 +414,7 @@ renders those components by calling the app's own render functions through
 Structural questions use DOM/aria checks; screenshots are only for appearance
 questions. Shared UI symbols are inline SVGs from `UI_ICONS`/`uiIcon` in `app.js`
 (`ui-icon`, `aria-hidden`, `currentColor`, no icon font or network request): page
-navigation (Today, Cinemas, Offbeat and IMAX pair their symbol with a visible
+navigation (Films, Cinemas, Offbeat and IMAX pair their symbol with a visible
 label; Trending and Stats stay symbol-only), filter chips (the icon-only wheelchair
 button for Accessible screenings), trending ranks and symbol-only tabs, stats
 symbol-only tabs plus cards/sections, freshness and usage labels, and icon-only

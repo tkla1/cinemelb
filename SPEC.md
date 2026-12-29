@@ -166,7 +166,7 @@ feature table (D-049/D-050).
 | Surface | Route | Component ids | States required | Empty / loading / error |
 |---|---|---|---|---|
 | App shell | all | `app-header`, `brand`, `theme-toggle`, `clock` | default, scrolled/sticky, compact phone bar (53px), light, dark, 320px | clock and `/` key hint hidden <640px; no loading state |
-| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), labelled sections with symbols, Trending/Stats icon links, single phone row, 320px | Today for day/film/search; route name for others; Today/Cinemas/Offbeat/IMAX show visible labels; Trending/Stats keep their names in aria-label and sr-only text with no title |
+| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), labelled sections with symbols, Trending/Stats icon links, single phone row, 320px | Films for day/film/search; route name for others; Films/Cinemas/Offbeat/IMAX show visible labels; Trending/Stats keep their names in aria-label and sr-only text with no title |
 | Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, cinema matches (up to 2), keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match ... or any cinema"; suggestions closed on route change |
 | Day rail | all | `day-rail`, `day-rail-item` | default, hover, focus-visible, current (`aria-current="date"`), 14-day window, scrolled | not rendered before bundle; no error state |
 | Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
@@ -246,7 +246,7 @@ Component set (all real, all in `app.js` today):
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
 | `loading` | stable | shell markup | first paint only |
-| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; each route has an inline symbol, Today/Cinemas/Offbeat/IMAX show visible labels, Trending/Stats stay symbol-only; current route marked `aria-current="page"` |
+| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; each route has an inline symbol, Films/Cinemas/Offbeat/IMAX show visible labels, Trending/Stats stay symbol-only; current route marked `aria-current="page"` |
 | `trending-card` | stable | `trendCard` | poster, rank with flame/trend symbol, title, badges and next upcoming session meta; links to `#/film/<key>` |
 | `stats-card` | stable | `statCard` | optional leading symbol, metric label, value and optional note; renders in icon-led state |
 | `stats-row` | stable | `statRow` | name, count and a proportional bar; optional link |
@@ -794,7 +794,7 @@ Each card is `li.trend-item` containing `a.trend-card[href="#/film/<key>"]` with
 posterTile(film,'trend-thumb'), h2.trend-title, filmBadges(film), and meta
 "N upcoming session(s) · next {relative(iso)} {clock(minute)}" from the earliest non-past row.
 An empty list renders `.empty` with h2 `No upcoming screenings`. Both pages hide #rail,
-#filters and #nearbar; #page-nav marks Today for day|film|search, Cinemas, IMAX, Trending and
+#filters and #nearbar; #page-nav marks Films for day|film|search, Cinemas, IMAX, Trending and
 Stats for their own routes, and focus moves to the h1.
   given: built bundle with ranked, new, plain, upcoming and past-only films, #/trending views
   check: dom: uv run python tests/ui/layout.py, tests/ui/features.py
@@ -983,13 +983,14 @@ scroll to 0.
 
 AC-073 [must] At 320px poster-grid badges stay inside their tiles; long film titles can
 use two lines below the badges; dark Rotten Tomatoes score text meets 4.5:1 on both card
-surfaces; Today/Cinemas/Offbeat/IMAX nav links show their visible labels with symbols at
+surfaces; Films/Cinemas/Offbeat/IMAX nav links show their visible labels with symbols at
 every width, while Trending/Stats stay symbol-only and never reveal visible text on hover
 or focus while keeping their accessible names.
   check: unit: uv run python scripts/check_contrast.py
          dom: uv run python scratch/verify_fixes.py (badge case), tests/ui/offbeat.py (nav labels/symbols)
   status: passing (2026-12-30; badge overflow 0 at 320px, dark score-rt 5.81:1,
-          four labelled nav sections + two 44px symbol links at 390px, no title or ::after text)
+          four labelled nav sections (Films/Cinemas/Offbeat/IMAX) + two 44px symbol
+          links at 390px, no title or ::after text)
 
 AC-074 [must] Closed day and cinema card bodies stay out of the DOM until opened; opening
 hydrates them once, and Back restores a previously opened card open with its body filled
@@ -1076,7 +1077,7 @@ bad source, repo URL, window, traffic counts or repo stats at export.
   status: passing (2026-12-29; icon-only footer/repo links, snapshot and absent-usage route checked)
 
 AC-081 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
-`focusable="false"`) supplies the restored symbols: the six page-nav routes (Today,
+`focusable="false"`) supplies the restored symbols: the six page-nav routes (Films,
 Cinemas, Offbeat and IMAX pair their symbol with a visible label; Trending and Stats
 stay symbol-only with accessible names), the
 stats and trending view tabs (symbol-only, named by `aria-label` with no hover title),
@@ -2998,6 +2999,24 @@ Consequences: D-065 refined; AC-073 and AC-081 updated; `components.json`, galle
 `docs/site.md` follow; `tests/ui/offbeat.py` checks four visible labels and zero visible
 text on the two symbol-only links; no token, bundle or route change.
 
+### D-067 The top-level Today section is labelled Films (2026-12-30)
+
+Context: the `#/` section lists films with screenings today and across the day rail, but
+its top-level label said Today, which reads like a date filter rather than the film
+listing. The relative Today badge on today's date heading still describes the date.
+
+Decision: label the existing `#/` page-nav route **Films** in both `pageNav` and the static
+`index.html`; keep its internal `data-nav="today"` key, `#/` route, calendar symbol and the
+Today/date badges unchanged. The visible-label pattern from D-066 and symbol-only
+Trending/Stats tabs remain.
+
+Rejected: renaming the `#/` route or internal `data-nav` key; changing the relative Today
+date badge; relabelling Trending or Stats.
+
+Consequences: AC-073 and AC-081 wording updated; `components.json`, gallery,
+`docs/site.md`, `tests/ui/offbeat.py` and `tests/ui/layout.py` follow; no token, bundle,
+CSS or route change.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -3042,6 +3061,7 @@ text on the two symbol-only links; no token, bundle or route change.
 | 38 (complete 2026-12-30) | Symbol-only controls (D-064): Accessible screenings chip is icon-only (`chip-icon`, `aria-label`/`title`); stats and trending tabs become 44px symbol-only links with `aria-label`/`title`; tests read active tab names from `aria-label`; `states.py` no-score fixture uses a film with upcoming screenings | AC-059/060/081 green via `tests/ui/offbeat.py`, `tests/ui/features.py`, `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the chip/subnav markup, `chip-icon`/`.subnav a` CSS, test queries and fixture guard; no bundle or token change |
 | 39 (complete 2026-12-30) | Symbols stay symbol-only everywhere (D-065): remove mobile nav label override, nav `::after` tooltip and `title` on symbol-only controls; phone nav shows six 44px symbols with `sr-only` names hidden; tests reject visible label text and hover titles | AC-059/060/073/081 green via `tests/ui/offbeat.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert mobile nav CSS, tooltip removal, title removal and test assertions; restore labels/tooltip rules; no bundle or token change |
 | 40 (complete 2026-12-30) | Named nav sections keep labels (D-066): Today/Cinemas/Offbeat/IMAX render symbols + visible labels; Trending/Stats stay symbol-only 44px links without tooltips; static index and JS renderer match | AC-073/081 green via `tests/ui/offbeat.py` (four labelled sections, two symbol-only links, 44px targets, 0px page overflow), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert nav markup/CSS and test assertions; restore all-symbol nav; no bundle or token change |
+| 41 (complete 2026-12-30) | Rename the `#/` top-level section label to **Films** (D-067): `pageNav` and static `index.html` show Films; internal `data-nav="today"`, route, calendar symbol and date badges unchanged | AC-073/081 green via `tests/ui/offbeat.py` (visible nav labels Films/Cinemas/Offbeat/IMAX), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the two visible labels and test/doc assertions back to Today; no token, bundle, CSS or route change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
