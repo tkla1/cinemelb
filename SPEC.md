@@ -1,7 +1,13 @@
 # Spec: cinemelb — static showtimes UI and design system
 
-Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-29
-Spec version: 11 | Supersedes: 10
+Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-30
+Spec version: 12 | Supersedes: 11
+
+How to read this file: §0–§9 and §11–§13 are normative and carry the **current** truth.
+§10 is an append-only decision log: entries keep their original rationale and dates, and a
+heading marked "— superseded by D-xxx" / "— refined by D-xxx" means its *values* no longer
+bind even though its reasoning is still history. Where the two disagree, the normative
+section wins; see D-068.
 
 This is the project's single authoritative spec for the web UI. `docs/plan-2026-11-26.md`
 is a historical feature plan (ratings/posters), not a rival spec. The skill default path
@@ -22,14 +28,18 @@ INSTRUCTION FILES: README.md (short product overview), docs/reference.md (setup,
   (3) screenshots answer appearance questions only; structure is verified by aria/DOM
   checks; (4) the spec is authoritative for UI work.
 
-ARCHITECTURE: vanilla JS IIFE — cinemelb/web/app.js (~103,000 B), one stylesheet app.css
-  (~35,000 B), one shell index.html (~4,848 B). Zero-build. Entry cinemelb/web/index.html.
-  Hash routing: #/ (today), #/day/<iso>[?cinema=<name>],
-  #/film/<key>[?time=<bucket>][&history=1], #/search/<q>[?history=1], #/cinemas, #/imax,
-  #/trending[?view=new|all], #/stats[?window=30d|all].
+ARCHITECTURE: vanilla JS IIFE — cinemelb/web/app.js (239,177 B), one stylesheet app.css
+  (74,597 B), one shell index.html (9,523 B source; the exported home is pre-rendered,
+  D-056). Sizes measured 2026-12-30; the budget table is §8. Zero-build. Entry
+  cinemelb/web/index.html.
+  Hash routing: #/ (films today), #/day/<iso>[?cinema=<name>],
+  #/film/<key>[?time=<bucket>][&history=1], #/search/<q>[?history=1], #/cinemas,
+  #/cinema/<venue>[/<iso>], #/offbeat, #/imax, #/trending[?view=new|all],
+  #/stats[?window=30d|all] — nine route names in parseRoute.
   Build: cinemelb/export.py::write_site -> dist/{index.html, assets/app.<hash>.{css,js},
-  _headers, robots.txt, data/bundle.json}. Render functions are private to the IIFE, with a
-  frozen window.CINEMELB.render namespace for the gallery.
+  _headers, robots.txt, sitemap.xml, data/bundle.json} plus the pre-rendered crawlable
+  pages /cinemas/, /cinemas/<slug>/, /films/, /films/<key>/ (D-056). Render functions are
+  private to the IIFE, with a frozen window.CINEMELB.render namespace for the gallery.
 
 CONSTRAINTS: Cloudflare Pages static (D-019: unmetered bandwidth, 200-status SPA fallback,
   `_headers` honoured), no server, no CSP header, hashed assets immutable
@@ -38,21 +48,24 @@ CONSTRAINTS: Cloudflare Pages static (D-019: unmetered bandwidth, 200-status SPA
   remote poster images (IMDb CDN / venue hosts). Browser matrix: iOS Safari 16+,
   Android Chrome, desktop Chrome/Edge, Firefox ESR. Budgets in §8.
 
-SPEC: this file (SPEC.md), version 9. It is the only UI spec.
+SPEC: this file (SPEC.md), version 12. It is the only UI spec.
 
-UI INVENTORY: 4 routes + shared chrome (header/search, day rail, filter bar, near bar,
-  footer). Components exist as functions in app.js: renderRail, renderFilters, renderNear,
-  viewBar, sortSelect, layoutToggle, filmSortSelect, startingSoon, filmCard, posterTile,
-  dayByFilmGrid, dayByCinema, cinemaCard, dayByTime, venueBlocks, venueActions, sessions
-  (session table), scoreChips, renderFilm, renderSearch, renderSuggest. One CSS file; no
-  per-component CSS; tokens now generated from tokens.json; components.json + gallery.html
-  added with this spec.
+UI INVENTORY: 9 routes + shared chrome (header/search, page nav, day rail, filter bar, near
+  bar, footer). Components exist as functions in app.js: renderRail, renderFilters,
+  renderNear, pageNav, viewBar, sortSelect, layoutToggle, filmSortSelect, startingSoon,
+  filmCard, posterTile, dayByFilmGrid, dayByCinema, cinemaCard, dayByTime, venueBlocks,
+  venueActions, sessions (session table), scoreChips, chainBadge, renderDay, renderFilm,
+  renderImax, renderSearch, renderSuggest, renderCinemas, renderCinema, renderOffbeat,
+  renderTrending, renderStats, freshnessBar, usageSection, uiIcon. One CSS file; no
+  per-component CSS; tokens generated
+  from tokens.json (47 tokens); components.json (31 components) + gallery.html.
 
 DESIGN SYSTEM: cinemelb/web/tokens.json -> generated block in app.css; components.json;
   cinemelb/web/gallery.html. See §7.
 
-VERIFY COMMANDS: `uv run python -m unittest discover -s tests` -> 165 tests, OK
-  (skipped=1), verified 2026-11-26; `node --check cinemelb/web/app.js` -> exit 0, verified;
+VERIFY COMMANDS (the current ladder is §13; dated figures re-measured 2026-12-30):
+  `uv run python -m unittest discover -s tests` -> 246 tests, OK
+  (skipped=1), 2026-12-30; `node --check cinemelb/web/app.js` -> exit 0, verified;
   `uv run python -m cinemelb export --out dist` -> bundle build + _validate();
   `uv run python scripts/release.py --dry-run` -> full release gate without push/deploy,
   verified 2026-11-26;
@@ -68,15 +81,18 @@ BROWNFIELD RISK: one global stylesheet and one global reset (`*{box-sizing}`); `
   exception and are migrated to tokens in phase 1. The theme is set by an inline head script
   before CSS (FOUC guard) and meta[theme-color] is a literal #0b0b14; app.js is one IIFE with
   no inline onclick (`.film-open` is a sibling anchor, not a summary child); load order is
-  theme script -> CSS -> body -> app.js at end. State-gap census: route changes do not move focus (main has tabindex="-1" but is never
-  focused); no aria-live for filtered result counts; combobox options are
-  <button role="option">; loading exists only as first paint; some controls are 32-38px on
-  mobile vs the 44px house rule.
+  theme script -> CSS -> body -> app.js at end. State-gap census (as found 2026-11-26; every
+  item except the loading state is now closed): route changes did not move focus -> closed by
+  AC-022; no aria-live for filtered result counts -> closed by AC-023; combobox options were
+  <button role="option"> -> now non-interactive role=option rows, AC-021; some controls were
+  32-38px on mobile vs the 44px house rule -> closed by AC-025/AC-077. Loading still exists
+  only as first paint (§6).
 ```
 
 ## 1. Problem
 
-The data layer is finished (58 cinemas, 19,057 sessions, 390 films, 128 dates) and the app
+As found on 2026-11-26: the data layer is finished (then 58 cinemas, 19,057 sessions, 390
+films, 128 dates — counts are not frozen, see §5 and AC-029) and the app
 answers every query, but its visual layer is one-off: colours, radii and spacing are
 literals inside a single stylesheet, states are inconsistent between surfaces, and an agent
 changing UI must read ~80 KB of JS and ~28 KB of CSS to guess what exists. The cost is paid
@@ -111,7 +127,7 @@ discover structure that an aria snapshot would state for free).
 |---|---|
 | Tech | Vanilla ES5-compatible IIFE, no modules, no polyfills; native HTML elements first |
 | Build | Zero-build. `cinemelb export` copies/hashes `cinemelb/web/*` only; no npm, no Tailwind CLI |
-| Deploy | Cloudflare Pages (D-019), static, root base path `./`, hash routing, SPA fallback to index.html; Direct Upload, so `dist/` stays a gitignored artifact |
+| Deploy | Cloudflare Pages (D-019), static, root base path `./`, hash routing plus pre-rendered paths (D-056), SPA fallback to index.html; Direct Upload, so `dist/` stays a gitignored artifact. Publishing is automated in GitHub Actions: daily/weekend refresh, hourly availability (D-035) and a push-to-`master` deploy (D-046); `scripts/release.py` remains the local gate (D-021) |
 | CSP | None today. Any new inline handler is a liability; prefer delegated listeners. Security design in `docs/security-design.md`; external assets require SRI (D-012) |
 | Offline | No. Bundle is fetched once; no service worker |
 | Security | Untrusted by default: scraped text and URLs. Four output contexts (terminal, HTML text/attr, URL, inline script) each have one helper in `cinemelb/sanitize.py`; `export` filters URLs at the trust boundary; the loopback server checks `Host`; `export --out` refuses unmarked directories. Invariants INV-1..INV-10 in `docs/security-design.md` |
@@ -129,10 +145,11 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 
 | Entity | Shape (fields + types) | Source | Validation | Failure mode |
 |---|---|---|---|---|
-| bundle | `{version:7, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[], availability{generated_at,rows[]}, seat_maps{layouts[],sessions{}}, seating{features[],cinemas[]}, usage{...}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors, seat-map shape/refs, seating indices and usage shape (D-054) | Export aborts — never a half-valid deploy |
+| bundle | `{version:7, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], imax[], dates[], formats[], attrs[], screens[], urls[], places[], availability{generated_at,rows[]}, seat_maps{layouts[],sessions{}}, seating{features[],cinemas[]}, usage{...}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors, seat-map shape/refs, seating indices and usage shape (D-054) | Export aborts — never a half-valid deploy |
 | usage | optional object `{source:"github", repo:str, repo_url:"https://github.com/...", fetched_at:ISO, window_days:int, traffic:{views,clones}{count,uniques,daily:[[date,count,uniques]]}, repo_stats:{stars,forks,watchers,open_issues,commits_30d,commits_14d,active_days_14d,pushed_at}}`; absent when `data/usage.json` does not exist | `scripts/usage_snapshot.py` via GitHub CLI (`gh api`) under `cli._usage_for` | `_validate` checks source, repo, repo_url prefix, positive window, non-negative traffic counts and integer repo stats | Missing or invalid snapshot file: invalid file aborts export; missing file omits `usage`, and the stats page omits its usage panel |
 | seat_maps | `layouts`: deduplicated compact maps `{rows: [[label, cells], ...]}` where `cells` uses `s r p b d w c g .` (standard, recliner, premium, daybed, DBOX, wheelchair, companion, other, gap); `sessions`: `{"<cinema_i>,<film_i>,<date_i>,<minute>,<screen_i>": [layoutIdx, status]}` keyed on the pre-shift screening fields, with `status` row-major `1 available / 0 unavailable / 2 partly / . gap` | `data/availability.json` entries from Hoyts ticket seat maps and IMAX OCAPI seat-layout + seat-availability (D-049) | cache entries validate `layout` + `seat_status`; `_validate` checks layout chars/length, key ranges and status alignment | No published map or stale cache -> no map button for that session; parse failure -> map omitted, availability counts unchanged |
 | seating | `features`: ordered `[key, label, kind]` list (`kind` in premium/seating/special/access); `cinemas`: one row per bundle cinema of ordered unique feature indices derived from published formats, attribute badges and published seat-map seat types; an unmatched cinema is `[]` | `cinemelb/seating.py::bundle_seating` from session formats/attrs and attached maps (D-050) | `valid_seating` checks row count, feature shape/labels/kinds, unique in-range indices | Cinemas with no published details render `No seating details published`; never inferred from venue name |
+| imax | curated venue records `{cinema_id, venue, chain, suburb, opened, screen_width_m, screen_height_m, seats, projection, laser, film_70mm, sound, seating, notes, confidence:official\|reported\|announced, sources[{label,url}]}`; unpublished dimensions and seat counts stay `null` | `data/imax.json` (committed) via `cinemelb/imax.py::load_imax` -> bundle key `imax` (D-036) | `cinemelb/imax.py` validates the records on load; `_validate` (run by `check_bundle.py`) requires an `imax` list and a unique non-empty `cinema_id` per row | Missing file -> empty `imax` list and `#/imax` has no cards; `null` specs render "Not published", never a guess |
 | film row | 15 fields: `[key:str, title:str, year:int\|null, rating:str, runtime:int\|null, genres:str[], poster:str, synopsis:str(<=200), trailer:str, imdb_id:str, imdb:float\|null, rt:int\|null, mc:int\|null, rt_url:str, mc_url:str]` | `store.films()` + ratings + posters | arity 15; imdb 0..10; rt/mc 0..100; imdb 0 and mc 0 normalised to null | Missing score -> null -> chip omitted; never `0` or `—` |
 | cinema row | 10 fields: `[name, chain, suburb, address, website, tags:str[], lat:float\|null, lon:float\|null, phone, booking_url]`; `tags` always carries the derived `independent` tag for non-big-brand venues and never for `CHAIN_BRANDS` (Hoyts, Village, Reading, Palace, IMAX) | `store.cinemas(active_only=True)` + `export._cinema_tags` | arity 10; lat/lon rounded 5dp; `independent` unique and authoritative for the type filter | No coords -> Maps link falls back to name+address; no address and no links -> venue meta omitted; absent tag would read as chain |
 | screening row | 10 ints: `[date_i, film_i, minute, cinema_i, format_i, attr_i, sold:0\|1, url_i(-1=none), screen_i, availability_slot(-1=none)]` | `store.screenings()` + `availability.bundle_rows` | each index in range; minute 0..1439; sold in {0,1}; url -1..len-1; availability slot -1..len-1 | Dangling index aborts export |
@@ -141,25 +158,29 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 | ratings.json | map `film key -> {imdb_id, imdb, rt, mc, rt_url, mc_url, source[], match_method, confidence, needs_review, match_version, fetched_at}` (gitignored) | `cinemelb ratings` | confidence gate; only rows with `needs_review` false and `confidence == "high"` are displayed; runtime ±5 min (or ±10 when either side is 2025+); ambiguous or runtime-mismatched rows -> `needs_review`, never exported; stale review rows rechecked once via `match_version` | Missing file -> all nulls; `--no-ratings` skips; hidden review/low row exports no scores, links or IMDb id |
 | posters.json | map `film key -> {url, source, imdb_id, matched_title, matched_year, confidence, match_method, status, fetched_at}` (gitignored) | `cinemelb posters` | exact/near-exact/year±1/ratings-id only; Palace `/poster/` treated as placeholder; resolver cover accepted only when its `imdb_id` matches the accepted high-confidence rating (stale `ratings-id` entries re-resolved); venue posters exempt | No entry or mismatched/forbidden resolver cover -> venue poster if real, else initials tile |
 | title contract | `titles.display_title()` strips programme/venue prefixes (`BFF26`, `JIFF:`, `MIFF`, `JFF`, `SFF`, `CASFFA:`, `Cult Classix:`, `Astor:`, `Palace Cinemas:`, ...) at ingestion; `film_key()` keys on the cleaned title; `Store.normalise_films()` rewrites and merges collisions, original strings kept in SQLite `aka` and shipped in the bundle `aliases` map | `cinemelb/titles.py`, `models.film_key`, `store.normalise_films`, `export.build_bundle` | `tests/test_titles.py`, `tests/test_export.py`; conservative guards: bare `Astor`/`Palace` alone untouched, bare-word strip only for `astor`/`cult classix`, `_CODE` case-sensitive so "Staff Only" survives | Regression = duplicate film rows, broken rating/cover joins, festival noise in search |
-| aliases | map `film key -> [published title, ...]` for films whose `aka` differs from the cleaned title; 79 films today | `store.films()[].aka`, normalised in `build_bundle` | `_validate`: keys are exported films, lists non-empty strings <=160 chars; title-equal aliases dropped | Missing alias -> that spelling does not match; an empty map is valid |
+| aliases | map `film key -> [published title, ...]` for films whose `aka` differs from the cleaned title (79 films when D-016 shipped; the count moves with every refresh and `check_bundle.py` reports it) | `store.films()[].aka`, normalised in `build_bundle` | `_validate`: keys are exported films, lists non-empty strings <=160 chars; title-equal aliases dropped | Missing alias -> that spelling does not match; an empty map is valid |
 | trending | map `film key -> rank 1..15`, at most fifteen entries, ranks a gapless 1..N prefix; evidence is 75% Melbourne demand (venue breadth + session density over the next 7 days, films at >=3 venues) and 25% the Flicks Melbourne top ten | `cinemelb/buzz.py::collect(..., limit=15)` in `build_bundle` | `_validate`: keys are exported films, len <=15, ranks exactly 1..N; `tests/test_buzz.py`, `tests/test_export.py` | No Flicks cache -> local demand alone; fewer than fifteen qualifying films -> shorter map |
 | new | list of film keys in Flicks' weekly "new" collection; chain release dates are a fallback only when Flicks yields no collection | `cinemelb/buzz.py::new_keys` | `_validate`: keys are exported films, no duplicates | Flicks unreachable -> chain dates within ±7 days, so most independents are untagged |
 | release_date | `films.release_date` ISO `YYYY-MM-DD` or empty; populated by Hoyts/Reading/Village/IMAX adapters where published. Not shipped in the bundle — it feeds the precomputed `new` list | adapters -> `Film.release_date` -> `Store.upsert_films` | `models._clean_date` keeps only a valid ISO date; empty on anything else; a re-scrape never erases a known date | Most independents publish none; `new` then relies on Flicks |
 | buzz.json | `{fetched_at:ISO, source:str, chart:[slug], new:[slug]}` (gitignored) | `cinemelb buzz`, and every `refresh` | 6-hour TTL; unparseable page or network error returns the stale cache, then `{chart:[],new:[]}` | No file -> local-only ranking; never a failed export |
 | derived fields | `minute + 1440` and `date - 1` for starts before 06:00 at index time; first exported day's early rows dropped; `independent` tag on each cinema row; `rowMapLayout`/`rowMapStatus` joined by pre-shift `cinema,film,date,minute,screen` key | `app.js::index`, `export._cinema_tags`, `availability.bundle_seat_maps`, `seating.bundle_seating` | `isPast`/`isTooSoon` compare absolute minutes; `cinemaKind` reads the tag; map refs validated and ignored if dangling | A 00:31 session belongs to the previous listing day, shown as `12:31am`; a missing tag falls back to "chain" rather than mislabelling a multiplex; a shifted session keeps its original map |
 
-Deploy freshness: `counts` + `generated` + last date are printed in the footer. The app
+Deploy freshness: `counts` + `generated` + last date are printed in the footer, and the
+stats page plus the footer name when the data was last updated (AC-079). The app
 checks `Content-Type` before parsing so an SPA-fallback HTML page cannot be "parsed" as
-JSON. Current `dist` reports 390 films, 58 cinemas, 19,057 screenings, 128 dates, 320
-covers, 217 IMDb-rated, 184 with a Tomatometer (D-018), 238 KB gzipped.
+JSON. The bundle's counts are **never frozen in this spec**: a build reports whatever the
+database holds that day, and `check_bundle.py --against-db` (AC-029) is the only statement
+of them. Rotten Tomatoes coverage comes from the Wikidata join (D-018), so the rated and
+covered counts move with each refresh too.
 
 Security at the data boundary: `Cinema`/`Film`/`Screening.__post_init__` strip C0/C1 control
 characters, so no adapter can put ESC/BEL into the store. `build_bundle` admits only
 `http(s)` values into `urls` and `films[].poster`, so a renderer that forgets a check cannot
-reintroduce a `javascript:` link. The bundle contract is v6: v4 added the `trending` and
-`new` badge maps (D-032), v5 appended each screening's availability slot plus
-`availability.rows` (D-037), and v6 adds compact `seat_maps` plus the derived `seating`
-feature table (D-049/D-050).
+reintroduce a `javascript:` link. The bundle contract is **v7**, and `export._validate`
+refuses any other version: v3 added the `aliases` map (D-016), v4 the `trending` and
+`new` badge maps (D-032), v5 each screening's availability slot plus
+`availability.rows` (D-037), v6 compact `seat_maps` plus the derived `seating`
+feature table (D-049/D-050), and v7 the optional GitHub `usage` snapshot (D-060).
 
 ## 6. UI inventory and required states
 
@@ -199,11 +220,13 @@ Themes: `dark` (default) and `light`, both first-class; no auto beyond initial d
 - **Generator:** `uv run python scripts/build_tokens.py` writes a marker block
   (`/* tokens:begin */ … /* tokens:end */`) at the top of `cinemelb/web/app.css`.
   No second stylesheet: one request, no `export.py` change, hashing covers the result.
-- **Semantic layer:** phase 1 emits the existing names (`--bg`, `--panel`, `--card`,
-  `--line`, `--text`, `--text-2`, `--text-3`, `--accent`, `--radius`, ...) plus
-  `--score-imdb`, `--score-rt`, `--score-mc`, `--focus-ring`; later phases add
-  `--surface-0/1/2`, `--text-strong/muted/faint`, `--border`, `--space-*`, `--radius-1..3`
-  as aliases while components migrate. No component selector is renamed.
+- **Semantic layer:** the generated block emits the existing names (`--bg`, `--panel`,
+  `--card`, `--line`, `--text`, `--text-2`, `--text-3`, `--accent`, `--radius`, ...) plus
+  `--score-imdb`, `--score-rt`, `--score-mc`, `--focus-ring`, and the Offbeat
+  `--curtain-deep`/`--cine-*` venue tones (D-061): **47 tokens today** (AC-002). The
+  `--surface-0/1/2` / `--text-strong|muted|faint` / `--space-*` alias layer sketched in
+  D-008 was never emitted — the legacy names are still the semantic layer, so no component
+  selector has been renamed and D-008's deletion rule has nothing queued.
 - **Manifest:** `components.json` (schema v1, `components.schema.json`), gallery at
   `cinemelb/web/gallery.html` (dev-only, never exported). Render access:
   `window.CINEMELB.render.<fn>` added at the end of the IIFE (~200 B shipped).
@@ -252,25 +275,37 @@ Component set (all real, all in `app.js` today):
 | `stats-row` | stable | `statRow` | name, count and a proportional bar; optional link |
 | `offbeat-page` | stable | `renderOffbeat`, `oldFilmPicks` | independent-cinema guide: red-curtain hero, one tone-graded venue card per independent cinema with a seven-day programme, old-soul picks with year or `Retro` badge |
 | `freshness-bar` | stable | `freshnessBar`, `stampHtml` | session + availability timestamps in Melbourne time with a leading clock symbol; absence states named |
-| `usage-panel` | stable | `usagePanel`, `usageMetric` | GitHub repository traffic/star/commit metrics (symbol-led labels) with snapshot time and an accessible icon-only repo link; omitted without a snapshot |
+| `usage-panel` | stable | `usageSection`, `usageMetric` | GitHub repository traffic/star/commit metrics (symbol-led labels) with snapshot time and an accessible icon-only repo link; omitted without a snapshot |
 
 ## 8. Performance budget
 
-Measured 2026-12-29 from `dist/` and `cinemelb/web/` (gzip level 9; Cloudflare serves
-brotli, not measured — no brotli module installed and none to be added):
+Caps are enforced by `uv run python scripts/check_budget.py dist` (`CAPS_KB = {bundle: 500,
+js: 120, css: 16, html: 8}`). `app.js`/`app.css` below are measured 2026-12-30 from
+`cinemelb/web/` (gzip level 9 — `export` copies these bytes verbatim under a hashed name);
+`data/bundle.json` and the pre-rendered `index.html` are the last recorded build
+(2026-12-29, D-063), because `dist/` is a gitignored artifact. Gzip figures use
+`check_budget.py`'s convention (gzip level 9, KB = bytes / 1024). Cloudflare serves brotli,
+not measured — no brotli module installed and none to be added. Re-measure after an export
+and bring this table, AC-028 and §13 to the same figures in one edit.
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v6 build) | 1,671,471 | 194.2 KB | 500 KB | 61% |
-| `app.js` | 204,583 | 63.6 KB | 120 KB | 47% |
-| `app.css` (with generated tokens) | 54,821 | 11.5 KB | 16 KB | 28% |
-| `index.html` (pre-rendered home) | 17,274 | 4.9 KB | 8 KB | 39% |
+| `data/bundle.json` (v7 build, 2026-12-29) | — | 214.0 KB | 500 KB | 57% |
+| `app.js` | 239,177 | 72.0 KB | 120 KB | 40% |
+| `app.css` (with generated tokens) | 74,597 | 14.5 KB | 16 KB | 9% |
+| `index.html` (pre-rendered home, 2026-12-29) | — | 5.8 KB | 8 KB | 27% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 120 KB gz, CSS <= 16 KB gz, HTML <= 8 KB gz, bundle <= 500 KB gz
-  (D-055: JS/CSS/HTML raised from 100/12/6 KB; D-049: bundle raised from 260 KB so
-  compact seat maps fit while leaving room; re-measure after export and keep the figures
-  above in sync).- Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
+Earlier measurement kept for comparison: the pre-merge 2026-12-29 build was 1,671,471 B raw
+/ 194.2 KB gz for `data/bundle.json` and 17,274 B raw / 4.9 KB gz for the pre-rendered
+`index.html`; the post-merge figures in the table are D-063's. Raw sizes are omitted above
+rather than paired with gzip figures from a different build.
+
+- JS <= 120 KB gz, CSS <= 16 KB gz, HTML <= 8 KB gz, bundle <= 500 KB gz. These are the
+  only live caps: D-055 raised JS/CSS/HTML from 100/12/6 KB (superseding the 26/28/30/100 KB
+  JS ladder in D-024/D-027/D-031), and D-049 raised the bundle from 260 KB so compact seat
+  maps fit while leaving room. CSS has the least headroom, so it is the binding constraint.
+- Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
   counted in first load. Adding a poster to a card must not add a request per tile beyond
   the image itself.
 - LCP <= 2.5s on a mid-range Android over 4G, CLS <= 0.1 (poster `aspect-ratio: 2/3`
@@ -289,7 +324,7 @@ regeneration from tokens.json.
 AC-002 [must] Every var(--x) referenced in app.css is defined by the generated block, and
 every generated token is referenced by at least one rule or manifest entry.
   check: tokens: uv run python scripts/check_tokens.py --coverage
-  status: passing (25 tokens)
+  status: passing (47 tokens defined and referenced, 2026-12-30)
 
 AC-003 [must] No colour literal (hex, rgb(), hsl()) appears in app.css outside the
 generated block; the one inline SVG data-URI stroke is allowlisted by name.
@@ -299,32 +334,40 @@ generated block; the one inline SVG data-URI stroke is allowlisted by name.
 AC-004 [must] Body text meets 4.5:1 and large text/UI borders 3:1 in both themes, computed
 from tokens.json.
   check: tokens: uv run python scripts/check_contrast.py
-  status: text pairs passing (4.5:1); border contrast deferred to D-010
+  status: text pairs passing (4.5:1, 2026-12-30); 4 border warnings remain, still
+          deliberately deferred by D-010
 
 AC-005 [must] No new runtime dependency or third-party request; the only outbound call is
 Nominatim, on an explicit typed address.
   given: #/ with no place set
-  check: dom: uv run python tests/ui/network.py::no-third-party
-  status: planned(phase-1)
+  check: static: uv run python scripts/security_gate.py (JS sinks + invariants) and review
+         of every new request against §3/§4
+  status: held, but unmeasured — the planned `tests/ui/network.py` harness was never
+          built, so no automated check counts runtime requests. Treat a new host as a
+          decision entry (§8) rather than a test failure.
 
 AC-006 [must] Every components.json id resolves to an existing window.CINEMELB.render
 function and a live gallery example; missing ids fail the check.
   check: manifest: uv run python scripts/check_manifest.py
-  status: passing (31 components)
+  status: passing (31 components, 2026-12-30)
 
 AC-007 [must] Every token named in components.json exists in the generated block.
   check: manifest: uv run python scripts/check_manifest.py --tokens
-  status: passing (25 tokens)
+  status: passing (47 tokens, 2026-12-30)
 
 AC-008 [must] The gallery renders components by calling the app's render functions, and
 each manifest state has an aria snapshot.
   given: cinemelb/web/gallery.html#film-card
-  check: aria: uv run python tests/ui/aria.py --gallery film-card
-  status: partial — gallery renders 13 components through the real renderers; aria
-          snapshots are the next harness step (open question 3)
+  check: manifest: uv run python scripts/check_manifest.py (render + gallery agreement);
+         aria: aria snapshots of `main` are taken by `uv run python tests/ui/layout.py`
+  status: partial — the gallery renders through the real renderers and the manifest check
+          is green for all 31 components, but per-state gallery aria snapshots were never
+          built: the planned `tests/ui/aria.py` was replaced by the route-level aria
+          snapshots in `tests/ui/layout.py` (D-011). This is the one open harness gap.
 
 AC-009 [must] Every shipped bundle has film rows of 15, cinema rows of 10, screening rows
-of 9; all indices in range; counts equal array lengths; version == 2.
+of 10 (D-037 appended the availability slot); all indices in range; counts equal array
+lengths; version == 7 (`export._validate` raises on any other version, §5).
   given: dist/data/bundle.json
   check: bundle: uv run python scripts/check_bundle.py dist/data/bundle.json
   status: passing
@@ -445,7 +488,9 @@ spinner.
 AC-028 [must] Budgets hold: bundle <= 500 KB gz (D-049), JS <= 120 KB gz, CSS <= 16 KB gz,
 HTML <= 8 KB gz (D-055).
   check: budget: uv run python scripts/check_budget.py dist
-  status: passing (bundle 215.2 KB, js 62.4 KB, css 11.4 KB, html 1.9 KB gz, 2026-12-28)
+  status: passing — bundle 214.0 KB and html 5.8 KB gz from the last recorded build
+          (2026-12-29); js 72.0 KB and css 14.5 KB gz measured from source 2026-12-30.
+          See §8 for provenance; CSS is the binding cap.
 
 AC-029 [must] A fresh export from the current database reports the same counts as the
 Store, whatever they are on the day: the bundle is the current database, not a frozen
@@ -735,8 +780,6 @@ hourly workflow reuses the cached scrape state and deploys only when the canonic
   check: dom: uv run python tests/ui/features.py  (availability cases)
          unit: uv run python -m unittest tests.test_features
   status: passing (2026-12-28; format-prefixed wording and IMAX accessible-only clarity verified; 5 accessible-only sessions = 4 Hoyts + 1 IMAX Dune 27 Dec 12:10; 1,881 entries; day/film badge counts time-dependent)
-```
-```
 
 AC-055 [must] Default title search — both the header suggestion popup and
 `#/search/<q>` — returns only films with at least one upcoming screening. A film whose
@@ -1092,9 +1135,19 @@ request.
   check: dom: uv run python tests/ui/offbeat.py
          layout: uv run python tests/ui/layout.py
   status: passing (2026-12-30; 6 nav icons with labels on four named sections and symbol-only Trending/Stats, symbol-only wheelchair chip and stats/trending tabs with accessible names, 0px overflow at 320/390/1280)
-
+```
 
 ## 10. Decision log
+
+Append-only and in date order: an entry is never rewritten to match a later change. A
+heading carrying "— superseded by D-xxx" or "— refined by D-xxx" keeps its context,
+rejected options and revisit conditions as history, but its stated values (budgets, copy,
+markup, thresholds) have been replaced — read the normative sections for the current rule.
+Unmarked entries are active. Current budget caps live in §8; the current bundle contract in
+§5; current UI state in §6/§7; current status of each AC in §9. The chains that run through
+several entries are: budgets D-024 → D-027 → D-031 → D-049 (bundle) → D-055 (JS/CSS/HTML);
+chain marks D-026 → D-030 → D-034; travel D-023 → D-025 → D-029; nav symbols and labels
+D-054 → D-057 → D-058 → D-063 → D-064 → D-065 → D-066 → D-067.
 
 ### D-001 Design library: tokens-first CSS + native HTML (2026-11-26)
 
@@ -1245,13 +1298,16 @@ Rejected: component work first (would hardcode values again); a second styleshee
 (violates D-002); Storybook (D-001).
 Revisit when: the gallery needs interactive state fixtures beyond the real render output.
 
-### D-010 Border contrast deferred (2026-11-26)
+### D-010 Border contrast deferred (2026-11-26) — still active; borders remain warnings
 
 Context: `--line`/`--line-2` are 1.3–1.6:1 against the page background. Raising them to
 3:1 would change the quiet 1px card language across every surface, and controls remain
 identifiable through their fill, text and focus ring.
 Decision: gate text and accent contrast at 4.5:1 now; report border ratios as warnings in
 `check_contrast.py` and revisit in phase 3 with a measured, component-scoped change.
+Status 2026-12-30: phase 3 shipped without raising the borders, so the deferral stands and
+`check_contrast.py` still reports 4 border warnings (AC-004). Reopening it is a design
+choice, not an outstanding task.
 Rejected: a global border lightening in phase 1 (visual rewrite with no component
 isolation); dropping the check entirely (loses the measurement).
 Revisit when: phase 3 touches `view-bar`/`filter-bar`/`near-bar` controls.
@@ -1433,15 +1489,19 @@ Rejected:
   PythonAnywhere is whitelist-only outbound with no custom domain on free.
 Consequences (all load-bearing for later work):
 - The deploy is a **Direct Upload**, not a git build, so `dist/` stays a gitignored build
-  artifact and the release command is a manual T5 step (§9 verification ladder).
+  artifact and the release command is a T5 step (§13 verification ladder). It was a manual
+  step until D-035/D-046 moved Direct Upload into GitHub Actions; `dist/` is still never
+  committed.
 - `_headers` and the SPA fallback are Cloudflare semantics. **Moving hosts reopens this
   decision**: `_headers` has no equivalent on GitHub Pages, and the fallback's 200-not-404
   behaviour is what `app.js` tolerates.
 - The 200-with-HTML behaviour for a *missing* file is a real gotcha — a renamed or absent
   `data/bundle.json` returns the shell, not a 404 — so the loader checks `Content-Type`
   before `JSON.parse` (`app.js:585`), and `_headers` pins the bundle's type explicitly.
-- Refresh is still local (`cinemelb refresh` → `export` → `wrangler`); the free tier imposes no
-  schedule, so the cron/automation question is deliberately still open.
+- Refresh was local (`cinemelb refresh` → `export` → `wrangler`) and the free tier imposes no
+  schedule, so the cron/automation question was left open here. **Resolved by D-035**
+  (daily refresh + hourly availability workflows) and **D-046** (push-to-`master` deploy),
+  both still Direct Upload with a pinned Wrangler, so none of the properties above change.
 Revisit if: bandwidth stops being unmetered, the app grows a server need (then Workers/D1 or a
 Python host re-enters), GitHub Pages gains header control, or a git-build CI deploy is wanted
 (then the 500-builds/month accounting becomes relevant).
@@ -1451,7 +1511,7 @@ Verification: the choice was smoke-tested before adoption with a 4-file throwawa
 `/assets/missing.js` returned `200 text/html` — the gotcha above, found for real rather than
 assumed. The probe project still exists and is unreferenced (`STATE.md`).
 
-### D-020 Film-page continuity: time scope, session table, icon actions, cinema sort (2026-11-26)
+### D-020 Film-page continuity: time scope, session table, icon actions, cinema sort (2026-11-26) — cinema sort superseded by D-051; eager venue rendering by D-040
 
 Context: the day page's "Late night" section showed a film's late sessions, but opening the
 film page dropped that range and listed every session. The session display was a pile of
@@ -1528,7 +1588,7 @@ tab stops); a separate ticket column (two tab stops per session).
 Revisit if: the glyph tests poorly with real users, or the session table gains a separate
 price/ticket column.
 
-### D-023 Day view starts with what is catchable now (2026-11-26)
+### D-023 Day view starts with what is catchable now (2026-11-26) — single drive estimate superseded by D-025; the module became a collapsible disclosure in D-054
 
 Context: a day holds ~1,900 sessions and ~100 film cards. On a phone the time pills were
 hidden below 640px, so the first screen showed titles and scores but not when or where the
@@ -1575,7 +1635,7 @@ Consequences: the module respects filters and sold-out data and duplicates at mo
 films from the list by design. Auto-location adds no network request; it only reads a
 permission the user already granted.
 
-### D-024 JS budget raised to 28 KB gz for the day-view decision layer (2026-11-26)
+### D-024 JS budget raised to 28 KB gz for the day-view decision layer (2026-11-26) — cap superseded by D-027/D-031/D-055; its 260 KB bundle cap by D-049
 
 Context: D-023 added the Starting soon module, the venue/time-card logic and the
 granted-permission locator. A fresh export measured `app.js` at 103,291 raw / 27.0 KB gz,
@@ -1700,7 +1760,7 @@ Revisit if: a chain supplies an official SVG under terms that allow self-hosting
 second index dimension (suburb, region) is asked for; then the grouping key becomes a prop
 rather than a constant.
 
-### D-027 JS budget raised to 30 KB gz for the venue index (2026-12-05) — cap superseded by D-031
+### D-027 JS budget raised to 30 KB gz for the venue index (2026-12-05) — cap superseded by D-031/D-055; its 260 KB bundle cap by D-049
 
 Context: D-026 shipped the index and the chain marks on top of the day view at 27.4 KB gz.
 A fresh export measures `app.js` at 113,424 raw / 29.8 KB gz: 0.9 KB over the 28 KB cap
@@ -1865,7 +1925,7 @@ Revisit if: IMAX Melbourne, Metro or United publish a vector wordmark we can inl
 chain objects to the inlining; then that chain's entry changes or is removed and its group
 heading returns to text.
 
-### D-031 JS budget raised to 100 KB gz for inlined wordmarks (2026-12-05)
+### D-031 JS budget raised to 100 KB gz for inlined wordmarks (2026-12-05) — cap superseded by D-055 (JS 120 KB); its 260 KB bundle cap by D-049
 
 Context: D-030 inlined real wordmarks, taking `app.js` from 29.9 KB gz to 42.4 KB gz. That is
 12.4 KB over D-027's 30 KB cap, and the assets are not compressible by rewriting code: the
@@ -2645,7 +2705,7 @@ step order; `docs/reference.md` and `docs/security-design.md` are updated. No bu
 schema, token, secret or cache-key change.
 
 
-### D-054 Collapsible Starting soon and compact phone chrome (2026-12-29)
+### D-054 Collapsible Starting soon and compact phone chrome (2026-12-29) — its Trending/Stats icon-link treatment superseded by D-063..D-067 (no `title`, no visible text)
 
 Context: at 390px the default day screen spent 302px on header, nav, day rail, filter
 row and near bar before the heading, and the always-open Starting soon module took
@@ -2733,7 +2793,7 @@ and marker blocks, restore relative asset/data URLs and `index.html`'s original 
 spinner, drop `pathRoute()` and generated `sitemap.xml`/extra pages, and remove the
 SEO checks and docs.
 
-### D-057 Round-1 dogfood fixes: navigation, freshness, overflow and contrast (2026-12-29)
+### D-057 Round-1 dogfood fixes: navigation, freshness, overflow and contrast (2026-12-29) — its nav tooltip/`aria-label` treatment superseded by D-065/D-066
 
 Context: parallel mobile and desktop dogfooding found that hash navigation kept the
 previous scroll offset (new routes opened mid-page and Back lost list position), the
@@ -2764,7 +2824,7 @@ handler, `refreshSoon`, empty-search route return, filter scroll reset, mobile t
 badge / target overrides, nav tooltip rules, and restore the old RT token and contrast
 matrix.
 
-### D-058 Round-2 dogfood fixes: lazy card bodies, retained focus and touch details (2026-12-29)
+### D-058 Round-2 dogfood fixes: lazy card bodies, retained focus and touch details (2026-12-29) — its "mobile nav links drop icons for text labels" rule superseded by D-065/D-066
 
 Context: a second parallel mobile/desktop dogfood pass confirmed the round-1 scroll,
 skip-link, freshness and 44px nav fixes, and found a second set: closed card bodies
@@ -2909,7 +2969,7 @@ the index wording on the page (the page says `Nothing showing today` once).
 Consequences: AC-049 and AC-065 updated; no bundle/export change; `tests/ui/search.py`
 covers a nothing-today venue at 390px and its index card.
 
-### D-063 Shared inline symbol set and denser surfaces (2026-12-29)
+### D-063 Shared inline symbol set and denser surfaces (2026-12-29) — symbol/label split refined by D-064..D-067; the symbol set itself is current
 
 Context: stats and trending had lost their symbols, the GitHub credit was a long
 text link, Accessible screenings had no wheelchair mark, and cards/filters/panels
@@ -2936,7 +2996,7 @@ merging master the budgets hold at CSS 14.5 KB gz (D-055 cap 16 KB), JS 71.7 KB 
 (cap 120 KB) and HTML 5.8 KB gz (cap 8 KB); the merged bundle is 214.0 KB gz after
 availability refresh.
 
-### D-064 Symbol-only controls for Accessible screenings, stats and trending (2026-12-30)
+### D-064 Symbol-only controls for Accessible screenings, stats and trending (2026-12-30) — the `title` attribute it added was removed by D-065
 
 Context: after D-063, the wheelchair chip still paired its symbol with
 `Accessible screenings`, and stats/trending tabs paired symbols with visible labels;
@@ -2956,7 +3016,7 @@ shrinking the controls below 44px.
 Consequences: AC-059, AC-060 and AC-081 updated; `components.json`, gallery notes,
 `docs/site.md` and `tests/ui/{offbeat,features}.py` follow; no new tokens.
 
-### D-065 No visible text on symbol-only controls at any width or hover (2026-12-30)
+### D-065 No visible text on symbol-only controls at any width or hover (2026-12-30) — "all six nav links symbol-only" superseded by D-066; the no-visible-text rule still holds for Trending/Stats and the chip
 
 Context: on narrow screens the phone-width nav rule hid the icons and revealed the
 `sr-only` labels as words, and the pointer-layout tooltip (`::after` plus `title`)
@@ -2978,7 +3038,7 @@ Consequences: D-064 refined; AC-059, AC-060, AC-073 and AC-081 updated; CSS tool
 rules and mobile label override removed; `components.json`, gallery notes,
 `docs/site.md` and `tests/ui/offbeat.py` follow; no token, bundle or route change.
 
-### D-066 Named nav sections keep visible labels; only Trending and Stats stay symbol-only (2026-12-30)
+### D-066 Named nav sections keep visible labels; only Trending and Stats stay symbol-only (2026-12-30) — the "Today" label was renamed "Films" by D-067
 
 Context: D-065 removed the phone label override from every top-nav link to stop the
 Stats/Trending labels showing on small screens. That also removed the visible names
@@ -3017,6 +3077,50 @@ Consequences: AC-073 and AC-081 wording updated; `components.json`, gallery,
 `docs/site.md`, `tests/ui/offbeat.py` and `tests/ui/layout.py` follow; no token, bundle,
 CSS or route change.
 
+### D-068 One cohesive spec: normative sections win, the log keeps the history (2026-12-30)
+
+Context: 67 append-only decisions, 81 acceptance criteria and eleven spec versions had left
+the file self-contradicting in ways a reader could not resolve: §0 still described the
+2026-11-26 app (version 9, ~103 KB of JS, four routes, an unresolved state-gap census),
+§5 called the bundle v6 while `export._validate` requires v7, AC-009 asserted
+`version == 2` with nine-field screening rows, §8's budget note carried the superseded
+260/100/12/6 KB caps next to the live 500/120/16/8 ones, token and component counts were
+quoted as 25/23 against the real 47/31, a stray pair of code fences in §9 left two thirds of
+the file inside an unterminated code block, resolved items were still listed as open
+questions, and the phase plan marked a shipped phase pending.
+
+Decision: no decision is renumbered, merged or deleted, and no AC is added, removed or
+weakened; the only AC text edits correct facts in place (AC-005 check harness, AC-008
+harness gap, AC-009 bundle v7 and 10-field screening rows). Instead:
+- §0–§9 and §11–§13 are declared normative and carry the current values; §10 keeps its
+  rationale as history. The reading rule is stated under the title and at the head of §10.
+- Superseded entries are marked in their headings with "— superseded by D-xxx" or
+  "— refined by D-xxx"; the five chains (budgets, chain marks, travel, nav symbols,
+  film-page sort) are named at the head of §10 so a reader can follow one thread.
+- Facts that drift (counts, sizes, test and component totals) are either dated at the point
+  of measurement or replaced by a pointer to the check that produces them, rather than
+  restated as if frozen. Bundle counts in particular are no longer quoted in §5.
+- Resolved open questions keep their row with the resolving decision named; only genuinely
+  open ones (posters licensing, CSP, LICENSE) remain unresolved.
+- Harnesses that were planned but never built (`tests/ui/aria.py`, `tests/ui/network.py`,
+  `tests/ui/visual.py`) are recorded as not built, with what actually covers them, instead
+  of staying "planned" against completed phases.
+
+Rejected: rewriting §10 into a deduplicated narrative (destroys the rationale and the dates
+that code, tests and docs cite); renumbering decisions or phases so the sequence reads
+cleanly (D/AC ids are referenced from `app.js`, `ratings.py`, `tests/ui/*.py`, `scripts/*.py`
+and `docs/*`); deleting resolved open questions and superseded entries (the revisit
+conditions and rejected options are the reason the log exists); re-measuring the bundle here
+(`dist/` is a gitignored artifact, so §8 names its provenance instead).
+
+Consequences: SPEC.md only — no code, test, script, token, bundle or data change, and every
+pre-existing D-001..D-067 and AC-001..AC-081 id is still present. Verification: id inventory
+compared before and after, fence/heading/table structure checked, and `check_tokens.py
+--coverage` (47), `check_manifest.py` (31 components / 47 tokens) and `check_contrast.py`
+(text pass, 4 border warnings) re-run to source the numbers quoted above.
+Revisit when: the next change that touches budgets, counts or route inventory — update the
+normative section and add the decision, rather than appending a contradicting fact.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -3040,12 +3144,13 @@ CSS or route change.
 | 17 (complete 2026-12-05) | Real chain wordmarks (D-030, D-031): Village, Hoyts, Reading and ACMI inlined as SVG path data in `CHAIN_LOGOS`, Palace's white-on-alpha PNG used as a CSS mask (`CHAIN_MASKS`), all drawn in `currentColor` at heading size, per-row badges dropped, invented `--brand-*` tokens deleted, `chainBadge` falls back to the chain name; JS cap to 100 KB | AC-050 green via `tests/ui/layout.py` (5 wordmarks, theme ink, no logo request); gallery shows mark + fallback; manifest 22 components / 25 tokens; budgets hold at 42.4/100 KB gz | Revert `CHAIN_LOGOS`/`CHAIN_MASKS` and the `chainBadge` body; D-030's token deletion and D-031's cap stay with the revert note |
 | 18 (complete 2026-12-05) | Palace's mask cropped to its ink (D-034): 460x84 canvas → 459x62 at aspect 7.403, `.chain-badge.is-mask` width 82 → 111 px, so the serif caps draw at the same 15 px as the four vector wordmarks; `tests/ui/layout.py` now measures the drawn box (baseline height + Palace aspect), not just width | AC-050 green via `tests/ui/layout.py` (15px baseline for all five, Palace 111x15 at 7.4, both widths); manifest 23 components / 25 tokens; budgets hold at 48.3/100 KB gz | Restore the uncropped base64 in `CHAIN_MASKS` and `width: 82px`; D-034's test clause would then fail, which is the intended guard |
 | 18 (complete 2026-12-05) | Popularity badges (D-032): `cinemelb/buzz.py` blends Flicks' Melbourne 10 with seven-day local demand into `trending`, and takes `new` from Flicks' new-week collection (chain dates only as a fallback when the page yields none); `release_date` persists through four adapters; bundle v4; `Trending #N` / `New` pills on day card, poster tile and film hero; `cinemelb buzz` and a redefined `cinemelb trending`; gallery + manifest entry | AC-051 green via `tests/ui/layout.py` (popularity-badges case); `tests/test_buzz.py` 17 tests; bundle v4 validates; budgets hold at 205.3/260 KB gz, 42.7/100, 8.7/12 | Revert `buzz.py`, the two bundle keys, the badge renderer and CSS, and the `release_date` column (the migration can stay — it is additive); `cinemelb trending` returns to `film_leaderboard` |
+| 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 | 20 (complete 2026-12-26) | Upcoming-only search + opt-in history (D-038): default search excludes past-only films, `?history=1` includes them, film page renders static past screenings | AC-055,056 green via `tests/ui/search_history.py`; `search.py`/`alias.py` stay green | Revert `searchMatches`' third argument, `route.history`, the search toggle and the past-screening block; no data or bundle change |
 | 21 (complete 2026-12-27) | Dogfood fixes (D-039–D-041): venue-scoped day route + cinema showtimes links, route-owned header search, IMAX CTA delegation, lazy film-schedule groups with sibling film link, bounded numeral search fallback, near-error place/Clear invariant, not-found title/h1 focus | AC-019,022,025,030,039,042,043,044,047,049,053,057,058 green via `layout.py`, `film.py`, `search.py`, `search_history.py`, `states.py`, `features.py`; all unit/static checks pass; budgets hold | Revert `renderRail`/`parseRoute` cinema query, `syncSearchInput`, `#main` click delegate, lazy film schedule/sibling card changes, numeral fallback, near status helper and not-found early returns; no data or bundle change |
 | 22 (complete 2026-12-27) | Trending and stats routes (D-042): `#/trending` ranked/new/all-upcoming film cards, `#/stats` windowed session metrics and top lists, shared page nav below the header, hidden day chrome on both | AC-006,022,024,059,060 green via `layout.py`, `features.py`; manifest 27 components, tokens/contrast/static checks, export/budget/bundle gates and existing UI/unit suites pass | Revert D-042/AC-059/AC-060/phase 22, `app.js` parseRoute/render/syncNav/trending/stats helpers and exports, new CSS and `.rail[hidden]`, `index.html` page-nav/removed top-meta links, gallery sections/script, manifest entries and test additions; no data, bundle, schema, `buzz.py` or deployment change |
 | 23 (complete 2026-12-27) | Genre filter + expanded trending + availability cue (D-032, D-037, D-043): `#/trending` ranks up to 15 with pills top five; bundle trending `limit=15`; collapsed day-card availability names earliest scarce venue/time; genre select in filter bar | AC-051, AC-054, AC-059, AC-061 green via `tests/ui/layout.py`, `features.py`, `test_buzz.py`, `test_export.py`; bundle validates v5 ranks 1..15; budgets hold; full unit suite (210 tests, 1 skipped) and all 7 UI suites pass | Revert export trending limit/validator, `renderTrending`/`filmBadges` rank cap, `filmCard` venue cue and `genre` filter state/select/handler/tests; docs and gallery revert with them; no data/schema or deployment change |
 | 24 (complete 2026-12-27) | Metadata confidence and poster consistency (D-044): recent runtime tolerance; chosen-candidate runtime-mismatch review; stale review-row recheck; hidden-row export suppression; poster/rating IMDb-id consistency with venue exemption; cache repair and tests | AC-062 green via `tests.test_ratings`, `tests.test_posters`, `tests.test_export`, full unit suite (218 tests, 1 skipped), all 7 UI suites and metadata audit; bundle audit confirms corrected Minotaur/Hexed/Behemoth and no hidden scores or resolver posters | Revert `ratings.py`, `export.py`, `posters.py`, `cli.py`, the three metadata test modules and docs; restore `scratch/backups/metadata-fix-2026-12-27/` caches; no DB or bundle schema change |
-| 25 (pending 2026-12-27) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
+| 25 (complete 2026-12-28) | Small features (D-045): cinema search results; IMAX flagship venue leads under IMAX filter; IMAX Premium seat remaining counts in availability badges | AC-054, AC-063, AC-064 green via `tests/ui/search.py`, `tests/ui/features.py`, `tests/test_features.py`; full checks pass | Revert `searchCinemaMatches`, `imaxLeadCinema`/`leadFirst`, `parse_imax_premium_remaining` and optional third availability row, `premiumSeatsText`, tests/docs/SPEC; no schema or deployment change |
 | 26 (complete 2026-12-28) | Cinema suggestions and venue page (D-047): top-bar cinema options, `#/cinema/<venue>[/<iso>]` venue page, rail day switching, venue-page links from index/search | AC-065 green via `tests/ui/search.py` (cinema suggestion, venue page, rail day switch) and `tests/ui/layout.py`; full checks pass | Revert `renderCinema`/`openCinema` route, `.sug-cinema`, gallery section/script and manifest entry, CSS block and AC-063/065 wording; restore `cinemaRow` href to `#/day/<today ISO>?cinema=`; no bundle/data change |
 | 27 (complete 2026-12-28) | Linked cinema names everywhere (D-048): `venueLinkHtml` on day cards, expanded venues, day-by-cinema headings, scoped banner, film page, stats, Starting soon and IMAX guide; `safeHref` cinema hashes | AC-066 green via `tests/ui/search.py` and `tests/ui/layout.py`; full checks pass | Revert `venueLinkHtml` call sites and `.venue-name-link` CSS; no bundle, data or route change |
 | 28 (complete 2026-12-28) | Seating catalogue (D-050): `cinemelb/seating.py` derives 15 features from formats, badges and map types; bundle v6 `seating`; chips on cinema index, venue hero and day cinema cards; honest unknown fallback | AC-067 green via `tests/test_seating.py` (4 tests) and `tests/ui/features.py` (seating cases); full checks pass | Revert `seating.py`, export `seating`, chips helpers/CSS/tests/docs; no adapter or DB change |
@@ -3062,12 +3167,19 @@ CSS or route change.
 | 39 (complete 2026-12-30) | Symbols stay symbol-only everywhere (D-065): remove mobile nav label override, nav `::after` tooltip and `title` on symbol-only controls; phone nav shows six 44px symbols with `sr-only` names hidden; tests reject visible label text and hover titles | AC-059/060/073/081 green via `tests/ui/offbeat.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert mobile nav CSS, tooltip removal, title removal and test assertions; restore labels/tooltip rules; no bundle or token change |
 | 40 (complete 2026-12-30) | Named nav sections keep labels (D-066): Today/Cinemas/Offbeat/IMAX render symbols + visible labels; Trending/Stats stay symbol-only 44px links without tooltips; static index and JS renderer match | AC-073/081 green via `tests/ui/offbeat.py` (four labelled sections, two symbol-only links, 44px targets, 0px page overflow), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert nav markup/CSS and test assertions; restore all-symbol nav; no bundle or token change |
 | 41 (complete 2026-12-30) | Rename the `#/` top-level section label to **Films** (D-067): `pageNav` and static `index.html` show Films; internal `data-nav="today"`, route, calendar symbol and date badges unchanged | AC-073/081 green via `tests/ui/offbeat.py` (visible nav labels Films/Cinemas/Offbeat/IMAX), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the two visible labels and test/doc assertions back to Today; no token, bundle, CSS or route change |
-| 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.
 
-### `components.json` v1 example
+State 2026-12-30: phases 1–41 are all complete; no phase is open, and the next one is
+appended together with its decision. Each row records the checks and budget figures **as
+measured in that phase**, so the older numbers (260/100/12/6 KB caps, 22–27 components,
+25 tokens) are history, not current values — §8, §9 and §13 carry those. Two numbering
+quirks are kept as logged so earlier references still resolve: phase 18 was used twice
+(D-034 Palace crop and D-032 popularity badges), and phase 19 (D-033) was appended after
+phase 41; it is listed in numeric order here but keeps its number and date.
+
+### `components.json` v1 example (excerpt; the live manifest is `components.json`)
 
 ```json
 {
@@ -3181,22 +3293,27 @@ names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end
 }
 ```
 
-Remaining ids in §7 are added to the same file in phase 1 as `status: planned` with their
-current `render` paths, so the manifest never lags the code.
+The block above is an illustrative excerpt of six entries; `components.json` itself is the
+manifest and now carries 31 components, all with real `render` paths, so none is left as
+`status: planned`. `check_manifest.py` fails whenever the manifest lags the code.
 
 ## 12. Open questions
 
+Open today: **5** (poster hotlinking), **6** (CSP) and **8** (LICENSE). Every other row was
+closed by a later decision and is kept, with that decision named, so the question is not
+asked again.
+
 | # | Question | Owner | Blocks |
 |---|---|---|---|
-| 1 | Is `dist/data/bundle.json` (390 films) the build every baseline uses, and must `check_bundle --against-db` run before any UI evidence? — **resolved:** yes, dist is rebuilt and the check is green | maintainer | AC-029, all visual baselines |
+| 1 | Is the current `dist/data/bundle.json` the build every baseline uses, and must `check_bundle --against-db` run before any UI evidence? — **resolved:** yes, dist is rebuilt and the check is green (AC-029); counts are never frozen in this spec | maintainer | AC-029, all visual baselines |
 | 2 | Should search match `aka`/programme prefixes ("BFF26", "Parky")? — **resolved:** bundle v3 `aliases` map (D-016), AC-039; "BFF26" finds the film and title matches still rank first | maintainer | Phase 7, AC-039 |
 | 3 | Do the Playwright Python browser binaries install in this environment (`uv run playwright install chromium`)? - **resolved:** Chromium installs via the dev dependency and `tests/ui/layout.py` is green, so the T2 tier needs no npm | maintainer | AC-016..025 |
 | 4 | Is `--text-3` allowed to stay below 4.5:1 for decorative 11px meta text, or does it become a AA token change? — **resolved:** text tokens now meet 4.5:1; border contrast deferred (D-010) | maintainer | AC-004, phase 2 |
-| 5 | Does hotlinking IMDb/venue poster images carry a licensing or reliability risk worth self-hosting 320 covers? | maintainer | §4 licensing, `posterTile` |
-| 6 | Should the app gain a CSP? The one inline `onclick` on `.film-open` and the inline theme script both shape that answer. External assets now carry SRI (D-015); the map's inline JSON is escaped (D-012) | maintainer | D-007 consequences, phase 2 |
-| 7 | Is the 15s geolocation watchdog + iOS copy still correct on iOS 18/26, or does `navigator.permissions.query` allow a cleaner path? — **resolved for auto-locate:** the permissions state decides whether to locate silently on load; the explicit Near me action keeps the 15s watchdog | maintainer | near-bar AC (not yet written) |
-| 8 | Does the repo get a LICENSE (code) now that posters and scores carry third-party terms? | maintainer | §4 |
-| 9 | Should the deploy be automated? Hosting is a manual Direct Upload (D-019), so `refresh → export → wrangler` runs by hand; a cron needs a scheduler decision (GitHub Actions committing regenerated data vs a Cloudflare build hook, which would move the deploy to a git build) | maintainer | D-019 consequences, T5 |
+| 5 | **Open.** Does hotlinking IMDb/venue poster images carry a licensing or reliability risk worth self-hosting the catalogue's covers? | maintainer | §4 licensing, `posterTile` |
+| 6 | Should the app gain a CSP? **Open.** The last inline handler is gone (D-040 made `.film-open` a sibling anchor with no `onclick`), so the FOUC-guard theme script in `index.html` and the pre-rendered JSON-LD blocks (D-056) are what a policy would have to allow. External assets carry SRI (D-015); the map's inline JSON is escaped (D-012). Cloudflare Pages can serve the header through `_headers` (D-019) | maintainer | §4 CSP row, `docs/security-design.md` |
+| 7 | Is the 15s geolocation watchdog + iOS copy still correct on iOS 18/26, or does `navigator.permissions.query` allow a cleaner path? — **resolved for auto-locate:** the permissions state decides whether to locate silently on load; the explicit Near me action keeps the 15s watchdog | maintainer | AC-047 |
+| 8 | **Open.** Does the repo get a LICENSE (code) now that posters and scores carry third-party terms? | maintainer | §4 |
+| 9 | Should the deploy be automated? — **resolved:** yes, in GitHub Actions, without moving to a git build. D-035 added the daily/weekend `refresh.yml` and hourly `availability.yml` (no-op skip), D-046 the push-to-`master` `deploy.yml`, and D-053 the fresher-cache pick; data stays artifact-based with only a status heartbeat committed. `scripts/release.py` remains the local gate (D-021) | maintainer | D-019 consequences, T5 |
 
 ## 13. Verification commands
 
@@ -3206,9 +3323,9 @@ current `render` paths, so the manifest never lags the code.
 | T0 | `uv run python -c "import json;json.load(open('dist/data/bundle.json'))"` | bundle parses | green |
 | T1 | `uv run python scripts/check_tokens.py` (`--coverage`, `--literals`, `--motion`) | token drift, orphan tokens, raw literals | green |
 | T1 | `uv run python scripts/check_contrast.py` | WCAG ratios from tokens.json | green (text 4.5:1; borders warning D-010) |
-| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (23 components / 25 tokens) |
+| T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (31 components / 47 tokens, 2026-12-30) |
 | T1 | `uv run python scripts/check_bundle.py dist/data/bundle.json` (`--titles`, `--against-db`) | arity, indices, counts, prefixes, DB parity | green |
-| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (194.2 / 66.3 / 12.4 / 5.0 KB gz, 2026-12-29) |
+| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps (bundle 500 / JS 120 / CSS 16 / HTML 8 KB) | green — bundle 214.0 and HTML 5.8 KB gz from the 2026-12-29 build; JS 72.0 and CSS 14.5 KB gz measured 2026-12-30 (§8) |
 | T1 | `uv run python scripts/check_seo.py` | static pages, canonical, JSON-LD, sitemap, robots, internal links | green (291 pages, 58 cinemas, 230 films) |
 | T1 | `uv run python scripts/security_gate.py` | secrets in worktree + every commit, ruff S-rules, JS sinks, invariants, lock, bundle | green (~1.2s, 2026-11-26) |
 | T1 | `uv run python scripts/check_security.py` | output-context invariants, SRI, export guard, Host allowlist, 500 text (also run by the gate) | green (2026-11-26) |
@@ -3218,11 +3335,13 @@ current `render` paths, so the manifest never lags the code.
 | T2 | `uv run python tests/ui/film.py` | hero, icon actions, time-bucket scope, After carry, cinema sort, 320px table geometry | green |
 | T2 | `uv run python tests/ui/alias.py` | bundle aliases, alias search, title ranking, "listed as" | green |
 | T2 | `uv run python tests/ui/search_history.py` | upcoming-only default, history toggle, past-only film section, no ticket links | green (22 checks, 2026-12-26) |
+| T2 | `uv run python tests/ui/features.py` | IMAX guide + filter, availability badges, genre filter, seating chips, seat-map disclosure, symbol-only tabs | green |
+| T2 | `uv run python tests/ui/offbeat.py` | Offbeat cards and programme, freshness bar, usage panel, nav labels vs symbol-only links | green |
 | T2 | `uv run python scratch/verify_round3.py` | round-3 touch targets, close cleanup, near focus, search/skip routes, contrast, 320 meta | green (20 checks, 2026-12-29) |
-| T2 | `uv run python tests/ui/aria.py --route day` | per-route aria baselines | planned (phase 4) |
-| T3 | `uv run python -m unittest discover -s tests` | data, titles, ratings, posters, adapters, security, gate adapters, static SEO | green (245 tests, 1 skipped, 2026-12-29) |
+| T2 | per-state gallery aria baselines (`tests/ui/aria.py`) | per-component aria snapshots | not built — route-level aria snapshots of `main` are taken by `tests/ui/layout.py` instead (D-011); the gap is recorded on AC-008 |
+| T3 | `uv run python -m unittest discover -s tests` | data, titles, ratings, posters, adapters, security, gate adapters, static SEO | green (246 tests, 1 skipped, 2026-12-30) |
 | T3 | `uv run python tests/ui/search.py` | search submit, combobox, empty states | green |
-| T4 | `uv run python tests/ui/visual.py --only focus,poster-fallback` | focus ring, fallback tile | planned (phase 2/3) |
+| T4 | visual diffs (`tests/ui/visual.py`) | focus ring, fallback tile | not built — appearance evidence is a single recorded capture in `scratch/visual/` with its verdict beside the AC (D-011 and the screenshot rule below) |
 | T5 | `uv run python -m http.server 8801` then `/dist/` and `/cinemelb/web/gallery.html` | 320px/200% zoom, screen reader, both themes | manual, every phase |
 | T5 | `uv run python scripts/release.py --dry-run` | clean tree + syntax/token/contrast/manifest/export/bundle/budget/security/unit/UI checks; no push/deploy | green (2026-11-26) |
 | T5 | `uv run python scripts/release.py` | the gate + push + Pages deploy + live asset-hash poll | green (2026-11-26) |
