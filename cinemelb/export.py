@@ -24,17 +24,21 @@ Rows are sorted by date then minute so the browser can slice a day cheaply.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 import shutil
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
+from xml.sax.saxutils import escape as xml_escape
 
 from .models import MELBOURNE_TZ
 from .geo import known_places
 from .buzz import collect as buzz_collect
-from .sanitize import safe_href
+from .sanitize import json_for_script, safe_href
 from .store import Store
 
 #: The static shell shipped alongside the bundle.
@@ -635,6 +639,577 @@ def _validate(bundle: dict[str, Any]) -> None:
         seen_imax.add(cid)
 
 
+#: Canonical origin for the public site.  Static pages, the sitemap and the
+#: canonical/Open Graph tags all use this one host; Pages preview hosts and the
+#: legacy .pages.dev host stay crawlable but canonicalise here.
+SITE_URL = "https://melb.mov"
+
+SEO_BEGIN = "<!-- seo:begin -->"
+SEO_END = "<!-- seo:end -->"
+PRERENDER_BEGIN = "<!-- prerender:begin -->"
+PRERENDER_END = "<!-- prerender:end -->"
+SEO_WINDOW_DAYS = 14
+SEO_SESSION_CAP = 400
+
+
+def _esc(value: Any) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def _slug(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
+
+
+def _rows(bundle: dict[str, Any], key: str) -> list[Any]:
+    value = bundle.get(key)
+    return value if isinstance(value, list) else []
+
+
+def _field(row: Any, pos: int, default: Any = "") -> Any:
+    if isinstance(row, (list, tuple)) and len(row) > pos:
+        return row[pos]
+    return default
+
+
+def _safe_url(value: Any) -> str:
+    return safe_href(value)
+
+
+def _human_runtime(minutes: Any) -> str:
+    try:
+        total = int(minutes)
+    except (TypeError, ValueError):
+        return ""
+    if total <= 0:
+        return ""
+    hours, mins = divmod(total, 60)
+    if hours and mins:
+        return f"{hours}h {mins}m"
+    if hours:
+        return f"{hours}h"
+    return f"{mins}m"
+
+
+def _iso_duration(minutes: Any) -> str:
+    try:
+        total = int(minutes)
+    except (TypeError, ValueError):
+        return ""
+    if total <= 0:
+        return ""
+    hours, mins = divmod(total, 60)
+    return f"PT{hours}H{mins}M" if hours else f"PT{mins}M"
+
+
+def _pretty_date(iso: str) -> str:
+    try:
+        day = datetime.strptime(iso, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return str(iso or "")
+    return f"{day.strftime('%a')} {day.day} {day.strftime('%b')}"
+
+
+def _pretty_time(minute: Any) -> str:
+    try:
+        mins = int(minute)
+    except (TypeError, ValueError):
+        return ""
+    hours, mins = divmod(mins, 60)
+    suffix = "am" if hours < 12 else "pm"
+    display = hours % 12 or 12
+    return f"{display}:{mins:02d}{suffix}"
+
+
+def _truncate(text: Any, limit: int) -> str:
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(clean) <= limit:
+        return clean
+    cut = clean[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,.;:-")
+    return (cut or clean[: limit - 1]) + "…"
+
+
+def _replace_region(text: str, begin: str, end: str, body: str) -> str:
+    start = text.find(begin)
+    stop = text.find(end, start + len(begin)) if start >= 0 else -1
+    if start < 0 or stop < 0:
+        raise SystemExit(f"index.html is missing the {begin} / {end} markers")
+    return text[: start + len(begin)] + "\n" + body + "\n" + text[stop:]
+
+
+def _page_html(template: str, *, title: str, description: str, path: str,
+               og_type: str = "website", jsonld: Any = None,
+               main_html: str) -> str:
+    canonical = SITE_URL + path
+    head = [
+        f"<title>{_esc(title)}</title>",
+        f'<meta name="description" content="{_esc(description)}">',
+        f'<link rel="canonical" href="{_esc(canonical)}">',
+        '<meta property="og:site_name" content="cinemelb">',
+        '<meta property="og:locale" content="en_AU">',
+        f'<meta property="og:type" content="{_esc(og_type)}">',
+        f'<meta property="og:url" content="{_esc(canonical)}">',
+        f'<meta property="og:title" content="{_esc(title)}">',
+        f'<meta property="og:description" content="{_esc(description)}">',
+        '<meta name="twitter:card" content="summary">',
+    ]
+    if jsonld is not None:
+        head.append(
+            '<script type="application/ld+json">'
+            + json_for_script(jsonld)
+            + "</script>"
+        )
+    html_text = _replace_region(template, SEO_BEGIN, SEO_END, "\n".join(head))
+    return _replace_region(html_text, PRERENDER_BEGIN, PRERENDER_END, main_html)
+
+
+def _breadcrumb_ld(items: list[tuple[str, str]]) -> dict[str, Any]:
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": pos,
+                "name": name,
+                "item": SITE_URL + path,
+            }
+            for pos, (name, path) in enumerate(items, 1)
+        ],
+    }
+
+
+def _naive_graph(bundle: dict[str, Any]) -> dict[str, Any]:
+    """Validate just enough bundle shape for static rendering (old test bundles pass)."""
+    return {
+        "dates": [str(d) for d in _rows(bundle, "dates")],
+        "cinemas": _rows(bundle, "cinemas"),
+        "films": _rows(bundle, "films"),
+        "formats": _rows(bundle, "formats"),
+        "screenings": _rows(bundle, "screenings"),
+        "urls": _rows(bundle, "urls"),
+    }
+
+
+def _seo_pages(template: str, bundle: dict[str, Any]) -> tuple[dict[str, str], str, str]:
+    """Return (path -> html, sitemap.xml, robots.txt) for the crawlable site."""
+    g = _naive_graph(bundle)
+    dates: list[str] = g["dates"]
+    cinemas: list[Any] = g["cinemas"]
+    films: list[Any] = g["films"]
+    formats: list[Any] = g["formats"]
+    screenings: list[Any] = g["screenings"]
+
+    raw_generated = bundle.get("generated")
+    today_iso = ""
+    if raw_generated:
+        try:
+            generated = datetime.fromisoformat(str(raw_generated).replace("Z", "+00:00"))
+            if generated.tzinfo is None:
+                generated = generated.replace(tzinfo=timezone.utc)
+            today_iso = generated.astimezone(MELBOURNE_TZ).date().isoformat()
+        except (TypeError, ValueError):
+            today_iso = ""
+    if not today_iso:
+        today_iso = datetime.now(MELBOURNE_TZ).date().isoformat()
+    if dates:
+        if today_iso < dates[0]:
+            today_iso = dates[0]
+        elif today_iso > dates[-1]:
+            today_iso = dates[-1]
+    try:
+        start_idx = dates.index(today_iso)
+    except ValueError:
+        start_idx = 0
+    window_indices = list(range(start_idx, min(len(dates), start_idx + SEO_WINDOW_DAYS)))
+    window_set = set(window_indices)
+    today_idx = start_idx if dates else -1
+
+    cinema_slugs: dict[int, str] = {}
+    seen_slugs: dict[str, int] = {}
+    for i, row in enumerate(cinemas):
+        base = _slug(_field(row, 0)) or f"cinema-{i + 1}"
+        count = seen_slugs.get(base, 0) + 1
+        seen_slugs[base] = count
+        cinema_slugs[i] = base if count == 1 else f"{base}-{count}"
+
+    film_keys: dict[int, str] = {}
+    for i, row in enumerate(films):
+        key = str(_field(row, 0) or "").strip() or f"film-{i + 1}"
+        film_keys[i] = key
+
+    cinema_sessions: dict[int, dict[int, list[tuple[int, int, int]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    film_sessions: dict[int, dict[int, list[tuple[int, int, int, int]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    today_films: dict[int, int] = defaultdict(int)
+    for row in screenings:
+        if not isinstance(row, (list, tuple)) or len(row) < 10:
+            continue
+        d_idx, f_idx, minute, c_idx = row[0], row[1], row[2], row[3]
+        fmt_idx, sold = row[4], row[6]
+        if not all(isinstance(x, int) for x in (d_idx, f_idx, minute, c_idx, fmt_idx)):
+            continue
+        if d_idx not in window_set or not (0 <= f_idx < len(films)) or not (0 <= c_idx < len(cinemas)):
+            continue
+        if not 0 <= minute < 24 * 60:
+            continue
+        cinema_sessions[c_idx][f_idx].append((d_idx, minute, fmt_idx))
+        film_sessions[f_idx][d_idx].append((minute, c_idx, fmt_idx, sold))
+        if d_idx == today_idx:
+            today_films[f_idx] += 1
+
+    pages: dict[str, str] = {}
+    sitemap_paths: list[tuple[str, str]] = []
+
+    # Home
+    film_items = []
+    for f_idx in sorted(today_films, key=lambda i: str(_field(films[i], 1)).lower()):
+        title = str(_field(films[f_idx], 1) or film_keys[f_idx])
+        year = _field(films[f_idx], 2)
+        year_text = f" ({_esc(year)})" if year not in (None, "") else ""
+        href = "/films/" + quote(film_keys[f_idx], safe="") + "/"
+        film_items.append(
+            f'<li><a href="{_esc(href)}">{_esc(title)}</a>{year_text} — '
+            f'{today_films[f_idx]} session{"s" if today_films[f_idx] != 1 else ""} today</li>'
+        )
+    cinema_items = []
+    for c_idx in sorted(range(len(cinemas)), key=lambda i: str(_field(cinemas[i], 0)).lower()):
+        name = str(_field(cinemas[c_idx], 0) or f"Cinema {c_idx + 1}")
+        suburb = str(_field(cinemas[c_idx], 2) or "")
+        href = f"/cinemas/{cinema_slugs[c_idx]}/"
+        suffix = f" — {_esc(suburb)}" if suburb else ""
+        cinema_items.append(f'<li><a href="{_esc(href)}">{_esc(name)}</a>{suffix}</li>')
+    home_desc = (
+        "Every film at every Melbourne cinema — multiplex, arthouse and independent — "
+        "in one page. Browse today's session times, cinemas and films."
+    )
+    home_main = (
+        '<div class="static-page">'
+        "<h1>Melbourne cinema showtimes</h1>"
+        f"<p>Every film at every Melbourne cinema — multiplex, arthouse and independent — "
+        f"in one place. Browse <a href=\"/cinemas/\">all {len(cinemas)} cinemas</a>, "
+        f"<a href=\"/films/\">all {len(films)} films</a>, or today's session times below.</p>"
+        + ("<section><h2>Films showing today</h2><ul>" + "".join(film_items) + "</ul></section>"
+           if film_items else "<p>No sessions are listed for today yet.</p>")
+        + ("<section><h2>Melbourne cinemas</h2><ul>" + "".join(cinema_items) + "</ul></section>"
+           if cinema_items else "")
+        + "</div>"
+    )
+    home_ld = {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "cinemelb",
+        "url": SITE_URL + "/",
+        "description": home_desc,
+        "inLanguage": "en-AU",
+    }
+    pages["/"] = _page_html(
+        template,
+        title="Melbourne cinema showtimes & session times | cinemelb",
+        description=home_desc,
+        path="/",
+        jsonld=home_ld,
+        main_html=home_main,
+    )
+    sitemap_paths.append(("/", today_iso))
+
+    # Cinema index
+    cin_desc = (
+        f"All {len(cinemas)} Melbourne cinemas in one guide — addresses, suburbs, "
+        "websites and session times, from multiplexes to independent arthouse venues."
+    )
+    cin_list = []
+    for c_idx in sorted(range(len(cinemas)), key=lambda i: str(_field(cinemas[i], 0)).lower()):
+        row = cinemas[c_idx]
+        name = str(_field(row, 0) or f"Cinema {c_idx + 1}")
+        chain = str(_field(row, 1) or "")
+        suburb = str(_field(row, 2) or "")
+        bits = " · ".join(x for x in (chain, suburb) if x)
+        href = f"/cinemas/{cinema_slugs[c_idx]}/"
+        cin_list.append(
+            f'<li><a href="{_esc(href)}">{_esc(name)}</a>'
+            + (f" — {_esc(bits)}" if bits else "") + "</li>"
+        )
+    cin_main = (
+        '<div class="static-page"><h1>Melbourne cinemas</h1>'
+        f"<p>Every cinema in the cinemelb guide ({len(cinemas)} venues), "
+        "including multiplex chains and independent arthouse screens.</p>"
+        + ("<ul>" + "".join(cin_list) + "</ul>" if cin_list else "<p>No cinemas listed yet.</p>")
+        + "</div>"
+    )
+    pages["/cinemas/"] = _page_html(
+        template,
+        title="Melbourne cinemas — addresses & session times | cinemelb",
+        description=cin_desc,
+        path="/cinemas/",
+        jsonld={"@context": "https://schema.org", "@type": "CollectionPage",
+                "name": "Melbourne cinemas", "url": SITE_URL + "/cinemas/",
+                "description": cin_desc, "inLanguage": "en-AU"},
+        main_html=cin_main,
+    )
+    sitemap_paths.append(("/cinemas/", today_iso))
+
+    # Per-cinema pages
+    for c_idx, row in enumerate(cinemas):
+        name = str(_field(row, 0) or f"Cinema {c_idx + 1}")
+        chain = str(_field(row, 1) or "")
+        suburb = str(_field(row, 2) or "")
+        address = str(_field(row, 3) or "")
+        website = _safe_url(_field(row, 4))
+        lat, lon = _field(row, 6), _field(row, 7)
+        phone = str(_field(row, 8) or "")
+        path = f"/cinemas/{cinema_slugs[c_idx]}/"
+        c_desc = _truncate(
+            f"Session times at {name}{' in ' + suburb if suburb else ''} for the next "
+            "14 days. Address, map and every film now booking at this Melbourne cinema.",
+            158,
+        )
+        film_lines = []
+        for f_idx, sess in sorted(
+            cinema_sessions.get(c_idx, {}).items(),
+            key=lambda kv: min((x[0], x[1]) for x in kv[1]),
+        ):
+            title = str(_field(films[f_idx], 1) or film_keys[f_idx])
+            first_d, first_m, _ = min(sess, key=lambda x: (x[0], x[1]))
+            when = ""
+            if 0 <= first_d < len(dates):
+                when = f"{_pretty_date(dates[first_d])}, {_pretty_time(first_m)}"
+            href = "/films/" + quote(film_keys[f_idx], safe="") + "/"
+            count = len(sess)
+            film_lines.append(
+                f'<li><a href="{_esc(href)}">{_esc(title)}</a> — '
+                f'{count} session{"s" if count != 1 else ""}'
+                + (f" from {_esc(when)}" if when else "") + "</li>"
+            )
+        details = []
+        if chain:
+            details.append(f"<p>{_esc(chain)}</p>")
+        if address:
+            details.append(f"<p>{_esc(address)}</p>")
+        if website:
+            details.append(f'<p><a href="{_esc(website)}" rel="noopener">Venue website</a></p>')
+        if phone:
+            details.append(f"<p>Phone: {_esc(phone)}</p>")
+        cin_main = (
+            '<div class="static-page">'
+            '<nav aria-label="Breadcrumb"><a href="/cinemas/">Melbourne cinemas</a> / '
+            f"{_esc(name)}</nav>"
+            f"<h1>{_esc(name)}</h1>"
+            + "".join(details)
+            + f"<h2>Films at {_esc(name)} (next 14 days)</h2>"
+            + ("<ul>" + "".join(film_lines) + "</ul>"
+               if film_lines else
+               "<p>No sessions are published for this venue in the next 14 days.</p>")
+            + '<p><a href="/cinemas/">All Melbourne cinemas</a> · '
+              '<a href="/films/">All films</a></p></div>'
+        )
+        ld: dict[str, Any] = {
+            "@context": "https://schema.org",
+            "@type": "MovieTheater",
+            "name": name,
+            "url": SITE_URL + path,
+            "description": c_desc,
+        }
+        addr: dict[str, Any] = {"@type": "PostalAddress", "addressCountry": "AU",
+                                "addressRegion": "VIC"}
+        if address:
+            addr["streetAddress"] = address
+        if suburb:
+            addr["addressLocality"] = suburb
+        ld["address"] = addr
+        try:
+            ld["geo"] = {"@type": "GeoCoordinates",
+                         "latitude": float(lat), "longitude": float(lon)}
+        except (TypeError, ValueError):
+            pass
+        if website:
+            ld["sameAs"] = website
+        if phone:
+            ld["telephone"] = phone
+        pages[path] = _page_html(
+            template,
+            title=f"{name} showtimes & session times | cinemelb",
+            description=c_desc,
+            path=path,
+            jsonld=[ld, _breadcrumb_ld([("Home", "/"), ("Cinemas", "/cinemas/"),
+                                        (name, path)])],
+            main_html=cin_main,
+        )
+        sitemap_paths.append((path, today_iso))
+
+    # Film index
+    film_desc = (
+        f"Every film currently booking at Melbourne cinemas ({len(films)} titles) — "
+        "session times, ratings and cinema details in one guide."
+    )
+    film_list = []
+    for f_idx in sorted(range(len(films)), key=lambda i: str(_field(films[i], 1)).lower()):
+        row = films[f_idx]
+        title = str(_field(row, 1) or film_keys[f_idx])
+        year = _field(row, 2)
+        genres = _field(row, 5)
+        genre_text = ""
+        if isinstance(genres, (list, tuple)):
+            genre_text = ", ".join(str(x) for x in genres if x)[:80]
+        elif genres:
+            genre_text = str(genres)[:80]
+        href = "/films/" + quote(film_keys[f_idx], safe="") + "/"
+        tail = " · ".join(x for x in (str(year) if year not in (None, "") else "", genre_text) if x)
+        film_list.append(
+            f'<li><a href="{_esc(href)}">{_esc(title)}</a>'
+            + (f" — {_esc(tail)}" if tail else "") + "</li>"
+        )
+    films_main = (
+        '<div class="static-page"><h1>Melbourne cinema film guide</h1>'
+        f"<p>Every film with sessions at Melbourne cinemas ({len(films)} titles).</p>"
+        + ("<ul>" + "".join(film_list) + "</ul>" if film_list else "<p>No films listed yet.</p>")
+        + "</div>"
+    )
+    pages["/films/"] = _page_html(
+        template,
+        title="Melbourne cinema film guide — what's showing | cinemelb",
+        description=film_desc,
+        path="/films/",
+        jsonld={"@context": "https://schema.org", "@type": "CollectionPage",
+                "name": "Melbourne cinema film guide", "url": SITE_URL + "/films/",
+                "description": film_desc, "inLanguage": "en-AU"},
+        main_html=films_main,
+    )
+    sitemap_paths.append(("/films/", today_iso))
+
+    # Per-film pages
+    for f_idx, row in enumerate(films):
+        key = film_keys[f_idx]
+        title = str(_field(row, 1) or key)
+        year = _field(row, 2)
+        runtime = _field(row, 4)
+        genres = _field(row, 5)
+        poster = _safe_url(_field(row, 6))
+        synopsis = str(_field(row, 7) or "")
+        imdb_id = str(_field(row, 9) or "")
+        path = "/films/" + quote(key, safe="") + "/"
+        genre_list: list[str] = []
+        if isinstance(genres, (list, tuple)):
+            genre_list = [str(x) for x in genres if x]
+        elif genres:
+            genre_list = [x.strip() for x in re.split(r"[,/|]", str(genres)) if x.strip()]
+        year_text = f" ({year})" if year not in (None, "") else ""
+        f_desc = _truncate(
+            synopsis
+            or f"{title}{year_text} session times at Melbourne cinemas — "
+               "find upcoming screenings, cinemas and times.",
+            158,
+        )
+        facts = []
+        if year not in (None, ""):
+            facts.append(f"<p>Year: {_esc(year)}</p>")
+        runtime_text = _human_runtime(runtime)
+        if runtime_text:
+            facts.append(f"<p>Runtime: {_esc(runtime_text)}</p>")
+        if genre_list:
+            facts.append(f"<p>Genres: {_esc(', '.join(genre_list))}</p>")
+        if synopsis:
+            facts.append(f"<p>{_esc(synopsis)}</p>")
+
+        session_blocks = []
+        shown = 0
+        for d_idx in window_indices:
+            day_sessions = film_sessions.get(f_idx, {}).get(d_idx)
+            if not day_sessions:
+                continue
+            items = []
+            for minute, c_idx, fmt_idx, sold in sorted(day_sessions, key=lambda x: (x[0], x[1])):
+                if shown >= SEO_SESSION_CAP:
+                    break
+                c_name = str(_field(cinemas[c_idx], 0) or f"Cinema {c_idx + 1}")
+                c_href = f"/cinemas/{cinema_slugs[c_idx]}/"
+                fmt = str(formats[fmt_idx]) if isinstance(fmt_idx, int) and 0 <= fmt_idx < len(formats) else ""
+                bits = [_pretty_time(minute)]
+                if fmt:
+                    bits.append(fmt)
+                if sold:
+                    bits.append("sold out")
+                items.append(
+                    f'<li><a href="{_esc(c_href)}">{_esc(c_name)}</a> — '
+                    f'{_esc(", ".join(bits))}</li>'
+                )
+                shown += 1
+            if items:
+                session_blocks.append(
+                    f"<h2>{_esc(_pretty_date(dates[d_idx]))}</h2><ul>"
+                    + "".join(items) + "</ul>"
+                )
+            if shown >= SEO_SESSION_CAP:
+                break
+        sessions_html = "".join(session_blocks)
+        if not sessions_html:
+            sessions_html = "<p>No sessions are listed for this film in the next 14 days.</p>"
+        elif shown >= SEO_SESSION_CAP:
+            sessions_html += (
+                f"<p>Showing the next {SEO_SESSION_CAP} sessions. "
+                "Open the live site for the complete schedule.</p>"
+            )
+        film_main = (
+            '<div class="static-page">'
+            '<nav aria-label="Breadcrumb"><a href="/films/">Melbourne films</a> / '
+            f"{_esc(title)}</nav>"
+            f"<h1>{_esc(title)}{_esc(year_text)}</h1>"
+            + "".join(facts)
+            + "<h2>Session times at Melbourne cinemas</h2>"
+            + sessions_html
+            + '<p><a href="/films/">All films</a> · '
+              '<a href="/cinemas/">All Melbourne cinemas</a></p></div>'
+        )
+        film_ld: dict[str, Any] = {
+            "@context": "https://schema.org",
+            "@type": "Movie",
+            "name": title,
+            "url": SITE_URL + path,
+            "description": synopsis or f_desc,
+            "inLanguage": "en-AU",
+        }
+        if year not in (None, ""):
+            film_ld["dateCreated"] = str(year)
+        if runtime_text:
+            duration = _iso_duration(runtime)
+            if duration:
+                film_ld["duration"] = duration
+        if genre_list:
+            film_ld["genre"] = genre_list
+        if poster:
+            film_ld["image"] = poster
+        if imdb_id and imdb_id.isdigit():
+            film_ld["sameAs"] = f"https://www.imdb.com/title/tt{imdb_id}/"
+        pages[path] = _page_html(
+            template,
+            title=f"{title}{year_text} session times & cinemas | cinemelb",
+            description=f_desc,
+            path=path,
+            og_type="video.movie",
+            jsonld=[film_ld, _breadcrumb_ld([("Home", "/"), ("Films", "/films/"),
+                                            (title, path)])],
+            main_html=film_main,
+        )
+        sitemap_paths.append((path, today_iso))
+
+    # Sitemap: only canonical HTML pages; hash routes and booking deep-links stay out.
+    sitemap_lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for path, lastmod in sitemap_paths:
+        sitemap_lines.append(
+            f"  <url><loc>{xml_escape(SITE_URL + path)}</loc>"
+            f"<lastmod>{xml_escape(lastmod)}</lastmod></url>"
+        )
+    sitemap_lines.append("</urlset>")
+    sitemap = "\n".join(sitemap_lines) + "\n"
+    robots = f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n"
+    return pages, sitemap, robots
+
+
 #: Marker written into every site this tool builds.  Its presence is the only
 #: authority to replace an existing directory: ``export`` must never be able to
 #: delete a hand-maintained folder because someone typed ``--out`` next to it.
@@ -678,10 +1253,19 @@ def write_site(bundle: dict[str, Any], out_dir: Path | str, *,
     (build / "assets" / css_name).write_bytes(css)
     (build / "assets" / js_name).write_bytes(js)
 
-    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    html = html.replace("./assets/app.css", f"./assets/{css_name}")
-    html = html.replace("./assets/app.js", f"./assets/{js_name}")
-    (build / "index.html").write_text(html, encoding="utf-8")
+    template = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    template = template.replace("./assets/app.css", f"/assets/{css_name}")
+    template = template.replace("./assets/app.js", f"/assets/{js_name}")
+
+    # Every crawlable URL gets real static HTML: prerendered content, unique
+    # title/description, canonical/OG tags and JSON-LD, plus links to sibling
+    # pages. The SPA still boots and takes over on load (see app.js pathRoute).
+    pages, sitemap, robots = _seo_pages(template, bundle)
+    for path, page_html in pages.items():
+        target = build / path.strip("/") / "index.html" if path != "/" else build / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(page_html, encoding="utf-8")
+    (build / "sitemap.xml").write_text(sitemap, encoding="utf-8")
 
     headers = WEB_DIR / "_headers"
     if headers.exists():
@@ -690,9 +1274,7 @@ def write_site(bundle: dict[str, Any], out_dir: Path | str, *,
     payload = json.dumps(bundle, separators=(",", ":"), ensure_ascii=False)
     (build / "data" / "bundle.json").write_text(payload, encoding="utf-8")
 
-    (build / "robots.txt").write_text(
-        "User-agent: *\nAllow: /\n", encoding="utf-8"
-    )
+    (build / "robots.txt").write_text(robots, encoding="utf-8")
     (build / SITE_MARKER).write_text(
         json.dumps({"site": "cinemelb", "version": 1}) + "\n", encoding="utf-8"
     )

@@ -3,7 +3,7 @@
 Every film session at every cinema in Melbourne — the multiplexes and the
 independents — in one place.
 
-**Website: <https://cinemelb.pages.dev>**
+**Website: <https://melb.mov>**
 
 The site is a static page: it fetches one data file, then answers every question
 in memory, with no server round trip. What is on today, by film, by cinema or by
@@ -67,7 +67,7 @@ The full venue list is in **[docs/cinemas.md](docs/cinemas.md)**, grouped by
 chain and by independent, with the booking platform behind each group.
 
 The same list is browsable on the website:
-<https://cinemelb.pages.dev/#/cinemas>.
+<https://melb.mov/cinemas/>.
 
 ## Quick start
 
@@ -86,7 +86,7 @@ uv run python scripts/harvest_registry.py   # rebuild data/cinemas.json
 uv run python scripts/enrich_registry.py    # attach platform IDs
 ```
 
-Or skip the terminal and open **https://cinemelb.pages.dev**.
+Or skip the terminal and open **https://melb.mov**.
 
 ## Documentation
 

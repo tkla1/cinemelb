@@ -18,7 +18,7 @@
   --warn: #e08a4e;  /* warning / sold out */
   --focus-ring: #f3c876;  /* focus-visible ring */
   --score-imdb: #d99a2b;  /* IMDb score text */
-  --score-rt: #d84a3f;  /* Tomato score text */
+  --score-rt: #e57a6e;  /* Tomato score text */
   --score-mc: #5f9e36;  /* Metascore text */
   --velvet: #7c1f2b;  /* deep curtain red; Offbeat profiles */
   --velvet-2: #a62f3e;  /* lit curtain red; Offbeat accents */
@@ -60,7 +60,7 @@ html[data-theme="light"] {
   --line-2: #cbc4b3;
   --text: #17150f;
   --text-2: #57503f;
-  --text-3: #746c5d;  /* meta text; >=4.5:1 on card */
+  --text-3: #6e6657;  /* meta text; >=4.5:1 on card and bg-2 */
   --accent: #8f6210;
   --accent-2: #7d560d;
   --accent-ink: #fff8e9;
@@ -128,8 +128,9 @@ a:hover { color: var(--accent); }
 
 .skip {
   position: absolute; left: -9999px; top: 0;
+  display: inline-flex; align-items: center; min-height: var(--tap);
   background: var(--accent); color: var(--accent-ink);
-  padding: 10px 14px; border-radius: 0 0 var(--radius-sm) 0;
+  padding: 0 14px; border-radius: 0 0 var(--radius-sm) 0;
   z-index: 100; font-weight: 600;
 }
 .skip:focus { left: 0; }
@@ -151,10 +152,12 @@ a:hover { color: var(--accent); }
 }
 
 .brand {
-  display: inline-flex; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: var(--tap); min-height: var(--tap);
   color: var(--text); text-decoration: none; flex: 0 0 auto;
 }
-.brand:hover { color: var(--text); }
+.brand:hover { color: var(--accent-2); }
+.brand:hover .brand-mark { color: var(--accent-2); }
 .brand-mark { width: 22px; height: 22px; color: var(--accent); }
 .brand-name { font-weight: 650; font-size: 16px; letter-spacing: -.02em; }
 
@@ -178,7 +181,7 @@ a:hover { color: var(--accent); }
   appearance: none;
 }
 #q::placeholder { color: var(--text-3); }
-#q:focus { outline: none; border-color: var(--accent); background: var(--card); }
+#q:focus { outline: none; border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 2px var(--focus-ring); }
 #q::-webkit-search-cancel-button { -webkit-appearance: none; }
 
 .search-kbd {
@@ -210,6 +213,9 @@ a:hover { color: var(--accent); }
 }
 .icon-btn:hover { color: var(--accent); border-color: var(--line-2); }
 .icon-btn svg { width: 17px; height: 17px; }
+.theme-moon { display: none; }
+[data-theme="light"] .theme-sun { display: none; }
+[data-theme="light"] .theme-moon { display: block; }
 
 /* ------------------------------------------------------------ suggestions */
 
@@ -286,9 +292,9 @@ a:hover { color: var(--accent); }
 .rail-day[aria-current="date"] {
   background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
 }
-.rail-dow { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
+.rail-dow { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
 .rail-num { font-size: 16px; font-weight: 650; line-height: 1.15; }
-.rail-mon { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.rail-mon { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
 
 /* --------------------------------------------------------------- filters */
 
@@ -428,7 +434,7 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
   appearance: none;
 }
 #near-q::placeholder { color: var(--text-3); }
-#near-q:focus { border-color: var(--accent); background: var(--card); }
+#near-q:focus { border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 2px var(--focus-ring); }
 
 .near-status { margin: 6px 0 0; font-size: 12.5px; color: var(--text-3); }
 .near-status:empty { display: none; }
@@ -436,7 +442,9 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 .near-status.is-error { color: var(--warn); }
 .near-status strong { color: var(--text); font-weight: 620; }
 .near-clear {
-  margin-left: 2px; padding: 0; border: 0; background: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 24px; margin: -4px 0 -4px 2px; padding: 0 4px;
+  border: 0; background: none;
   color: var(--accent-2); font: inherit; font-size: 12.5px;
   text-decoration: underline; cursor: pointer;
 }
@@ -489,11 +497,17 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
    is five compact rows at most; the full schedule stays below it. */
 
 .soon {
-  margin: 0 0 12px; padding: 8px 12px 4px;
+  margin: 0 0 12px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--panel);
 }
-.soon-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; }
+.soon-head {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 4px 12px;
+  cursor: pointer; list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.soon-head::-webkit-details-marker { display: none; }
 .soon-head h2 {
   margin: 0; font-size: 11.5px; font-weight: 680;
   text-transform: uppercase; letter-spacing: .07em;
@@ -503,12 +517,22 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
   font-size: 11.5px; color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
-.soon-list { list-style: none; margin: 0; padding: 0; }
+.soon-caret {
+  width: 16px; height: 16px; margin-left: auto; flex: 0 0 auto;
+  color: var(--text-3);
+}
+.soon[open] .soon-caret { transform: rotate(180deg); }
+.soon-list {
+  list-style: none; margin: 0; padding: 0 12px 4px;
+  border-top: 1px solid var(--line);
+}
 .soon-row {
   display: flex; align-items: center; gap: 10px;
   padding: 6px 0; border-top: 1px solid var(--line);
 }
 .soon-row:first-child { border-top: 0; }
+.soon-head:hover h2 { color: var(--accent); }
+.soon-head:hover .soon-caret { color: var(--text); }
 .soon-when {
   display: flex; flex-direction: column; align-items: flex-start;
   gap: 1px; flex: 0 0 62px;
@@ -545,7 +569,8 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .soon-meta {
   font-size: 11.5px; color: var(--text-3);
   /* Two lines: venue and suburb lead, the travel pair may drop below them. */
-  max-height: 2.7em; overflow: hidden;
+  line-height: 1.5;
+  max-height: calc(2 * 1.5em + 1px); overflow: hidden;
 }
 
 /* ------------------------------------------------------------- film cards */
@@ -574,7 +599,9 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .tile:hover .tile-poster { border-color: var(--line-2); }
 .tile:hover .tile-title { color: var(--accent-2); }
 .tile:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.tile-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tile-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.tile .pbadges { flex-wrap: wrap; align-self: flex-start; max-width: 100%; gap: 3px; }
+.tile .pbadge { font-size: 9px; padding: 1px 4px; }
 .tile-title {
   font-size: 13px; font-weight: 600; line-height: 1.25; letter-spacing: -.005em;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -598,12 +625,14 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 .film[open], .film:has(.film-details[open]) { border-color: var(--line-2); }
 .film > summary, .film-details > summary {
   display: flex; align-items: center; gap: 10px;
-  padding: 6px 40px 6px 10px; min-height: 58px;
+  padding: 6px 48px 6px 10px; min-height: 58px;
   cursor: pointer; list-style: none;
   -webkit-tap-highlight-color: transparent;
 }
 .film > summary::-webkit-details-marker,
 .film-details > summary::-webkit-details-marker { display: none; }
+.film > summary:hover .film-title,
+.film-details > summary:hover .film-title { color: var(--accent-2); }
 .film > summary:focus-visible,
 .film-details > summary:focus-visible { outline-offset: -2px; }
 
@@ -662,6 +691,9 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
      no more. The pair may break between its two estimates, never inside one. */
   max-height: 2.7em; overflow: hidden;
 }
+/* Near mode adds a place block plus travel pair to every card; let the meta
+   line wrap naturally instead of clipping the cinema name or runtime. */
+main.is-near .film-meta { max-height: none; overflow: visible; }
 /* Scores in the collapsed card. They lead the meta line so "Top rated" is
    legible without opening every film. */
 .mscore { font-weight: 650; }
@@ -691,8 +723,8 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 /* Card-level entry into the film page: a tap target that does not toggle the
    card. */
 .film-open {
-  position: absolute; top: 14px; right: 10px; z-index: 2;
-  width: 30px; height: 30px;
+  position: absolute; top: 7px; right: 6px; z-index: 2;
+  width: var(--tap); height: var(--tap);
   display: grid; place-items: center;
   border-radius: 999px;
   color: var(--text-3);
@@ -1186,6 +1218,16 @@ a.session:hover .time { text-decoration-color: var(--accent); }
 .day-block .venue { margin-bottom: 10px; }
 .day-block .venue:last-child { margin-bottom: 0; }
 
+@media (max-width: 520px) {
+  .film-head { flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .film-head .film-title {
+    flex: 1 1 100%;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; overflow: hidden; text-overflow: clip;
+    line-height: 1.25;
+  }
+}
+
 /* -------------------------------------------------------- grouped by time */
 
 .time-block { margin-bottom: 18px; }
@@ -1280,8 +1322,8 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
   border-top: 1px solid var(--line);
   font-size: 12.5px; color: var(--text-3);
 }
-.foot p { margin: 0 0 4px; }
-.foot .dot { opacity: .5; margin: 0 4px; }
+.foot p { margin: 0 0 6px; }
+.foot .dot { margin: 0 4px; }
 .foot-note { max-width: 60ch; line-height: 1.45; }
 .foot-credit { margin-top: 8px; color: var(--text-2); }
 .foot-credit a { color: var(--accent-2); }
@@ -1313,6 +1355,28 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 .page-nav .ui-icon { width: 15px; height: 15px; }
 .page-nav a:hover { color: var(--text); }
 .page-nav a[aria-current="page"] { color: var(--accent-2); font-weight: 620; }
+.page-nav a.nav-icon {
+  position: relative; justify-content: center;
+  min-width: 36px; padding: 0;
+  border: 1px solid transparent;
+}
+.page-nav a.nav-icon[aria-current="page"] {
+  background: var(--accent-dim); border-color: var(--accent);
+}
+.nav-ico, .page-nav .ui-icon.nav-ico { width: 17px; height: 17px; display: block; }
+.page-nav a.nav-icon::after {
+  content: attr(aria-label);
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 11.5px; font-weight: 620; line-height: 1.3; white-space: nowrap;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .12s ease;
+  z-index: 60;
+}
+.page-nav a.nav-icon:hover::after,
+.page-nav a.nav-icon:focus-visible::after { opacity: 1; visibility: visible; }
 
 /* ------------------------------------------------------------------ subnav */
 /* A route's own view switch, styled like the filter chips rather than the
@@ -1644,32 +1708,35 @@ a.stat-name:hover { color: var(--accent); }
 /* ------------------------------------------------------------------ mobile */
 
 @media (max-width: 640px) {
-  :root { --header-h: 61px; }
+  :root { --header-h: 53px; }
   .offbeat-hero { padding: 24px 18px; }
   .offbeat-hero h1 { font-size: 42px; }
   .offbeat-grid { grid-template-columns: 1fr; gap: 12px; }
   .offbeat-card { padding: 18px 24px 12px; }
   .offbeat-sec-head h2 { font-size: 22px; }
   .stats-grid, .usage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .top-inner { padding: 8px 12px; gap: 8px; }
+  .top-inner { padding: 4px 12px; gap: 8px; }
   .brand-name { display: none; }
-  .clock { display: none; }
-  .rail { padding: 7px 12px; }
-  .subnav a { min-height: var(--tap); }
+  .page-nav a.nav-icon::after { display: none; }
+  .clock, .search-kbd { display: none; }
+  #q { padding-right: 12px; }
+  .rail { padding: 4px 12px; }
+  .rail-day { min-width: 48px; padding: 4px 8px; }
+  .rail-num { font-size: 15px; }
+  .rail-mon { display: none; }
   .page-nav {
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 2px; padding: 4px 8px;
+    flex-wrap: nowrap; gap: 2px;
+    padding: 1px 12px;
+    overflow-x: auto; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
-  .page-nav a {
-    flex-direction: column; justify-content: center; gap: 2px;
-    min-height: var(--tap); padding: 4px 0;
-    font-size: 11px; line-height: 1.1; white-space: nowrap;
-  }
-  .page-nav .ui-icon { width: 16px; height: 16px; }
+  .page-nav::-webkit-scrollbar { display: none; }
+  .page-nav a, .subnav a { min-height: var(--tap); }
+  .page-nav a { flex: 0 0 auto; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
   /* One scrollable row instead of three wrapped ones: the filter bar sits above
      every listing, and every wrapped row costs a film card's worth of space. */
   .filters {
-    padding: 6px 12px 2px;
+    padding: 4px 12px 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1678,30 +1745,60 @@ a.stat-name:hover { color: var(--accent); }
   .filters::-webkit-scrollbar { display: none; }
   .filters > * { flex: 0 0 auto; }
   .chip, .select { height: 44px; }
-  .nearbar { padding: 6px 12px 0; }
-  .near-form { max-width: none; }
+  .nearbar { padding: 4px 12px 0; }
+  .near-row { flex-wrap: nowrap; gap: 6px; }
+  .near-form { flex: 1 1 0; min-width: 0; max-width: none; }
   .near-me, #near-q { height: 44px; }
   .near-me { font-size: 14px; }
+  .near-clear {
+    min-width: var(--tap); min-height: var(--tap);
+    margin: 0 0 0 2px; padding: 0 6px;
+  }
+  /* Icon-only nav links get their text label on touch screens, where a hover
+     tooltip never appears. The row still fits in one scrollable line at 320px. */
+  .page-nav a.nav-icon { min-width: 0; padding: 0 8px; gap: 4px; }
+  .nav-ico { display: none; }
+  .page-nav a.nav-icon .sr-only {
+    position: static; width: auto; height: auto; margin: 0;
+    overflow: visible; clip: auto; white-space: nowrap;
+  }
   .near-icon { width: 16px; height: 16px; }
-  .main { padding: 10px 12px 48px; }
-  .soon { padding: 7px 10px 3px; margin-bottom: 10px; }
-  .soon-row { gap: 8px; padding: 5px 0; }
+  .main { padding: 10px 12px 56px; }
+  .soon { margin-bottom: 10px; }
+  .soon-head { min-height: var(--tap); padding: 0 12px; }
+  .soon-list { padding: 0 10px 3px; }
+  .soon-row { gap: 8px; padding: 3px 0; }
   .soon-when { flex-basis: 56px; }
-  .soon-title { font-size: 13px; }
+  .soon-time { min-height: var(--tap); }
+  .soon-title {
+    display: flex; align-items: center; min-height: var(--tap);
+    font-size: 13px;
+  }
   .soon-meta { font-size: 11px; }
   .day-head { margin-bottom: 8px; }
   .day-head h1 { font-size: 17px; }
   .cinema-title-row h1 { font-size: 17px; }
   .cinema-day-head h2 { font-size: 15px; }
   .cinema-film { padding: 8px 10px; }
-  .cinema-film-poster .poster { width: 40px; height: 60px; }
+  .cinema-film-poster .poster { width: 44px; height: 66px; }
   .cinema-film-title { font-size: 13.5px; }
-  .film > summary, .film-details > summary { padding: 5px 38px 5px 9px; gap: 8px; min-height: 54px; }
+  .film > summary, .film-details > summary { padding: 5px 48px 5px 9px; gap: 8px; min-height: 54px; }
   .poster { width: 34px; height: 51px; }
   .film-title { font-size: 13.5px; }
   .film-meta { font-size: 11px; }
   .film-times .time { font-size: 10px; }
-  .film-open { top: 13px; right: 9px; width: 28px; height: 28px; }
+  .film-open { top: 5px; right: 3px; width: var(--tap); height: var(--tap); }
+  .venue-link { width: var(--tap); height: var(--tap); }
+  .cine-link { min-height: var(--tap); }
+  /* Expanded card bodies are now all touch-sized: venue names, travel links
+     and the film-page link keep a 44px row instead of 17px text targets. */
+  .film-body .venue-name-link,
+  .film-body a.travel,
+  .film-body .film-link a {
+    display: inline-flex; align-items: center; min-height: var(--tap);
+  }
+  .stat-name { display: flex; align-items: center; min-height: var(--tap); }
+  .time-head { min-height: var(--tap); align-items: center; }
   .count-sessions { display: none; }
   .view-bar { max-width: none; margin: 6px 0 0; }
   .view-row { max-width: none; margin: 6px 0 0; gap: 7px; }
@@ -1717,6 +1814,11 @@ a.stat-name:hover { color: var(--accent); }
   .search-head h1 { font-size: 18px; }
   .seg-btn { height: 44px; font-size: 13.5px; }
   .session-table thead th, .session-table tbody td { padding-left: 4px; padding-right: 4px; }
+  .session { align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding-top: 0; padding-bottom: 0; }
+  .cinema-back { min-height: var(--tap); }
+  .cinema-film-poster { min-width: var(--tap); }
+  .scores .score { min-height: var(--tap); padding-top: 0; padding-bottom: 0; }
+  .trailer { display: inline-flex; align-items: center; min-height: var(--tap); }
   .st-notes { font-size: 11.5px; }
   .film-hero { gap: 12px; }
   .film-hero h1 { font-size: 20px; }

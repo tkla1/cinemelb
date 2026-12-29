@@ -41,7 +41,7 @@ def main() -> int:
 
     for theme in ("dark", "light"):
         values = {name: item["$value"] for name, item in color[theme].items()}
-        surfaces = ("bg", "panel", "card", "card-2")
+        surfaces = ("bg", "bg-2", "panel", "card", "card-2")
         print(f"\n{theme}")
         for token in ("text", "text-2", "text-3"):
             worst = min((ratio(values[token], values[surface]), surface)
@@ -57,6 +57,13 @@ def main() -> int:
             if value < 4.5:
                 failures += 1
             print(f"  {status} {fg:12} {value:5.2f}:1 on {bg}")
+        for token in ("score-imdb", "score-rt", "score-mc"):
+            worst = min((ratio(values[token], values[surface]), surface)
+                        for surface in ("card", "card-2"))
+            status = "OK  " if worst[0] >= 4.5 else "FAIL"
+            if worst[0] < 4.5:
+                failures += 1
+            print(f"  {status} {token:12} {worst[0]:5.2f}:1 on {worst[1]}")
         for token in ("line", "line-2"):
             value = ratio(values[token], values["bg"])
             print(f"  WARN {token:12} {value:5.2f}:1 on bg (border; phase 3)")

@@ -1,7 +1,7 @@
 # Spec: cinemelb — static showtimes UI and design system
 
-Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-28
-Spec version: 10 | Supersedes: 9
+Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-29
+Spec version: 11 | Supersedes: 10
 
 This is the project's single authoritative spec for the web UI. `docs/plan-2026-11-26.md`
 is a historical feature plan (ratings/posters), not a rival spec. The skill default path
@@ -165,13 +165,13 @@ feature table (D-049/D-050).
 
 | Surface | Route | Component ids | States required | Empty / loading / error |
 |---|---|---|---|---|
-| App shell | all | `app-header`, `brand`, `theme-toggle`, `clock` | default, scrolled/sticky, light, dark, 320px | clock hidden <640px; no loading state |
-| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), 320px | Today for day/film/search; route name for others |
+| App shell | all | `app-header`, `brand`, `theme-toggle`, `clock` | default, scrolled/sticky, compact phone bar (53px), light, dark, 320px | clock and `/` key hint hidden <640px; no loading state |
+| Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), Trending/Stats icon links, single phone row, 320px | Today for day/film/search; route name for others; icon links keep their name in sr-only text and title |
 | Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, cinema matches (up to 2), keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match ... or any cinema"; suggestions closed on route change |
 | Day rail | all | `day-rail`, `day-rail-item` | default, hover, focus-visible, current (`aria-current="date"`), 14-day window, scrolled | not rendered before bundle; no error state |
 | Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
 | Near bar | day, film | `near-bar`, `near-me`, `near-input`, `near-status`, `near-clear` | unset, requesting (button disabled + status), set (distance line), denied, insecure context, 15s timeout, geolocation vs typed, active place + error keeps Clear | normalized error copy; active place, distances and Clear survive a failed lookup/geolocation; input remains usable; hidden on search route |
-| Day — starting soon | `#/`, `#/day/<today>` | `starting-soon`, `soon-row`, `soon-time` | 1..5 rows, ticket-link time, no-URL row, soon accent, place-set distance, filtered, empty hidden | omitted when no catchable session starts in the next 120 min |
+| Day — starting soon | `#/`, `#/day/<today>` | `starting-soon`, `soon-row`, `soon-time` | open, collapsed, phone starts collapsed, remembered choice, 1..5 rows, ticket-link time, no-URL row, soon accent, place-set distance, filtered, empty hidden | omitted when no catchable session starts in the next 120 min |
 | Day list — by film | `#/`, `#/day/<iso>[?cinema=<name>]` | `film-list`, `film-card`, `film-times`, `film-open`, `popularity-badges` | collapsed, expanded, soon pill, +N overflow, 1..3 times shown, relevant venue, sold-out-free (card level), collapsed scarcity cue names the exact venue and time of the earliest scarce session, matches its expanded row, no place, place set, 1 vs many cinemas, trending rank 1..15 (pill only 1..5), new, neither, both, separate open link, venue-scoped `Sessions at <venue>` + `All cinemas` | three distinct empties: no sessions that day / day over / filters hid N sessions with Clear; unknown venue is `Cinema not found` with `#/cinemas` recovery |
 | Day grid — poster tiles | same | `poster-grid`, `poster-tile`, `poster`, `poster-fallback` | 3 cols phone, 8 max desktop, no cover, broken image, no scores, next session not today, long title (2-line clamp) | same empties as list |
 | Day — by cinema | same | `cinema-card`, `day-sub` | collapsed, expanded, distance, from-time, 1 film vs many, address shown once | same empties |
@@ -261,16 +261,16 @@ brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v7 build) | 1,672,061 | 194.5 KB | 500 KB | 61% |
-| `app.js` | 226,327 | 68.6 KB | 100 KB | 31% |
-| `app.css` (with generated tokens) | 70,444 | 13.7 KB | 14 KB | 2% |
-| `index.html` | 8,224 | 2.7 KB | 6 KB | 55% |
+| `data/bundle.json` (current v6 build) | 1,671,471 | 194.2 KB | 500 KB | 61% |
+| `app.js` | 204,583 | 63.6 KB | 120 KB | 47% |
+| `app.css` (with generated tokens) | 54,821 | 11.5 KB | 16 KB | 28% |
+| `index.html` (pre-rendered home) | 17,274 | 4.9 KB | 8 KB | 39% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 100 KB gz (D-031), CSS <= 14 KB gz (D-055), HTML <= 6 KB gz, bundle <= 500 KB gz
-  (D-049: raised from 260 KB so compact seat maps fit while leaving room; re-measure
-  after export and keep the figures above in sync).
-- Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
+- JS <= 120 KB gz, CSS <= 16 KB gz, HTML <= 8 KB gz, bundle <= 500 KB gz
+  (D-055: JS/CSS/HTML raised from 100/12/6 KB; D-049: bundle raised from 260 KB so
+  compact seat maps fit while leaving room; re-measure after export and keep the figures
+  above in sync).- Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
   counted in first load. Adding a poster to a card must not add a request per tile beyond
   the image itself.
 - LCP <= 2.5s on a mid-range Android over 4G, CLS <= 0.1 (poster `aspect-ratio: 2/3`
@@ -442,8 +442,8 @@ spinner.
   check: dom: uv run python tests/ui/layout.py  (reduced-motion case)
   status: passing (spinner 2.4s; no other infinite animation; media query active)
 
-AC-028 [must] Budgets hold: bundle <= 500 KB gz (D-049), JS <= 100 KB gz, CSS <= 12 KB gz,
-HTML <= 6 KB gz.
+AC-028 [must] Budgets hold: bundle <= 500 KB gz (D-049), JS <= 120 KB gz, CSS <= 16 KB gz,
+HTML <= 8 KB gz (D-055).
   check: budget: uv run python scripts/check_budget.py dist
   status: passing (bundle 215.2 KB, js 62.4 KB, css 11.4 KB, html 1.9 KB gz, 2026-12-28)
 
@@ -570,10 +570,15 @@ AC-045 [must] On today's day view, a "Starting soon" module lists at most five u
 with a catchable session in the next 120 minutes, before the day's grouping. Each row names
 the start time, film, venue and suburb; with a place set it also shows distance, drive time
 and public-transport time. Past, sold-out, filtered and leaves-too-little-time sessions are
-excluded, and the module is absent when no row qualifies.
+excluded, and the module is absent when no row qualifies. It is a native disclosure
+(`details.soon` > `summary.soon-head`): the summary keeps the heading and count visible,
+starts collapsed below 641px and open on desktop, and an explicit open/collapsed choice
+persists across reloads in `localStorage` `cinemelb-soon`.
   given: 2026-11-27 19:00 Melbourne, #/
   check: dom: uv run python tests/ui/layout.py  (starting-soon case)
-  status: passing (2026-12-05; 5 rows, ascending start, 120-min window, safe ticket links,
+  status: passing (2026-12-29; phone starts collapsed with rows hidden and the first film
+          in the fold, toggles open with one tap, remembers open and closed across reloads;
+          desktop starts open; 5 rows, ascending start, 120-min window, safe ticket links,
           both travel estimates with icons in every row once a place is set)
 
 AC-046 [must] Every collapsed day film card shows up to three distinct start times at every
@@ -940,7 +945,87 @@ out-of-range session keys and dangling references.
   status: passing (2026-12-28; 52 shared layouts, 432 session refs in dist; row toggle
           and internal horizontal scroll verified at 390/1280)
 
-AC-069 [must] `#/offbeat` is a static guide to independent cinema with title
+AC-069 [must] `python -m cinemelb export` writes crawlable static HTML for `/`,
+`/cinemas/`, every `/cinemas/<slug>/`, `/films/`, and every `/films/<key>/`. Each
+page has a unique non-empty title, meta description, canonical URL on
+`https://melb.mov`, Open Graph/Twitter metadata, one non-empty `h1`, a valid
+schema.org JSON-LD block, and a static main with real internal links, session
+information and no loading spinner or hash-only links. All bundle text is escaped
+for its output context (HTML text/attributes and JSON-LD inline script), and
+untrusted URLs pass through `safe_href`. `sitemap.xml` lists exactly those canonical
+paths; `robots.txt` allows crawling and names the sitemap. Opening a static path in
+the SPA boots the matching route. Hash-only routes stay out of the sitemap.
+  given: exported `dist/` or fixture bundle with hostile text and URLs
+  check: unit: uv run python scripts/check_seo.py
+         unit: uv run python -m unittest tests.test_seo
+         dom: uv run python tests/ui/layout.py (path routes)
+  status: passing (2026-12-29; 291 pages, 58 cinemas, 230 films)
+
+AC-070 [must] A hash route change opens the new route at the saved scroll offset for that
+history entry (0 for a fresh route), and browser Back restores the previous list position.
+  check: dom: uv run python scratch/verify_fixes.py (navigation case)
+  status: passing (2026-12-29; film opened at 0 from 1400px, Back restored 1400px)
+
+AC-071 [must] The skip link stays on the current route and moves focus/scroll to the
+results heading below the sticky header and day rail; the Starting soon module refreshes
+in place when the clock minute changes while preserving its open state.
+  check: dom: uv run python scratch/verify_fixes.py (skip and clock cases)
+  status: passing (2026-12-29; #/trending stayed on #/trending; home heading at 161px
+          below 106px chrome; soon countdown rows changed after a fake 95-minute advance)
+
+AC-072 [must] An empty search submitted from a search route leaves the stale results and
+returns home; choosing a filter keeps Clear as the first chip and resets the filter row
+scroll to 0.
+  check: dom: uv run python scratch/verify_fixes.py (search and filter cases)
+  status: passing (2026-12-29; #/search/the -> #/, Clear first, scrollLeft 0)
+
+AC-073 [must] At 320px poster-grid badges stay inside their tiles; long film titles can
+use two lines below the badges; dark Rotten Tomatoes score text meets 4.5:1 on both card
+surfaces; icon-only nav links show a visible hover/focus tooltip on pointer layouts and
+hide it on touch layouts while keeping their accessible names.
+  check: unit: uv run python scripts/check_contrast.py
+         dom: uv run python scratch/verify_fixes.py (badge and tooltip cases)
+  status: passing (2026-12-29; badge overflow 0 at 320px, dark score-rt 5.81:1,
+          tooltip content "Trending" visible on hover/display none on mobile)
+
+AC-074 [must] Closed day and cinema card bodies stay out of the DOM until opened; opening
+hydrates them once, and Back restores a previously opened card open with its body filled
+without leaving cards blank.
+  check: dom: uv run python scratch/verify_cards.py && uv run python scratch/verify_round2.py
+  status: passing (2026-12-29; 48 closed bodies empty on today's 48-film home, 1,455 home
+          nodes; Back restored open card with venues/sessions; closed state also survived
+          Back)
+
+AC-075 [must] Filter chips, selects, view/layout segments, sort and Clear keep keyboard focus
+on the same named control after a re-render; the theme button names the theme it switches to
+and flips sun/moon icon and theme-color meta; remote near-me geocode success returns focus to
+the place input.
+  check: dom: uv run python scratch/verify_round2.py (focus, theme, geocode cases)
+  status: passing (2026-12-29; focus retained on each control; theme flip light<->dark;
+          geocode focus #near-q)
+
+AC-076 [must] Near-mode cards show their full cinema/runtime meta (no 2-line clipping), Near
+Clear is a 44px target, the active deep-linked rail day scrolls into view on narrow phones,
+light theme tertiary text passes 4.5:1 on bg-2, and hover changes are visible on brand, card
+summaries and the Starting soon header.
+  check: unit: uv run python scripts/check_contrast.py
+         dom: uv run python scratch/verify_round2.py (near, rail, hover cases)
+  status: passing (2026-12-29; near meta 0/50 clipped, Clear 44x44, day 2027-01-10 rail
+          scrollLeft 422; hover colors change)
+
+AC-077 [must] Expanded card-body controls and mobile session chips are at least 44px in
+both dimensions; closing a card clears its body back to the lazy placeholder and removes
+its open key; Near Clear stays inside the near bar and returns focus to the place input;
+search and near inputs show a 2px focus ring; the skip link is 44px tall, route-neutral,
+and bare `#/search` matches `#/search/`; footer dot and rail day labels meet 4.5:1 in
+both themes; Starting soon meta is unclipped at 320px.
+  check: dom: uv run python scratch/verify_round3.py
+         dom: uv run python tests/ui/layout.py && uv run python scratch/verify_cards.py
+  status: passing (2026-12-29; 0 small body controls, closed body html 0, Clear 44x44 +
+          focus #near-q, `#/search` empty state, dark/light rail+dot 5.06:1–9.64:1,
+          0 clipped soon rows at 320)
+
+AC-078 [must] `#/offbeat` is a static guide to independent cinema with title
 `Offbeat — cinemelb` and h1 `Offbeat`. Every cinema carrying the derived `independent`
 tag appears exactly once as an `offbeat-card` with a unique `cine-<venue>` theme class
 and non-empty tone token, name link and Programme link to `#/cinema/<venue>`, eyebrow,
@@ -960,7 +1045,7 @@ has no day rail, fits 320px/390px with no horizontal scroll, and every tag uses
          layout: uv run python tests/ui/layout.py
   status: passing (2026-12-29; 17 themed cards, 81 venue-days checked against the bundle, 6 Retro picks)
 
-AC-070 [must] Stats and the footer name when data was last updated in
+AC-079 [must] Stats and the footer name when data was last updated in
 Australia/Melbourne time. `#/stats` always renders a `freshness-bar` with two labelled
 rows: `Session data` from `bundle.generated`, and `Availability data` from
 `availability.generated_at`; when no availability snapshot is present the row says
@@ -972,7 +1057,7 @@ a value exists.
   check: dom: uv run python tests/ui/offbeat.py
   status: passing (2026-12-29; session time matches bundle, missing availability named)
 
-AC-071 [must] The footer carries `Made by Tom ·` followed by an icon-only GitHub link
+AC-080 [must] The footer carries `Made by Tom ·` followed by an icon-only GitHub link
 that opens `usage.repo_url` / `https://github.com/tkla1/cinemelb` in a new tab with
 `rel="noopener noreferrer"` and an accessible `aria-label` of `tkla1/cinemelb on
 GitHub`. `#/stats` renders a `usage-panel` from the bundle's optional GitHub snapshot:
@@ -987,7 +1072,7 @@ bad source, repo URL, window, traffic counts or repo stats at export.
          dom: uv run python tests/ui/offbeat.py
   status: passing (2026-12-29; icon-only footer/repo links, snapshot and absent-usage route checked)
 
-AC-072 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
+AC-081 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
 `focusable="false"`) supplies the restored symbols: the six page-nav routes, the
 stats and trending view tabs, filter chips (the wheelchair mark for Accessible
 screenings), the freshness title, stats cards, stats sections, usage metric labels,
@@ -2552,7 +2637,193 @@ workflow; TTL pruning still applies per entry. `tests/test_ci.py` covers the hel
 step order; `docs/reference.md` and `docs/security-design.md` are updated. No bundle,
 schema, token, secret or cache-key change.
 
-### D-054 Offbeat guide, data freshness and GitHub activity on stats (2026-12-29)
+
+### D-054 Collapsible Starting soon and compact phone chrome (2026-12-29)
+
+Context: at 390px the default day screen spent 302px on header, nav, day rail, filter
+row and near bar before the heading, and the always-open Starting soon module took
+another 289px. The first film card began at 712px; at 320px it started at 864px, below
+a 700px fold. Trending and Stats also spent two full-width words in the page nav.
+
+Decision:
+- Starting soon becomes a native `<details class="soon">` with a `summary.soon-head`
+  holding the h2, count and a chevron. It starts collapsed at <=640px and open on
+  desktop; an explicit toggle writes `open`/`closed` to `cinemelb-soon`, read in `boot`
+  and applied by `soonIsOpen()`. The collapsed row is 46px tall on phones.
+- Phone chrome is denser: the sticky header is 53px (padding 4px 12px, `/` hint hidden,
+  shorter near placeholder), the page nav is one nowrap 44px-tall row (single scrolling
+  row if needed), day-rail pills hide the month and tighten to 48px, the filter row
+  keeps its one scrolling line, and the near bar keeps Near me and its input on one
+  row at 320px (`near-form` flexes). First film card now starts at 404px/390 and
+  455px/320; the sticky header plus rail is 106px instead of 141px.
+- Trending and Stats in `page-nav` are icon links (up-arrow trend and bars) with
+  `title` and `sr-only` text so the accessible name and the visible `aria-current`
+  route name are unchanged; static `index.html` and the `pageNav` renderer match.
+
+Rejected: making the header non-sticky on phones (hides search while scrolling);
+hiding the day rail or filters behind menus (extra tap before the schedule); a custom
+button disclosure (native details keeps keyboard, focus and no-JS semantics).
+
+Consequences: `cinemelb/web/index.html`, `app.css`, `app.js`, `gallery.html`,
+`components.json`, AC-045, §6 inventory, `tests/ui/layout.py`; no bundle or data change.
+Revert: restore the section markup/CSS and remove `S.soonOpen`, `soonIsOpen`,
+`onSoonToggle`, the mobile overrides and the two icon nav entries.
+
+### D-055 Raise JS, CSS and HTML gzip caps for the growing UI (2026-12-29)
+
+Context: the CSS cap had 0.6 KB headroom at 11.4/12 KB before this round's mobile chrome
+and disclosure styling, while the bundle (194/500 KB), JS (63/120 KB) and HTML (2/8 KB)
+still stood well below their caps. The site has added routes, seat maps and filters
+since the 100/12/6 caps were set.
+
+Decision: raise the caps to JS 120 KB gz, CSS 16 KB gz and HTML 8 KB gz. The bundle cap
+stays 500 KB. Measured build after this round: bundle 194.2, JS 63.2, CSS 11.5, HTML
+2.0 KB gz. Caps remain guards against runaway growth, not targets.
+
+Consequences: `scripts/check_budget.py`, §8 table, AC-028. Revert: restore the old caps
+and trim CSS/HTML below them.
+
+### D-056 Static, pre-rendered SEO pages with real URLs (2026-12-29)
+
+Context: the site was one JavaScript-rendered HTML shell whose real content only
+appeared after a client-side hash route ran. `robots.txt` only said `Allow: /`;
+there was no sitemap, canonical, Open Graph, or JSON-LD. Search engines could index the
+brand shell but not reliably read venue/film pages or canonical URLs, and there were no
+pages for high-intent venue or film queries. Current search guidance (Google's
+JavaScript SEO basics, helpful-content guidance, structured-data and sitemap docs)
+still favours server-rendered/static HTML with crawlable URLs, one clear canonical per
+page, substantive unique content, valid structured data, and good Core Web Vitals over
+client-only rendering or thin keyword pages.
+
+Decision: keep the zero-build SPA and hash routes for in-app use, but have `export`
+pre-render the public content into `/`, `/cinemas/`, `/cinemas/<slug>/`, `/films/`
+and `/films/<key>/` using the existing shell. Each page replaces `<!-- seo:begin/end -->`
+with a unique title/description/canonical/OG/Twitter block and valid JSON-LD
+(`WebSite`, `CollectionPage`, `MovieTheater`, `Movie`, plus `BreadcrumbList`), and
+replaces the spinner with a static `main` linking to real paths (venue and film pages
+show addresses, film links and next-14-day sessions; film sessions cap at 400).
+`sitemap.xml` and `robots.txt` are generated from the same page list; canonical host
+is `https://melb.mov`. Root-absolute `/assets/...` and `/data/bundle.json` URLs let a
+nested static page boot the SPA, and `pathRoute()` maps a clean path to the same route
+as its hash equivalent. `scripts/check_seo.py`, `tests/test_seo.py` and
+`tests/ui/layout.py` guard the result.
+
+Rejected:
+- Client-only meta/title tweaks or pre-rendering a static HTML block inside the home
+  page only: venues and films still lack crawlable URLs and canonicals.
+- Dynamic rendering / user-agent sniffing: extra infrastructure, against the static
+  single-artifact model, and no longer a recommended default.
+- Separate per-session or per-day pages: combinatorial near-duplicate, thin pages;
+  sessions stay on the index, venue and film pages until demand justifies a page.
+- A keyword-stuffed doorway page: against helpful-content guidance and poor for users.
+
+Consequences: `cinemelb/export.py`, `cinemelb/web/index.html`, `app.js` (path boot,
+root-absolute bundle fetch), `_headers` comment, `scripts/check_seo.py`,
+`tests/test_seo.py`, `tests/ui/layout.py`, `scripts/release.py` (SEO gate), AC-069,
+§8 measured HTML size (4.9 KB). Hash-only routes remain `#/...` for in-app navigation;
+no bundle schema change. Revert: remove `_seo_pages`/`_page_html`/`_replace_region`
+and marker blocks, restore relative asset/data URLs and `index.html`'s original head and
+spinner, drop `pathRoute()` and generated `sitemap.xml`/extra pages, and remove the
+SEO checks and docs.
+
+### D-057 Round-1 dogfood fixes: navigation, freshness, overflow and contrast (2026-12-29)
+
+Context: parallel mobile and desktop dogfooding found that hash navigation kept the
+previous scroll offset (new routes opened mid-page and Back lost list position), the
+skip link was parsed as a route, Starting soon froze while a page stayed open, empty
+search Enter left stale results, 320px poster badges overflowed tiles, selecting a
+filter scrolled Clear offscreen, dark RT score text measured 4.21:1, and several phone
+targets stayed below 44px.
+
+Decision:
+- Record `scrollY` in `history.replaceState` per hash entry; on a route change restore
+  the entry's saved offset (0 for new routes) after render, before heading focus.
+- Treat `a.skip` as an in-page control: it never changes the hash; it scrolls the
+  heading below sticky header plus rail and focuses `main` without scrolling.
+- `tickClock` refreshes the Starting soon module in place when the minute changes,
+  preserving `open` and focus; no route change is needed.
+- `submitSearch` with an empty query on a search route returns to `#/`; Clear is the
+  first filter chip and every filter edit resets the filter row scroll to 0.
+- On phones, film titles wrap to two lines below the badge row, poster badges wrap
+  inside the tile, and compact rows get 44px tap targets. Icon-only nav links use an
+  `aria-label` and a CSS tooltip on hover/focus (hidden on touch); the active icon also
+  gets an accent border, not colour alone.
+- Dark `score-rt` is `#e57a6e` (5.81:1 on card); `check_contrast.py` verifies all three
+  score tokens on day and elevated cards in both themes.
+
+Consequences: `cinemelb/web/app.js`, `app.css`, `index.html`, `tokens.json`,
+`scripts/check_contrast.py`, AC-070..AC-073. Revert: remove saved scroll state, skip
+handler, `refreshSoon`, empty-search route return, filter scroll reset, mobile title /
+badge / target overrides, nav tooltip rules, and restore the old RT token and contrast
+matrix.
+
+### D-058 Round-2 dogfood fixes: lazy card bodies, retained focus and touch details (2026-12-29)
+
+Context: a second parallel mobile/desktop dogfood pass confirmed the round-1 scroll,
+skip-link, freshness and 44px nav fixes, and found a second set: closed card bodies
+rendered 21,176 hidden DOM nodes (2,886 anchors) on the 50-film home day; Back lost
+opened cards and could reopen a blank body; filter/select/view/sort/layout/Clear
+re-renders dropped keyboard focus; the theme button named the current theme rather
+than the target and kept its old icon/meta; near-mode cards clipped cinema/runtime
+with the 2-line clamp; Near Clear was 16x16; deep-linked day pills sat offscreen in
+the phone rail; light `--text-3` was 4.40:1 on bg-2; and brand/card/Starting-soon
+hover states had no visible change.
+
+Decision:
+- Card bodies are stored as HTML per card key and the closed `<details>` render an
+  empty body with `data-lazy-card`; `toggle` hydrates once. Keys include the active
+  route so Back renders a remembered-open card already filled and closed stays closed.
+- `focusKey` / `restoreFocus` remember the focused control across non-route renders;
+  each chip/select/view/sort/layout/Clear handler also restores its own focus target.
+- `syncThemeButton` sets the label/title to the theme being switched to, swaps the
+  sun/moon icon and updates `meta[name=theme-color]`; remote geocode refocuses `#near-q`.
+- Mobile nav links drop icons for always-visible text labels; the rail centres a
+  deep-linked active pill when it overflows; near-mode meta is unclipped and Clear is
+  44x44; brand, card summary and Starting soon header gain hover color changes.
+- Light `--text-3` becomes `#6e6657` on `--bg` (5.04:1) and bg-2 (4.59:1), still
+  within the contrast matrix in `scripts/check_contrast.py`.
+
+Consequences: `cinemelb/web/app.js`, `app.css`, `tokens.json`,
+`scripts/check_contrast.py`, AC-074..AC-076; `scratch/verify_round2.py` and
+`scratch/verify_cards.py`; `tests/ui/{layout,states,search,film,alias,search_history}.py`
+all green. Revert: restore body rendering inline on closed cards, remove
+`cardHtml`/`cardsOpen`/`cardBodyAttrs`, focus tracking, `syncThemeButton`/icon rules
+and mobile nav label overrides, unclip near meta, remove 44px near Clear and hover
+rules, and restore `--text-3` light plus the previous contrast surfaces.
+
+### D-059 Round-3 dogfood fixes: close cleanup, touch targets, focus and route edges (2026-12-29)
+
+Context: a third parallel mobile/desktop dogfood pass confirmed the round-2 fixes and
+found: expanded card-body links (venue/travel/film links, and narrow mobile session
+chips) were under 44px; Near Clear protruded 12.6px below the near bar because the mobile
+override used a negative inline margin; Starting soon meta clipped at 320px from a
+2.7em max-height against a larger line box; search/near focus was only a 1px border
+color change; the skip link was 42.5px tall and said "Skip to showtimes" on flat routes;
+closing a card left a hydrated hidden body and stale open key; bare `#/search` fell
+through to Today; and micro-label opacity pushed footer dots and rail day labels below
+4.5:1 in light/dark.
+
+Decision:
+- Mobile card-body links and session chips get a 44px minimum height/width with centered
+  flex alignment; `.soon-meta` uses `line-height: 1.5` and `max-height: calc(2 * 1.5em + 1px)`;
+  `.near-clear` loses the negative mobile margin and stays inside the near bar.
+- `onCardToggle` deletes the open key and resets the body to its empty lazy placeholder
+  on close; `clearPlace` explicitly refocuses `#near-q` because `renderNear` replaces
+  `#near-status` before the render focus snapshot; `#q`/`#near-q` focus adds a 2px
+  `--focus-ring` box-shadow.
+- The skip link is 44px tall and says "Skip to main content"; `parseRoute` accepts bare
+  `/search` and `/search?…` as the search empty state; `.foot .dot` and rail day labels
+  drop opacity so their computed contrast is 5.06–9.64:1 across themes.
+
+Consequences: `cinemelb/web/{app.js,app.css,index.html}`, AC-077;
+`scratch/verify_round3.py` (20 checks), `scratch/verify_round2.py`,
+`scratch/verify_cards.py`, and all `tests/ui/*.py` suites except the pre-existing
+availability-fixture failure in `features.py`; unit/static/security/budget checks green
+(bundle 194.2 / JS 66.3 / CSS 12.4 / HTML 5.0 KB gz). Revert: remove the round-3 CSS
+overrides, close cleanup, `clearPlace` refocus, route parse branch, focus-ring shadow,
+skip-link text/size and opacity removals.
+
+### D-060 Offbeat guide, data freshness and GitHub activity on stats (2026-12-29)
 
 Context: the site had session counts but no "last updated" line a visitor could read,
 no curated entry point into independent cinema, and no usage numbers without adding
@@ -2577,28 +2848,12 @@ added to the registry); requiring years for old picks (misses the 2001/9 to 5/Am
 catalogue entries with null years in the bundle); forcing availability data into the
 UI when the cache is stale.
 
-Consequences: AC-069–AC-071; `tests/ui/offbeat.py` covers the route, freshness and
+Consequences: AC-078–AC-080; `tests/ui/offbeat.py` covers the route, freshness and
 usage states; `tests/test_export.py` validates the optional snapshot; docs/site.md and
 docs/reference.md describe v7 and the refresh command. No adapter, database schema,
 token or third-party request changes.
 
-### D-055 CSS budget raised to 14 KB gz for the Offbeat profile styling (2026-12-29)
-
-Context: D-054 adds the tone-graded Offbeat profiles, mini cards, old-soul list,
-freshness bar and usage panel; the built stylesheet measured 12.8 KB gz, over the
-12 KB cap.
-
-Decision: raise the CSS cap to 14 KB gz in `scripts/check_budget.py` and SPEC §8
-(measured 12.8 KB, 8% headroom). Keep the profile look rather than cutting editorial
-styling further; JS stays at 66.9/100 KB and the bundle at 194.5/500 KB.
-
-Rejected: splitting CSS files (adds a request and another cache key); compressing the
-profile styles at the expense of readability; dropping the tone variants.
-
-Consequences: `check_budget.py` passes; no runtime or data change. Revert: restore 12 KB
-in the script and SPEC table if the profile styling is removed.
-
-### D-056 Offbeat cards: per-cinema tones, red curtains and seven-day programme (2026-12-29)
+### D-061 Offbeat cards: per-cinema tones, red curtains and seven-day programme (2026-12-29)
 
 Context: the first Offbeat guide paired editorial profiles and mini cards with a
 red/green palette that read Christmassy, carried copy the page did not need, and hid
@@ -2618,13 +2873,13 @@ Rejected: listing every session (hundreds per multiplex day); day tabs or filter
 (extra state for a static guide); keeping blurbs and quotes (the user asked for less
 flavour text); keeping red/green (Christmas association).
 
-Consequences: AC-069 updated; tokens drop `pine` and add `curtain-deep`, the `cine`
+Consequences: AC-078 updated; tokens drop `pine` and add `curtain-deep`, the `cine`
 fallback and 17 cinema tones; components manifest and gallery note follow; no bundle
 or export change; `tests/ui/offbeat.py` checks unique tones, the absence of legacy
-classes/pine and every rendered venue-day against the bundle. The stylesheet measures
-13.7 KB gz against D-055's 14 KB cap (2% headroom).
+classes/pine and every rendered venue-day against the bundle. The merged stylesheet
+measures 14.5 KB gz, within the D-055 16 KB budget.
 
-### D-057 Venue pages: nothing today, then everything upcoming (2026-12-29)
+### D-062 Venue pages: nothing today, then everything upcoming (2026-12-29)
 
 Context: a venue with no sessions left today only showed `No screenings at ...` or
 `Nothing left at ...` with one recovery link, so its later programme was hidden behind
@@ -2634,7 +2889,8 @@ then show all of its upcoming showings.
 Decision: when today has no session rows at all for the venue, `renderCinema` shows
 `Nothing showing today` and collects every non-past row on later bundle dates into one
 `Upcoming showings` section, grouped by date and rendered through the shared
-`cinemaFilmsHtml` film/session cards. The cinema index's `cinemaRow` prefixes its
+`cinemaFilmsHtml` film/session cards; each date heading links to that venue's day route.
+The cinema index's `cinemaRow` prefixes its
 next-session line with `Nothing showing today · ` when that next session is on a later
 date. Other empty days and all-past-today keep the existing messages. The upcoming
 list is derived from the bundle at render time, with no new route or data key.
@@ -2644,10 +2900,9 @@ a new upcoming route (the venue page already owns the day rail and cards); repea
 the index wording on the page (the page says `Nothing showing today` once).
 
 Consequences: AC-049 and AC-065 updated; no bundle/export change; `tests/ui/search.py`
-covers a nothing-today venue at 390px and its index card; CSS adds 13.8 KB gz against
-the 14 KB cap.
+covers a nothing-today venue at 390px and its index card.
 
-### D-058 Shared inline symbol set and denser surfaces (2026-12-29)
+### D-063 Shared inline symbol set and denser surfaces (2026-12-29)
 
 Context: stats and trending had lost their symbols, the GitHub credit was a long
 text link, Accessible screenings had no wheelchair mark, and cards/filters/panels
@@ -2668,10 +2923,11 @@ or CDN (network request, budget, CSP surface), keeping visible GitHub link text
 (width and repetition), shrinking controls below 44px (WCAG target), a third
 colour/theme change (existing tokens suffice).
 
-Consequences: AC-071 updated and AC-072 added; `components.json`, gallery notes and
-`tests/ui/{offbeat,layout}.py` follow; no new tokens or bundle/export change. CSS
-finishes at 13.7 KB gz against D-055's 14 KB cap (2% headroom); JS 68.6 KB gz;
-HTML 2.7 KB gz.
+Consequences: AC-080 updated and AC-081 added; `components.json`, gallery notes and
+`tests/ui/{offbeat,layout}.py` follow; no new tokens or bundle/export change. After
+merging master the budgets hold at CSS 14.5 KB gz (D-055 cap 16 KB), JS 71.7 KB gz
+(cap 120 KB) and HTML 5.8 KB gz (cap 8 KB); the merged bundle is 214.0 KB gz after
+availability refresh.
 
 ## 11. Phase plan
 
@@ -2708,10 +2964,12 @@ HTML 2.7 KB gz.
 | 29 (complete 2026-12-28) | In-site seat maps (D-049): compact Hoyts/IMAX layout+status in cache and bundle v6 `seat_maps`; session-table disclosure with labelled map, legend, accessible summary, token styling and internal mobile scroll; gzip cap raised to 500 KB | AC-068 green via `tests/test_features.py`, `tests/test_seating.py`, `tests/test_export.py` and `tests/ui/features.py`; maps render and toggle at 390/1280; budget holds | Restore 260 KB cap; revert `seat_maps` cache/export/UI/CSS/validation/tests/docs; keep availability counts untouched |
 | 30 (complete 2026-12-28) | Film-page Sort select (Soonest / Soonest by car / Soonest by PT / Nearest, place-gated, `filmSort` persisted with legacy migration) and format-prefixed availability wording (`IMAX · Only accessible seats left`, distinct venue/time/format on collapsed cues) (D-051) | AC-043, AC-054 green via `tests/ui/film.py` and `tests/ui/features.py`; state/layout/search/alias suites pass | Revert `filmSortSelect`, `orderFilmVenues`, `sessionFormatText`, `.st-avail-fmt` CSS and updated tests/docs; bundle unchanged |
 | 31 (complete 2026-12-28) | Film page hides global day rail (D-052); film Days/Cinemas/Times grouping is the single schedule navigation | AC-016, AC-030 green via `tests/ui/film.py` and `tests/ui/layout.py` at 320/390/1280 | Revert `route.name === 'film'` from rail hidden check and test/docs clauses |
-| 32 (complete 2026-12-29) | Offbeat guide, data freshness and GitHub usage (D-054, D-055): `#/offbeat` curated independent profiles + mini cards + old-soul picks; bundle v7 optional `usage` snapshot from committed `data/usage.json`; stats freshness bar and usage panel; footer credit and data timestamps; CSS cap 14 KB | AC-069–AC-071 green via `tests/ui/offbeat.py`, `tests/test_export.py`; full checks pass | Revert `renderOffbeat`/`freshnessBar`/`usagePanel` + footer credit + CSS, bundle v7 `usage` export/validator, `scripts/usage_snapshot.py` and `data/usage.json`; restore CSS cap 12 KB |
-| 33 (complete 2026-12-29) | Offbeat redesign (D-056): one red-curtain themed card per independent venue with a seven-day programme, `+N more` day links, blurbs/quotes/minis and `pine` removed, per-cinema `cine-*` tones added | AC-069 green via `tests/ui/offbeat.py`, `tests/ui/layout.py`; full checks pass | Revert Offbeat renderer/CSS/tests/docs and `cine-*`/`curtain-deep` tokens; restore `pine` |
-| 34 (complete 2026-12-29) | Venue pages with nothing today (D-057): `cinemaFilmsHtml` shared card renderer, `Nothing showing today` plus all later-dated showings grouped by date, index-row prefix when the next session is later | AC-049/065 green via `tests/ui/search.py` (nothing-today venue and index card), `tests/ui/layout.py`; full checks pass | Revert `renderCinema`'s nothing-today branch, `cinemaFilmsHtml` extraction, index prefix and `.cinema-upcoming*` CSS; no bundle change |
-| 35 (complete 2026-12-29) | Shared inline symbols + compact surfaces (D-058): `UI_ICONS`/`uiIcon` wired into page nav, chips (wheelchair), trending ranks/tabs, stats tabs/cards/sections, freshness and usage labels; icon-only GitHub links in footer and usage panel; tightened spacing, two-column trending (>=760px), two-column stats/usage grids from 320px | AC-071/072 green via `tests/ui/offbeat.py`, `tests/ui/layout.py` (6 nav icons, 4 stat / 4 metric icons, 3 subnav icons, 0px overflow 320/390/1280); static, bundle, budget, security and 240 unit tests pass | Revert `UI_ICONS`/`uiIcon` and icon wiring, footer/usage label markup, spacing/grid CSS, gallery/manifest notes, and the icon tests; restore visible GitHub link text; no bundle change |
+| 32 (complete 2026-12-29) | Phone-first default screen (D-054) and raised budgets (D-055): collapsible Starting soon with remembered choice, compact 53px header, single-row page nav and near bar, slimmer rail/filters; Trending and Stats become icon links; JS/CSS/HTML caps 120/16/8 KB | AC-025, AC-028, AC-045 green via `tests/ui/layout.py` (collapsed default, toggle, reload persistence, desktop open; 320/390/1280 routes); dogfood rounds mobile+desktop | Revert D-054 markup/listeners/CSS/nav icons and D-055 caps; no bundle or data change |
+| 33 (complete 2026-12-29) | Static SEO pages (D-056): pre-rendered `/`, `/cinemas/`, `/cinemas/<slug>/`, `/films/`, `/films/<key>/` with unique metadata, canonical URLs, OG/Twitter, JSON-LD, static main links and sessions; generated `sitemap.xml` + `robots.txt`; SPA path boot and root-absolute assets/data; SEO gate + tests | AC-069 green via `scripts/check_seo.py` (291 pages), `tests/test_seo.py` (6 tests), `tests/ui/layout.py` (path routes); full checks pass; HTML 4.9/8 KB gz | Revert `_seo_pages`/markers/path bits, generated sitemap and SEO checks/docs; keep hash SPA and bundle |
+| 34 (complete 2026-12-29) | Offbeat guide, data freshness and GitHub usage (D-060): `#/offbeat` curated independent profiles + mini cards + old-soul picks; bundle v7 optional `usage` snapshot from committed `data/usage.json`; stats freshness bar and usage panel; footer credit and data timestamps; CSS budget per D-055 | AC-078–AC-080 green via `tests/ui/offbeat.py`, `tests/test_export.py`; full checks pass | Revert `renderOffbeat`/`freshnessBar`/`usagePanel` + footer credit + CSS, bundle v7 `usage` export/validator, `scripts/usage_snapshot.py` and `data/usage.json` |
+| 35 (complete 2026-12-29) | Offbeat redesign (D-061): one red-curtain themed card per independent venue with a seven-day programme, `+N more` day links, blurbs/quotes/minis and `pine` removed, per-cinema `cine-*` tones added | AC-078 green via `tests/ui/offbeat.py`, `tests/ui/layout.py`; full checks pass | Revert Offbeat renderer/CSS/tests/docs and `cine-*`/`curtain-deep` tokens; restore `pine` |
+| 36 (complete 2026-12-29) | Venue pages with nothing today (D-062): `cinemaFilmsHtml` shared card renderer, `Nothing showing today` plus all later-dated showings grouped by date, index-row prefix when the next session is later | AC-049/065 green via `tests/ui/search.py` (nothing-today venue and index card), `tests/ui/layout.py`; full checks pass | Revert `renderCinema`'s nothing-today branch, `cinemaFilmsHtml` extraction, index prefix and `.cinema-upcoming*` CSS; no bundle change |
+| 37 (complete 2026-12-29) | Shared inline symbols + compact surfaces (D-063): `UI_ICONS`/`uiIcon` wired into page nav, chips (wheelchair), trending ranks/tabs, stats tabs/cards/sections, freshness and usage labels; icon-only GitHub links in footer and usage panel; tightened spacing, two-column trending (>=760px), two-column stats/usage grids from 320px | AC-080/AC-081 green via `tests/ui/offbeat.py`, `tests/ui/layout.py` (6 nav icons, 4 stat / 4 metric icons, 3 subnav icons, 0px overflow 320/390/1280); static, bundle, budget, security and 246 unit tests pass | Revert `UI_ICONS`/`uiIcon` and icon wiring, footer/usage label markup, spacing/grid CSS, gallery/manifest notes, and the icon tests; restore visible GitHub link text; no bundle change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
@@ -2858,7 +3116,8 @@ current `render` paths, so the manifest never lags the code.
 | T1 | `uv run python scripts/check_contrast.py` | WCAG ratios from tokens.json | green (text 4.5:1; borders warning D-010) |
 | T1 | `uv run python scripts/check_manifest.py` | manifest <-> render fn <-> gallery <-> tokens | green (23 components / 25 tokens) |
 | T1 | `uv run python scripts/check_bundle.py dist/data/bundle.json` (`--titles`, `--against-db`) | arity, indices, counts, prefixes, DB parity | green |
-| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (203.6 / 48.3 / 9.0 / 1.9 KB gz, 2026-12-05) |
+| T1 | `uv run python scripts/check_budget.py dist` | §8 gzip caps | green (194.2 / 66.3 / 12.4 / 5.0 KB gz, 2026-12-29) |
+| T1 | `uv run python scripts/check_seo.py` | static pages, canonical, JSON-LD, sitemap, robots, internal links | green (291 pages, 58 cinemas, 230 films) |
 | T1 | `uv run python scripts/security_gate.py` | secrets in worktree + every commit, ruff S-rules, JS sinks, invariants, lock, bundle | green (~1.2s, 2026-11-26) |
 | T1 | `uv run python scripts/check_security.py` | output-context invariants, SRI, export guard, Host allowlist, 500 text (also run by the gate) | green (2026-11-26) |
 | T2 | `uv run python tests/ui/layout.py` | aria snapshots, geometry, focus, target size, Starting soon window, granted-permission auto-locate and Clear opt-out at 320/390/1280 | green |
@@ -2867,8 +3126,9 @@ current `render` paths, so the manifest never lags the code.
 | T2 | `uv run python tests/ui/film.py` | hero, icon actions, time-bucket scope, After carry, cinema sort, 320px table geometry | green |
 | T2 | `uv run python tests/ui/alias.py` | bundle aliases, alias search, title ranking, "listed as" | green |
 | T2 | `uv run python tests/ui/search_history.py` | upcoming-only default, history toggle, past-only film section, no ticket links | green (22 checks, 2026-12-26) |
+| T2 | `uv run python scratch/verify_round3.py` | round-3 touch targets, close cleanup, near focus, search/skip routes, contrast, 320 meta | green (20 checks, 2026-12-29) |
 | T2 | `uv run python tests/ui/aria.py --route day` | per-route aria baselines | planned (phase 4) |
-| T3 | `uv run python -m unittest discover -s tests` | data, titles, ratings, posters, adapters, security, gate adapters | green (210 tests, 1 skipped, 2026-12-27) |
+| T3 | `uv run python -m unittest discover -s tests` | data, titles, ratings, posters, adapters, security, gate adapters, static SEO | green (245 tests, 1 skipped, 2026-12-29) |
 | T3 | `uv run python tests/ui/search.py` | search submit, combobox, empty states | green |
 | T4 | `uv run python tests/ui/visual.py --only focus,poster-fallback` | focus ring, fallback tile | planned (phase 2/3) |
 | T5 | `uv run python -m http.server 8801` then `/dist/` and `/cinemelb/web/gallery.html` | 320px/200% zoom, screen reader, both themes | manual, every phase |

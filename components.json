@@ -85,6 +85,10 @@
       ],
       "states": [
         "hidden-empty",
+        "open",
+        "collapsed",
+        "phone-default-collapsed",
+        "remembered-choice",
         "rows",
         "ticket-link",
         "no-url",
@@ -102,9 +106,10 @@
         "--focus-ring"
       ],
       "a11y": {
-        "element": "section/ol",
+        "element": "details/summary + ol",
         "heading": "Starting soon",
-        "timeLink": "Tickets for <time> at <venue>, <day>"
+        "timeLink": "Tickets for <time> at <venue>, <day>",
+        "disclosure": "summary shows the title and count; phone starts collapsed, desktop open; an explicit choice persists in localStorage cinemelb-soon"
       },
       "examples": [
         "gallery/starting-soon--today"
@@ -709,6 +714,7 @@
       "props": [],
       "states": [
         "default",
+        "compact",
         "scrolled",
         "light",
         "dark",
@@ -956,7 +962,9 @@
       "states": [
         "default",
         "current",
-        "icon-led"
+        "icon-led",
+        "icon-links",
+        "320px"
       ],
       "tokens": [
         "--bg",
@@ -970,7 +978,8 @@
         "--tap"
       ],
       "a11y": {
-        "aria": "nav has aria-label Explore; current route link has aria-current=page; icons are aria-hidden and links keep visible text"
+        "aria": "nav has aria-label Explore; current route link has aria-current=page",
+        "icons": "all six route links are icon links with aria-label tooltips and sr-only labels; phones show the labels after the icons hide"
       },
       "examples": [
         "gallery/page-nav--trending"

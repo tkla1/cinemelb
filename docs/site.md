@@ -1,10 +1,10 @@
 # The static site
 
-`python -m cinemelb export` writes a self-contained static site — one HTML page,
-two content-hashed assets, and `data/bundle.json` — that answers the same
-questions as the CLI with no server at all. It is live at
-**https://melb.mov** (custom domain) and **https://cinemelb.pages.dev**
-(the Pages project address).
+`python -m cinemelb export` writes a self-contained static site — pre-rendered
+HTML pages, two content-hashed assets, `data/bundle.json`, `sitemap.xml` and
+`robots.txt` — that answers the same questions as the CLI with no server at all.
+It is live at **https://melb.mov** (custom domain, canonical host) and
+**https://cinemelb.pages.dev** (the Pages project address).
 
 `dist/` is generated, not committed: the bundle is a build artifact of whatever
 is in `data/cinemelb.sqlite3` at the time. `cinemelb/web/` is the source shell
@@ -57,6 +57,41 @@ Pages answers unknown paths with `index.html`, and the app checks the data
 file's `Content-Type` before parsing it so a misconfigured deploy fails loudly
 instead of "parsing" an HTML error page as JSON.
 
+## Search and static pages
+
+The public content is pre-rendered into crawlable paths at export time, while the
+same shell boots the interactive SPA over it:
+
+| Path | Content |
+|---|---|
+| `/` | Home: today's films, all cinemas, links to both indexes |
+| `/cinemas/` | Every venue, sorted by name |
+| `/cinemas/<slug>/` | One venue: address, website, upcoming film links and sessions for the next 14 days |
+| `/films/` | Every film in the bundle |
+| `/films/<key>/` | One film: facts, ratings, poster, and its upcoming sessions (capped at 400) by day |
+
+Every page has a unique `<title>` and meta description, `<link rel="canonical">`
+on `https://melb.mov`, Open Graph/Twitter tags, one `h1`, and valid schema.org
+JSON-LD (`WebSite`, `CollectionPage`, `MovieTheater`, `Movie`, and
+`BreadcrumbList` as appropriate). The static `main` contains real internal links to
+other canonical paths; it is replaced by the SPA once the bundle loads. Asset and
+bundle URLs are root-absolute, and `pathRoute()` in `app.js` maps a clean path to
+its hash equivalent (`/cinemas/<slug>/` → `#/cinema/<name>`,
+`/films/<key>/` → `#/film/<key>`); unknown paths fall back to the day view.
+
+`robots.txt` allows crawling and points to `sitemap.xml`. The sitemap lists exactly
+the generated HTML pages, never `#/...` hash routes, `/data/bundle.json`, or assets.
+Thin combinatorial pages (per-session, per-day, per-filter, search results) are
+intentionally not generated. Venue slugs are derived from the venue name with `-2`,
+`-3` suffixing for collisions; film keys are URL-quoted in their paths.
+
+All bundle-derived text goes through `html.escape` in HTML text/attribute context and
+`json_for_script` inside JSON-LD; external/booking/poster URLs pass through `safe_href`
+(via `_safe_url`), so `javascript:` and other unsafe schemes are dropped. The
+adversarial coverage lives in `tests/test_seo.py`; an exported `dist/` is audited by
+`uv run python scripts/check_seo.py` (page count, canonicals, titles, JSON-LD,
+sitemap/robots, static links, no hash links in static mains).
+
 ## Bundle shape
 
 The bundle is index-table shaped. A screening is ten integers pointing into
@@ -79,7 +114,7 @@ ranking code; v5 appended each screening's availability slot and
 and a derived `seating` feature table (`features`, one feature-index row per
 cinema) from formats, badges and map seat types (D-050); v7 adds an optional
 `usage` snapshot (repository views/clones, stars and commit activity) read from
-the committed `data/usage.json` (D-054). `SPEC.md` §5 is the authoritative
+the committed `data/usage.json` (D-060). `SPEC.md` §5 is the authoritative
 field contract.
 
 The UI reads that one file once and then works in memory: a day by day rail,
@@ -333,7 +368,7 @@ downloaded.
 ## Offbeat, freshness and repository activity
 
 **Offbeat (`#/offbeat`)** is a guide to independent cinema, derived from the
-bundle's `independent` tag (D-056). Every independent venue appears exactly once
+bundle's `independent` tag (D-061). Every independent venue appears exactly once
 as a red-curtain card with its own cinema tone, eyebrow and up to two tags. Each
 card carries its next seven days of sessions from the bundle: up to two
 time/title links per day, a `+N more` link to that venue's day page when a day

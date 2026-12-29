@@ -279,6 +279,36 @@ def main() -> int:
             soon_page.goto(base + "#/day/" + bundle["dates"][1],
                            wait_until="networkidle")
             soon_page.wait_for_selector(".films .film")
+            # AC-045 (D-054): on a phone the module starts collapsed as a
+            # one-line summary, so the first film sits near the top of the fold.
+            collapsed = soon_page.evaluate(
+                "() => { const d = document.querySelector('details.soon');"
+                " const s = d ? d.querySelector('summary.soon-head') : null;"
+                " const r = s ? s.getBoundingClientRect() : null;"
+                " const film = document.querySelector('.films .film');"
+                " return {details: !!d, open: !!(d && d.open),"
+                "  head: s ? s.querySelector('h2')?.textContent.trim() || '' : '',"
+                "  count: s ? s.querySelector('.soon-count')?.textContent.trim() || '' : '',"
+                "  caret: !!(s && s.querySelector('.soon-caret')),"
+                "  visibleFold: [...(d ? d.querySelectorAll('.soon-row') : [])]"
+                "    .some(row => row.checkVisibility ? row.checkVisibility() : row.getClientRects().length > 0),"
+                "  h: r ? Math.round(r.height) : 0,"
+                "  filmTop: film ? Math.round(film.getBoundingClientRect().top) : null,"
+                "  vh: innerHeight}; }")
+            check(collapsed["details"] and not collapsed["open"],
+                  f"390px Starting soon starts collapsed ({collapsed})")
+            check(collapsed["head"] == "Starting soon"
+                  and "film" in collapsed["count"] and collapsed["caret"],
+                  f"the collapsed summary still names the module and count ({collapsed})")
+            check(not collapsed["visibleFold"],
+                  f"collapsed Starting soon hides its rows until asked ({collapsed})")
+            check(collapsed["h"] >= 44 and collapsed["filmTop"] is not None
+                  and collapsed["filmTop"] < collapsed["vh"] - 100,
+                  f"collapsed module is one tap row and the first film is in view "
+                  f"({collapsed['h']}px, film top {collapsed['filmTop']}/{collapsed['vh']})")
+            soon_page.click("summary.soon-head")
+            soon_page.wait_for_function(
+                "() => document.querySelector('details.soon')?.open === true")
             soon = soon_page.evaluate(
                 "() => ({head: document.querySelector('.soon-head h2')"
                 "   ?.textContent.trim() || '',"
@@ -330,6 +360,43 @@ def main() -> int:
                 "  times: t ? t.querySelectorAll('.time').length : 0}; }")
             check(card_times["display"] != "none" and card_times["times"] > 0,
                   f"390px card shows its times ({card_times})")
+
+            # AC-045 (D-054): the choice is remembered, and desktop starts open.
+            soon_page.click("summary.soon-head")
+            soon_page.wait_for_function(
+                "() => document.querySelector('details.soon')?.open === false")
+            stored = soon_page.evaluate(
+                "() => localStorage.getItem('cinemelb-soon')")
+            soon_page.reload(wait_until="networkidle")
+            soon_page.wait_for_selector(".films .film")
+            after = soon_page.evaluate(
+                "() => ({open: document.querySelector('details.soon')?.open,"
+                " stored: localStorage.getItem('cinemelb-soon')})")
+            check(stored == "closed" and after["open"] is False,
+                  f"a collapsed Starting soon stays collapsed on reload ({stored}, {after})")
+            soon_page.click("summary.soon-head")
+            soon_page.wait_for_function(
+                "() => document.querySelector('details.soon')?.open === true")
+            soon_page.reload(wait_until="networkidle")
+            soon_page.wait_for_selector(".films .film")
+            reopened = soon_page.evaluate(
+                "() => ({open: document.querySelector('details.soon')?.open,"
+                " stored: localStorage.getItem('cinemelb-soon')})")
+            check(reopened["open"] is True and reopened["stored"] == "open",
+                  f"an opened Starting soon stays open on reload ({reopened})")
+            desk_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            desk_page = desk_ctx.new_page()
+            desk_page.clock.install(time=fixed)
+            desk_page.goto(base + "#/day/" + bundle["dates"][1], wait_until="networkidle")
+            desk_page.wait_for_selector(".films .film")
+            desk = desk_page.evaluate(
+                "() => { const d = document.querySelector('details.soon');"
+                " return {open: !!d && d.open,"
+                "  rows: d ? d.querySelectorAll('.soon-row').length : 0,"
+                "  visible: d ? d.querySelector('.soon-list').getClientRects().length > 0 : false}; }")
+            check(desk["open"] and desk["rows"] > 0 and desk["visible"],
+                  f"desktop Starting soon starts open with its rows ({desk})")
+            desk_ctx.close()
 
             # AC-051: trending/new pills come from the bundle, are real text, and
             # appear on the day card, the poster tile and the film page.
@@ -716,6 +783,45 @@ def main() -> int:
                         check(not data["rail"],
                               f"{label} {hash_}: film page hides the global day rail")
             routes_ctx.close()
+
+            # Static path pages (D-056): real URLs boot the SPA into the same
+            # route as their hash equivalents, so crawling and sharing land on
+            # the right venue/film rather than the home day view.
+            path_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+            path_page = path_ctx.new_page()
+            path_page.clock.install(time=fixed)
+            first_cinema = bundle["cinemas"][0][0]
+            cinema_slug = re.sub(r"[^a-z0-9]+", "-",
+                                 first_cinema.lower()).strip("-")
+            first_film = bundle["films"][0]
+            path_cases = [
+                ("cinemas/", "Cinemas", "Cinemas",
+                 "Cinemas — cinemelb", None),
+                ("films/", "Trending in Melbourne", "Trending",
+                 "Trending in Melbourne — cinemelb", None),
+                ("cinemas/" + cinema_slug + "/", first_cinema, "Cinemas",
+                 first_cinema, "#/cinema/"),
+                ("films/" + quote(first_film[0]) + "/", first_film[1],
+                 "Today", first_film[1], "#/cinema/"),
+            ]
+            for rel, exp_h1, exp_nav, exp_title_part, link_prefix in path_cases:
+                path_page.goto(base + rel, wait_until="networkidle")
+                path_page.wait_for_selector("#main h1")
+                data = path_page.evaluate(
+                    "() => ({title: document.title,"
+                    " h1: document.querySelector('#main h1').textContent.trim(),"
+                    " nav: document.querySelector('#page-nav [aria-current=\"page\"]')"
+                    "   ?.textContent.trim() || '',"
+                    " links: [...document.querySelectorAll('#main a')]"
+                    "   .map(a => a.getAttribute('href') || '')})")
+                check(exp_h1 in data["h1"] and exp_title_part in data["title"],
+                      f"path /{rel}: SPA renders the right page ({data['h1']!r}, {data['title']!r})")
+                check(data["nav"] == exp_nav,
+                      f"path /{rel}: nav marks {exp_nav} ({data['nav']!r})")
+                if link_prefix:
+                    check(any(h.startswith(link_prefix) for h in data["links"]),
+                          f"path /{rel}: in-app links stay hash-routed ({link_prefix})")
+            path_ctx.close()
 
             prompt_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
             prompt_page = prompt_ctx.new_page()
