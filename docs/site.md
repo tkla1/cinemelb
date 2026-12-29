@@ -62,7 +62,7 @@ instead of "parsing" an HTML error page as JSON.
 The bundle is index-table shaped. A screening is ten integers pointing into
 shared tables (date, film, minute, cinema, format, attribute set, sold-out,
 ticket URL, screen, availability slot), and the whole ~16.7k-screening dataset
-is about 1.79 MB raw, or roughly 215 KB gzipped over the wire (500 KB cap,
+is about 1.67 MB raw, or roughly 195 KB gzipped over the wire (500 KB cap,
 D-049). Attribute spellings are canonicalised
 (`Closed Captioning Available` → `CC`), synopses are capped at 200 characters,
 and rows are sorted by date then minute so a day is a contiguous slice.
@@ -71,14 +71,16 @@ The contract is versioned rather than back-compatible: a field change bumps
 `version`. `build_bundle` validates arity, indices, counts, aliases, badges,
 seat-map layouts/refs, seating indices and ranges before writing; a failure
 aborts the export rather than shipping a half-valid deploy. Current version is
-v6: v4 added `trending` (film key → rank 1..15) and `new` (film keys opening
+v7: v4 added `trending` (film key → rank 1..15) and `new` (film keys opening
 this week), both precomputed by `cinemelb/buzz.py` so the browser carries no
 ranking code; v5 appended each screening's availability slot and
 `availability.rows` (D-037); v6 adds compact `seat_maps` (`layouts` plus
 `session key → [layout index, status]`) from Hoyts/IMAX published maps (D-049)
 and a derived `seating` feature table (`features`, one feature-index row per
-cinema) from formats, badges and map seat types (D-050). `SPEC.md` §5 is the
-authoritative field contract.
+cinema) from formats, badges and map seat types (D-050); v7 adds an optional
+`usage` snapshot (repository views/clones, stars and commit activity) read from
+the committed `data/usage.json` (D-054). `SPEC.md` §5 is the authoritative
+field contract.
 
 The UI reads that one file once and then works in memory: a day by day rail,
 accessible-screening, cinema-type and chain filters, per-film pages with every
@@ -278,7 +280,10 @@ session it sells. The day filters and the near bar hide there because they
 describe sessions, not venues. A venue's name (on the index, in search results
 and in the top-bar suggestions) opens its own page at `#/cinema/<venue>`: the
 venue's details, contact actions and tags, then every film it screens on the
-selected day with full session tables. The day rail stays on that page and
+selected day with full session tables. When today has no sessions at all, the page
+says `Nothing showing today` and lists every upcoming showing grouped by date, while
+the cinema index row prefixes its next-session line with `Nothing showing today · `.
+The day rail stays on that page and
 switches days inside the venue (`#/cinema/<venue>/<iso>`). Cinema names are
 links to that page wherever they appear: day film cards, expanded venue rows,
 day-by-cinema headings, the venue-scoped day banner, film pages, stats top
@@ -325,6 +330,38 @@ check), and otherwise gets a typographic tile in the UI. The image is requested
 at 300×444, so a cover costs ~16 KB and the full-size original is never
 downloaded.
 
+## Offbeat, freshness and repository activity
+
+**Offbeat (`#/offbeat`)** is a guide to independent cinema, derived from the
+bundle's `independent` tag (D-056). Every independent venue appears exactly once
+as a red-curtain card with its own cinema tone, eyebrow and up to two tags. Each
+card carries its next seven days of sessions from the bundle: up to two
+time/title links per day, a `+N more` link to that venue's day page when a day
+has more, and an explicit empty state when nothing remains in the window. The
+"Old souls on the big screen" list shows up to six upcoming screenings of films
+with a 1901–2005 year or a `Retrospective`/`Classic` tag (the badge reads
+`Retro` when the year is not in the bundle). It links to the cinema and film
+pages and hides the day rail.
+
+**Data freshness** appears in two places. The footer meta names `sessions
+updated <time>` and either `availability updated <time>` or `no availability
+snapshot in this build`. `#/stats` starts with a `freshness-bar` listing the
+session bundle's `generated` time and `availability.generated_at` in
+Australia/Melbourne time. A missing availability snapshot is stated explicitly,
+never rendered as an invented timestamp.
+
+**GitHub activity** on `#/stats` reads the optional `usage` object in the bundle,
+which `export` copies from the committed `data/usage.json` snapshot. The panel
+shows 14-day repository views (unique viewers), clones (unique cloners), stars
+and commits in the last 30 days (active days), with the snapshot fetch time and
+a link to the repository. The snapshot is refreshed manually or from a
+privileged GitHub token with `uv run python scripts/usage_snapshot.py` (GitHub's
+traffic API needs push access, so the deploy workflow's read-only token cannot
+fetch it). No analytics, cookie or runtime GitHub request is added; without the
+snapshot the stats page simply omits the panel. The footer credit `Made by Tom ·`
+ends in an icon-only GitHub link with the accessible name `tkla1/cinemelb on GitHub`;
+the usage panel uses the same mark and name. Both open the repository in a new tab.
+
 ## Design system
 
 `SPEC.md` is the authoritative UI spec: constraints, data contracts, required
@@ -340,4 +377,9 @@ renders those components by calling the app's own render functions through
 `check_bundle.py --titles --against-db`, `check_budget.py dist`,
 `security_gate.py` (gitleaks + ruff + project invariants), then the unit suite.
 Structural questions use DOM/aria checks; screenshots are only for appearance
-questions.
+questions. Shared UI symbols are inline SVGs from `UI_ICONS`/`uiIcon` in `app.js`
+(`ui-icon`, `aria-hidden`, `currentColor`, no icon font or network request): page
+navigation, filter chips (wheelchair for Accessible screenings), trending ranks and
+tabs, stats tabs/cards/sections, freshness and usage labels, and icon-only GitHub
+links. Primary surfaces stay dense: 10px main top padding, two-column stats/usage
+grids from 320px, and two-column trending cards at >=760px.

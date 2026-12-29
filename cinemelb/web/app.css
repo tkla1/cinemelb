@@ -20,6 +20,28 @@
   --score-imdb: #d99a2b;  /* IMDb score text */
   --score-rt: #d84a3f;  /* Tomato score text */
   --score-mc: #5f9e36;  /* Metascore text */
+  --velvet: #7c1f2b;  /* deep curtain red; Offbeat profiles */
+  --velvet-2: #a62f3e;  /* lit curtain red; Offbeat accents */
+  --curtain-deep: #24080d;  /* shadowed curtain fold; Offbeat backdrops */
+  --cine: #7c1f2b;  /* fallback independent-room card tone */
+  --cine-astor: #5a1a22;  /* Astor Theatre card tone */
+  --cine-sun: #6a3d12;  /* Sun Theatre card tone */
+  --cine-classic: #4b1f3f;  /* Classic Elsternwick card tone */
+  --cine-lido: #2a2a6b;  /* Lido Cinemas card tone */
+  --cine-nova: #173f5f;  /* Cinema Nova card tone */
+  --cine-thornbury: #52361f;  /* Thornbury Picture House card tone */
+  --cine-brunswick: #3d2452;  /* Brunswick Picture House card tone */
+  --cine-cameo: #5a2a3a;  /* Cameo Cinemas card tone */
+  --cine-acmi: #1c2b3a;  /* ACMI card tone */
+  --cine-chinatown: #651a17;  /* Chinatown Cinema card tone */
+  --cine-eclipse: #2a2344;  /* Eclipse Cinema card tone */
+  --cine-fomo: #5b1f3e;  /* FoMo Cinemas card tone */
+  --cine-metro: #3d1f26;  /* Metro Boronia card tone */
+  --cine-moonlight: #1e2d4f;  /* Moonlight Cinema card tone */
+  --cine-pentridge: #4a3524;  /* Pentridge Cinema card tone */
+  --cine-united: #4c1b20;  /* United Craigieburn card tone */
+  --cine-waverley: #3b2340;  /* Waverley Cinemas card tone */
+  --cream: #f3e8d3;  /* warm cream text on curtains and cinema cards */
   --shadow: 0 1px 2px rgba(0,0,0,.35), 0 10px 30px -18px rgba(0,0,0,.9);
   --wrap: 980px;  /* content max width */
   --header-h: 65px;  /* sticky header height */
@@ -48,6 +70,28 @@ html[data-theme="light"] {
   --score-imdb: #9a6200;
   --score-rt: #b3261e;
   --score-mc: #3f701e;
+  --velvet: #7c1f2b;  /* deep curtain red; Offbeat profiles */
+  --velvet-2: #962635;  /* lit curtain red; Offbeat accents */
+  --curtain-deep: #24080d;  /* shadowed curtain fold; Offbeat backdrops */
+  --cine: #7c1f2b;  /* fallback independent-room card tone */
+  --cine-astor: #5a1a22;  /* Astor Theatre card tone */
+  --cine-sun: #6a3d12;  /* Sun Theatre card tone */
+  --cine-classic: #4b1f3f;  /* Classic Elsternwick card tone */
+  --cine-lido: #2a2a6b;  /* Lido Cinemas card tone */
+  --cine-nova: #173f5f;  /* Cinema Nova card tone */
+  --cine-thornbury: #52361f;  /* Thornbury Picture House card tone */
+  --cine-brunswick: #3d2452;  /* Brunswick Picture House card tone */
+  --cine-cameo: #5a2a3a;  /* Cameo Cinemas card tone */
+  --cine-acmi: #1c2b3a;  /* ACMI card tone */
+  --cine-chinatown: #651a17;  /* Chinatown Cinema card tone */
+  --cine-eclipse: #2a2344;  /* Eclipse Cinema card tone */
+  --cine-fomo: #5b1f3e;  /* FoMo Cinemas card tone */
+  --cine-metro: #3d1f26;  /* Metro Boronia card tone */
+  --cine-moonlight: #1e2d4f;  /* Moonlight Cinema card tone */
+  --cine-pentridge: #4a3524;  /* Pentridge Cinema card tone */
+  --cine-united: #4c1b20;  /* United Craigieburn card tone */
+  --cine-waverley: #3b2340;  /* Waverley Cinemas card tone */
+  --cream: #fff8ea;  /* warm cream text on curtains and cinema cards */
   --shadow: 0 1px 2px rgba(60,50,20,.08), 0 10px 30px -20px rgba(60,50,20,.35);
 }
 /* tokens:end */
@@ -58,6 +102,7 @@ html[data-theme="light"] {
    second theme, not an inverted afterthought. */
 
 * { box-sizing: border-box; }
+.ui-icon { width: 16px; height: 16px; flex: none; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -256,12 +301,14 @@ a:hover { color: var(--accent); }
 .filters[hidden], .nearbar[hidden], .rail[hidden] { display: none; }
 
 .chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   height: 32px; padding: 0 12px;
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text-2);
   font: inherit; font-size: 13px; cursor: pointer;
   white-space: nowrap;
 }
+.chip .ui-icon { width: 15px; height: 15px; }
 .chip:hover { border-color: var(--line-2); color: var(--text); }
 .chip.is-on,
 .chip[aria-pressed="true"] {
@@ -399,7 +446,7 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 
 .main {
   max-width: var(--wrap); margin: 0 auto;
-  padding: 14px 16px 64px;
+  padding: 10px 16px 56px;
   min-height: 60vh;
 }
 .main:focus { outline: none; }
@@ -423,7 +470,7 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 
 .day-head {
   display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
 }
 .day-head h1 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.02em; }
 .search-head h1 { max-width: 46ch; overflow-wrap: anywhere; }
@@ -682,10 +729,7 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 
 /* ------------------------------------------------------------ travel pair */
 
-/* One estimate is one nowrap unit: icon, figure, mode word. The two units are
-   separated by the literal space in travelBits plus a little padding on the
-   leading bit; padding belongs to the unit before the break, so a wrapped PT
-   figure starts flush instead of hanging on an indent meant for mid-line. */
+/* Each estimate is one nowrap unit; spacing sits before the break. */
 .travel {
   display: inline-flex; align-items: center; gap: 3px;
   white-space: nowrap;
@@ -696,11 +740,7 @@ a.soon-time:hover .time { color: var(--accent); text-decoration-color: var(--acc
 }
 .travel-car { padding-right: .28em; }
 
-/* Each estimate is a link to Maps directions. The words carry the same quiet
-   underline the session time uses, so the estimate reads as pressable without
-   turning the meta line into a row of buttons. Meta boxes clip at two lines
-   (`overflow: hidden`), so the target is the text itself; inline links in
-   running text are exempt from the 44px control rule (WCAG 2.5.8). */
+/* A Maps link: quiet underline, inline target exempt from the 44px rule. */
 a.travel {
   color: inherit; text-decoration: none;
   -webkit-tap-highlight-color: transparent;
@@ -782,7 +822,7 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 /* The venue list is an information page, not a schedule: one card per room,
    grouped by chain, with the next session as the only time on it. */
 .lede {
-  margin: 0 0 16px; max-width: 62ch;
+  margin: 0 0 12px; max-width: 62ch;
   font-size: 13.5px; line-height: 1.5; color: var(--text-2);
 }
 .cine-group { margin: 0 0 18px; }
@@ -858,8 +898,7 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 }
 
 /* ---------------------------------------------------------- cinema page */
-/* One venue's own page: its details first, then the films it screens on the
-   chosen day. Each film keeps the full session table, scoped to this venue. */
+/* One venue's page: details, then that venue's films for the chosen day. */
 .cinema-hero { margin: 0 0 16px; }
 .cinema-back {
   display: inline-flex; align-items: center; min-height: 24px;
@@ -880,6 +919,10 @@ a.travel:hover .travel-t, a.travel:focus-visible .travel-t {
 .cinema-near { margin: 2px 0 0; font-size: 12px; color: var(--text-3); }
 .cinema-day-head { margin: 0 0 10px; }
 .cinema-day-head h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.cinema-empty-today { padding: 28px 16px; }
+.cinema-upcoming { margin-top: 22px; }
+.cinema-upcoming-day { margin-top: 14px; }
+.cinema-upcoming-date { margin: 0 0 8px; font-size: 14px; font-weight: 620; }
 .cinema-film {
   padding: 10px 12px;
   border: 1px solid var(--line); border-radius: var(--radius);
@@ -1233,31 +1276,41 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 
 .foot {
   max-width: var(--wrap); margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 16px 16px 30px;
   border-top: 1px solid var(--line);
   font-size: 12.5px; color: var(--text-3);
 }
-.foot p { margin: 0 0 6px; }
+.foot p { margin: 0 0 4px; }
 .foot .dot { opacity: .5; margin: 0 4px; }
 .foot-note { max-width: 60ch; line-height: 1.45; }
+.foot-credit { margin-top: 8px; color: var(--text-2); }
+.foot-credit a { color: var(--accent-2); }
+.foot-credit .foot-github {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin: -8px 0 -8px -3px;
+  vertical-align: middle; border-radius: var(--radius-sm);
+}
+.foot-github .ui-icon { width: 17px; height: 17px; }
+.foot-github:hover { color: var(--accent); }
 
 /* ----------------------------------------------------------- page nav */
 /* Top-level routes live one band below the header so the header keeps the
    brand, search and theme toggle on one line at every width. */
 
 .page-nav {
-  display: flex; flex-wrap: wrap; gap: 6px 14px;
+  display: flex; flex-wrap: wrap; gap: 2px 4px;
   max-width: var(--wrap); margin: 0 auto;
-  padding: 6px 16px;
+  padding: 4px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .page-nav a {
-  display: inline-flex; align-items: center;
-  min-height: 36px; padding: 0 6px;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 10px;
   color: var(--text-2); text-decoration: none;
   font-size: 13px; border-radius: var(--radius-sm);
 }
+.page-nav .ui-icon { width: 15px; height: 15px; }
 .page-nav a:hover { color: var(--text); }
 .page-nav a[aria-current="page"] { color: var(--accent-2); font-weight: 620; }
 
@@ -1265,14 +1318,15 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 /* A route's own view switch, styled like the filter chips rather than the
    top-level navigation, so it reads as a local control. */
 
-.subnav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+.subnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 .subnav a {
-  display: inline-flex; align-items: center;
-  min-height: var(--tap); padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 12px;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--panel); color: var(--text-2);
   font-size: 13px; text-decoration: none;
 }
+.subnav .ui-icon { width: 15px; height: 15px; }
 .subnav a:hover { border-color: var(--line-2); color: var(--text); }
 .subnav a[aria-current="page"] {
   border-color: var(--accent); background: var(--accent-dim); color: var(--accent-2);
@@ -1283,54 +1337,65 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 
 /* -------------------------------------------------------------- trending */
 
-.trend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.trend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .trend-item { margin: 0; }
 .trend-card {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr);
-  gap: 12px; align-items: center;
-  padding: 10px;
+  display: grid; grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px; align-items: center;
+  padding: 8px 10px 8px 8px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--card); color: var(--text); text-decoration: none;
 }
 .trend-card:hover { border-color: var(--line-2); background: var(--card-2); color: var(--text); }
-.trend-thumb { width: 56px; height: 84px; }
-.trend-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.trend-thumb { width: 48px; height: 72px; }
+.trend-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .trend-rank {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
   font-size: 11px; font-weight: 650; color: var(--accent-2);
   font-variant-numeric: tabular-nums;
 }
+.trend-rank .ui-icon { width: 13px; height: 13px; }
 .trend-title {
-  margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: -.01em;
+  margin: 0; font-size: 15px; line-height: 1.25; letter-spacing: -.01em;
 }
-.trend-meta { font-size: 12.5px; color: var(--text-3); }
+.trend-meta { font-size: 12px; color: var(--text-3); }
+@media (min-width: 760px) {
+  .trend-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ------------------------------------------------------------------- stats */
 
 .stats-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px; margin: 14px 0 22px;
+  gap: 8px; margin: 10px 0 16px;
 }
 .stat-card {
-  display: flex; flex-direction: column; gap: 3px;
-  padding: 14px;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 11px 12px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--panel);
 }
 .stat-label {
+  display: inline-flex; align-items: center; gap: 5px;
   font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em;
   color: var(--text-3);
 }
+.stat-label .ui-icon { width: 15px; height: 15px; color: var(--accent-2); }
 .stat-value {
-  font-size: 26px; line-height: 1.1; font-weight: 650;
+  font-size: 24px; line-height: 1.1; font-weight: 650;
   color: var(--text); font-variant-numeric: tabular-nums;
 }
-.stat-note { font-size: 12px; color: var(--text-2); }
-.stats-section { margin-top: 22px; }
-.stats-section h2 { margin: 0 0 10px; font-size: 14px; }
-.stat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stat-note { font-size: 11.5px; color: var(--text-2); }
+.stats-section { margin-top: 16px; }
+.stats-section h2 {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 6px; font-size: 14px;
+}
+.stats-section h2 .ui-icon { width: 15px; height: 15px; color: var(--accent-2); }
+.stat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .stat-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 10px; align-items: baseline; margin: 0;
+  gap: 3px 10px; align-items: baseline; margin: 0;
 }
 .stat-name {
   color: var(--text); text-decoration: none; font-size: 13.5px;
@@ -1346,19 +1411,265 @@ a.stat-name:hover { color: var(--accent); }
 }
 .stat-bar > span { display: block; height: 100%; background: var(--accent); }
 
+/* ------------------------------------------------------------------ offbeat */
+/* A red-curtain stage for independent rooms. Each card takes its own --cine
+   tone from a token and frames its seven-day programme with velvet curtains. */
+
+.offbeat-page { max-width: 980px; margin: 0 auto; }
+.offbeat-hero {
+  position: relative; overflow: hidden;
+  padding: 34px 28px 30px;
+  border: 1px solid var(--velvet-2); border-radius: var(--radius);
+  color: var(--cream);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--curtain-deep) 56%, transparent),
+      color-mix(in srgb, var(--curtain-deep) 72%, transparent)),
+    repeating-linear-gradient(90deg, var(--velvet) 0 18px, var(--velvet-2) 18px 30px,
+      var(--velvet) 30px 44px, var(--curtain-deep) 44px 52px);
+}
+.offbeat-hero::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 12px;
+  border-bottom: 2px solid var(--accent);
+  background: repeating-linear-gradient(90deg, var(--velvet-2) 0 18px,
+    var(--velvet) 18px 30px, var(--curtain-deep) 30px 38px);
+}
+.offbeat-hero > * { position: relative; }
+.offbeat-kicker {
+  margin: 0; font-size: 11px; font-weight: 650; color: var(--accent-2);
+  letter-spacing: .14em; text-transform: uppercase;
+}
+.offbeat-hero h1 {
+  margin: 6px 0 8px;
+  font: 600 clamp(40px, 7vw, 60px)/.98 Georgia, serif; letter-spacing: -.02em;
+}
+.offbeat-hero-lede { margin: 0; max-width: 58ch; font-size: 14.5px; line-height: 1.5; }
+.offbeat-zig {
+  height: 6px;
+  background: linear-gradient(90deg, var(--velvet), var(--accent) 22%,
+    var(--velvet-2) 50%, var(--accent) 78%, var(--velvet));
+}
+.offbeat-section { margin-top: 26px; }
+.offbeat-sec-head { margin-bottom: 12px; }
+.offbeat-sec-head h2 {
+  margin: 0 0 4px; font: 600 25px/1.15 Georgia, serif;
+  letter-spacing: -.01em; color: var(--text);
+}
+.offbeat-sec-head p { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.offbeat-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(285px, 1fr));
+  gap: 16px; align-items: start;
+}
+.offbeat-card {
+  --cine: var(--velvet);
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 20px 28px 14px;
+  border: 1px solid color-mix(in srgb, var(--cine) 45%, var(--cream));
+  border-radius: var(--radius);
+  color: var(--cream);
+  background:
+    radial-gradient(circle at 82% 0%, color-mix(in srgb, var(--cine) 45%, var(--velvet-2)) 0, transparent 52%),
+    linear-gradient(160deg, var(--cine),
+      color-mix(in srgb, var(--cine) 62%, var(--curtain-deep)) 72%, var(--curtain-deep));
+  box-shadow: var(--shadow);
+}
+.offbeat-card.cine-astor { --cine: var(--cine-astor); }
+.offbeat-card.cine-sun { --cine: var(--cine-sun); }
+.offbeat-card.cine-classic { --cine: var(--cine-classic); }
+.offbeat-card.cine-lido { --cine: var(--cine-lido); }
+.offbeat-card.cine-nova { --cine: var(--cine-nova); }
+.offbeat-card.cine-thornbury { --cine: var(--cine-thornbury); }
+.offbeat-card.cine-brunswick { --cine: var(--cine-brunswick); }
+.offbeat-card.cine-cameo { --cine: var(--cine-cameo); }
+.offbeat-card.cine-acmi { --cine: var(--cine-acmi); }
+.offbeat-card.cine-chinatown { --cine: var(--cine-chinatown); }
+.offbeat-card.cine-eclipse { --cine: var(--cine-eclipse); }
+.offbeat-card.cine-fomo { --cine: var(--cine-fomo); }
+.offbeat-card.cine-metro { --cine: var(--cine-metro); }
+.offbeat-card.cine-moonlight { --cine: var(--cine-moonlight); }
+.offbeat-card.cine-pentridge { --cine: var(--cine-pentridge); }
+.offbeat-card.cine-united { --cine: var(--cine-united); }
+.offbeat-card.cine-waverley { --cine: var(--cine-waverley); }
+.offbeat-card::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(90deg, var(--velvet-2) 0 5px, var(--velvet) 5px 11px,
+      var(--curtain-deep) 11px 16px),
+    repeating-linear-gradient(90deg, var(--velvet-2) 0 5px, var(--velvet) 5px 11px,
+      var(--curtain-deep) 11px 16px);
+  background-size: 16px 100%, 16px 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+}
+.offbeat-card > * { position: relative; z-index: 1; }
+.offbeat-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.offbeat-mono {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: 42px; height: 42px; border: 1px solid var(--cream); border-radius: 50%;
+  background: color-mix(in srgb, var(--cine) 70%, var(--curtain-deep));
+  font: 600 15px/1 Georgia, serif; letter-spacing: .06em;
+}
+.offbeat-eyebrow {
+  flex: 1; margin: 4px 0 0; text-align: right; font-size: 10px; font-weight: 650;
+  line-height: 1.45; letter-spacing: .09em; text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.offbeat-name {
+  margin: 0; font: 600 21px/1.15 Georgia, serif; letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.offbeat-name a { color: inherit; text-decoration: none; }
+.offbeat-name a:hover, .offbeat-go:hover { text-decoration: underline; text-underline-offset: 3px; }
+.offbeat-week {
+  display: flex; flex-direction: column; gap: 6px; padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--cream) 35%, transparent);
+}
+.offbeat-week-title {
+  margin: 0; font-size: 10px; font-weight: 650; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--cream);
+}
+.offbeat-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.offbeat-day { display: grid; grid-template-columns: 8.5ch 1fr; gap: 8px; align-items: start; }
+.offbeat-day-label {
+  font-size: 11px; font-weight: 700; line-height: 1.35;
+  color: var(--cream); white-space: nowrap;
+}
+.offbeat-day-items { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.offbeat-session {
+  display: flex; align-items: baseline; gap: 6px; min-height: 22px;
+  color: var(--cream); font-size: 12px; line-height: 1.35; text-decoration: none;
+}
+.offbeat-session:hover .offbeat-film { text-decoration: underline; text-underline-offset: 2px; }
+.offbeat-time {
+  flex: 0 0 auto; font-size: 11px; font-weight: 650;
+  font-variant-numeric: tabular-nums; color: var(--cream);
+}
+.offbeat-film { min-width: 0; overflow-wrap: anywhere; color: var(--cream); }
+.offbeat-more {
+  display: inline-flex; align-items: center; align-self: flex-start; min-height: 22px;
+  color: var(--cream); font-size: 11.5px; font-weight: 600; text-decoration: none;
+}
+.offbeat-more:hover { text-decoration: underline; text-underline-offset: 2px; }
+.offbeat-empty { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--cream); }
+.offbeat-card-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 12px; margin-top: auto; padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--cream) 45%, transparent);
+}
+.offbeat-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.offbeat-tag {
+  display: inline-flex; padding: 2px 8px; border: 1px solid var(--cream); border-radius: 999px;
+  font-size: 10px; font-weight: 600; line-height: 1.5; letter-spacing: .05em;
+  text-transform: uppercase; white-space: nowrap; color: var(--cream);
+}
+.offbeat-go {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px;
+  color: inherit; font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap;
+}
+.offbeat-card a:focus-visible { outline-color: var(--cream); }
+.offbeat-olds {
+  list-style: none; margin: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.offbeat-old {
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 12px 14px; border-bottom: 1px solid var(--line);
+}
+.offbeat-old:last-child { border-bottom: 0; }
+.offbeat-old-year {
+  flex: 0 0 3.2ch; font: 600 19px/1.2 Georgia, serif;
+  color: var(--accent-2); font-variant-numeric: tabular-nums;
+}
+.offbeat-old-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.offbeat-old-title {
+  color: var(--text); font-size: 13.5px; font-weight: 600; line-height: 1.35;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.offbeat-old-title:hover { color: var(--accent); text-decoration: underline; }
+.offbeat-old-meta { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
+
+
+/* ------------------------------------------------- freshness and usage */
+
+.freshness-bar, .usage-panel {
+  margin: 8px 0 0; padding: 11px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+}
+.usage-panel { margin-top: 16px; }
+.fresh-title {
+  display: flex; align-items: center; gap: 5px;
+  margin: 0 0 5px; font-size: 12px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text-3);
+}
+.fresh-title .ui-icon { width: 14px; height: 14px; }
+.fresh-list { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.fresh-item { display: flex; align-items: baseline; gap: 4px 8px; }
+.fresh-item dt { font-size: 12.5px; color: var(--text-3); }
+.fresh-item dd { margin: 0; font-size: 13.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.fresh-note { margin: 5px 0 0; font-size: 12px; color: var(--text-2); line-height: 1.45; }
+.fresh-missing { color: var(--warn); }
+.usage-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 6px 12px; margin-bottom: 10px;
+}
+.usage-kicker {
+  margin: 0 0 2px; font-size: 11px; font-weight: 650;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--accent-2);
+}
+.usage-title h2 { margin: 0; font-size: 16px; }
+.usage-head .usage-note { grid-column: 1 / -1; }
+.usage-note { margin: 0; max-width: 62ch; font-size: 12px; color: var(--text-2); line-height: 1.45; }
+.usage-repo {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
+  color: var(--accent-2); text-decoration: none;
+}
+.usage-repo .ui-icon { width: 19px; height: 19px; }
+.usage-repo:hover { border-color: var(--line-2); color: var(--accent); }
+.usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.usage-metric {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
+}
+.usage-label {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3);
+}
+.usage-label .ui-icon { width: 14px; height: 14px; color: var(--accent-2); }
+.usage-value { font-size: 22px; line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; }
+.usage-metric .usage-note { max-width: none; }
+.usage-stamp { margin: 9px 0 0; font-size: 12px; color: var(--text-3); }
+
 /* ------------------------------------------------------------------ mobile */
 
 @media (max-width: 640px) {
   :root { --header-h: 61px; }
+  .offbeat-hero { padding: 24px 18px; }
+  .offbeat-hero h1 { font-size: 42px; }
+  .offbeat-grid { grid-template-columns: 1fr; gap: 12px; }
+  .offbeat-card { padding: 18px 24px 12px; }
+  .offbeat-sec-head h2 { font-size: 22px; }
+  .stats-grid, .usage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .top-inner { padding: 8px 12px; gap: 8px; }
   .brand-name { display: none; }
   .clock { display: none; }
   .rail { padding: 7px 12px; }
-  .page-nav a, .subnav a { min-height: var(--tap); }
+  .subnav a { min-height: var(--tap); }
+  .page-nav {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px; padding: 4px 8px;
+  }
+  .page-nav a {
+    flex-direction: column; justify-content: center; gap: 2px;
+    min-height: var(--tap); padding: 4px 0;
+    font-size: 11px; line-height: 1.1; white-space: nowrap;
+  }
+  .page-nav .ui-icon { width: 16px; height: 16px; }
   /* One scrollable row instead of three wrapped ones: the filter bar sits above
      every listing, and every wrapped row costs a film card's worth of space. */
   .filters {
-    padding: 8px 12px 2px;
+    padding: 6px 12px 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1372,13 +1683,13 @@ a.stat-name:hover { color: var(--accent); }
   .near-me, #near-q { height: 44px; }
   .near-me { font-size: 14px; }
   .near-icon { width: 16px; height: 16px; }
-  .main { padding: 12px 12px 56px; }
+  .main { padding: 10px 12px 48px; }
   .soon { padding: 7px 10px 3px; margin-bottom: 10px; }
   .soon-row { gap: 8px; padding: 5px 0; }
   .soon-when { flex-basis: 56px; }
   .soon-title { font-size: 13px; }
   .soon-meta { font-size: 11px; }
-  .day-head { margin-bottom: 10px; }
+  .day-head { margin-bottom: 8px; }
   .day-head h1 { font-size: 17px; }
   .cinema-title-row h1 { font-size: 17px; }
   .cinema-day-head h2 { font-size: 15px; }

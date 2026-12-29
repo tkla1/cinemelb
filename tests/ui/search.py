@@ -6,7 +6,10 @@ Run: uv run python tests/ui/search.py
 from __future__ import annotations
 
 import sys
+from collections import defaultdict
+from datetime import date, datetime, time
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
 
@@ -329,6 +332,84 @@ def main() -> int:
             all_links = [cards, expanded, grouped, scoped, film_links, stats, imax]
             check(all(not group.get("badLabel") for group in all_links),
                   "cinema name links carry the accessible cinema-page label")
+
+            # A cinema with nothing on today says so, then lists every upcoming
+            # showing by date, and its index card carries the same signal.
+            today_idx = 1
+            today_iso = bundle["dates"][today_idx]
+            venue_rows = defaultdict(list)
+            for row in bundle["screenings"]:
+                venue_rows[row[3]].append(row)
+            target = None
+            for vi in sorted(venue_rows):
+                if any(r[0] == today_idx for r in venue_rows[vi]):
+                    continue
+                later = [r for r in venue_rows[vi] if r[0] > today_idx]
+                if later:
+                    target = (vi, later)
+                    break
+            check(target is not None,
+                  "fixture has a cinema with nothing today and later sessions")
+            if target:
+                vi, later = target
+                cinema_name = bundle["cinemas"][vi][0]
+                expected = defaultdict(list)
+                for row in later:
+                    expected[bundle["dates"][row[0]]].append(row)
+                fixed = datetime.combine(date.fromisoformat(today_iso), time(19, 0),
+                                         tzinfo=ZoneInfo("Australia/Melbourne"))
+                empty_page = browser.new_page(viewport={"width": 390, "height": 844})
+                empty_page.clock.install(time=fixed)
+                empty_page.goto(base + "#/cinema/" + quote(cinema_name),
+                                wait_until="networkidle")
+                empty_page.wait_for_selector(".cinema-hero h1")
+                state = empty_page.evaluate(
+                    """() => ({
+                      h1: document.querySelector('.cinema-hero h1')?.textContent.trim() || '',
+                      empty: document.querySelector('.cinema-empty-today h2')?.textContent.trim() || '',
+                      emptyText: document.querySelector('.cinema-empty-today p')?.textContent.trim() || '',
+                      head: document.querySelector('#cinema-upcoming-head')?.textContent.trim() || '',
+                      badge: document.querySelector('.cinema-upcoming .day-head .badge')?.textContent.trim() || '',
+                      days: [...document.querySelectorAll('.cinema-upcoming-day')].map(s => ({
+                        date: s.dataset.date || '',
+                        films: [...s.querySelectorAll('.cinema-film-title')].map(e => e.textContent.trim()).sort(),
+                        sessions: s.querySelectorAll('.st-when .session').length
+                      })),
+                      overflow: document.documentElement.scrollWidth > innerWidth
+                    })""")
+                expected_dates = sorted(expected)
+                check(state["h1"] == cinema_name, f"empty-today page is {cinema_name!r}")
+                check(state["empty"] == "Nothing showing today",
+                      "cinema with nothing today says Nothing showing today")
+                check(cinema_name in state["emptyText"] and
+                      "Upcoming showings are listed below." in state["emptyText"],
+                      "empty-today copy points to the upcoming showings")
+                check(state["head"] == "Upcoming showings" and
+                      state["badge"] == f"{len(later)} session" + ("" if len(later) == 1 else "s"),
+                      f"upcoming heading counts every later session ({state['badge']})")
+                check([d["date"] for d in state["days"]] == expected_dates,
+                      "upcoming days follow the bundle dates in order")
+                check([d["sessions"] for d in state["days"]] ==
+                      [len(expected[d]) for d in expected_dates],
+                      "every upcoming session is listed under its date")
+                check(all(d["films"] == sorted({bundle["films"][r[1]][1] for r in expected[d["date"]]})
+                          for d in state["days"]),
+                      "upcoming days group sessions under their films")
+                check(all(d["date"] > today_iso for d in state["days"]),
+                      "empty-today view lists only later dates")
+                check(not state["overflow"], "empty-today view does not overflow 390px")
+                empty_page.goto(base + "#/cinemas", wait_until="networkidle")
+                empty_page.wait_for_selector(".cine")
+                index_next = empty_page.evaluate(
+                    """(name) => {
+                      const href = '#/cinema/' + encodeURIComponent(name);
+                      const link = [...document.querySelectorAll('.cine-link')]
+                        .find(a => a.getAttribute('href') === href);
+                      return link ? (link.closest('.cine').querySelector('.cine-next')?.textContent.trim() || '') : '';
+                    }""", cinema_name)
+                check(index_next.startswith("Nothing showing today \u00b7 Next "),
+                      f"cinema index marks a venue with nothing today ({index_next!r})")
+                empty_page.close()
 
             browser.close()
     finally:

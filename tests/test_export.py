@@ -39,7 +39,7 @@ class TestBundleAliases(unittest.TestCase):
 
     def test_bundle_v4_ships_aliases(self):
         bundle = build_bundle(self.store, buzz={"chart": [], "new": []})
-        self.assertEqual(bundle["version"], 6)
+        self.assertEqual(bundle["version"], 7)
         self.assertEqual(bundle["aliases"], {"parky": ["BFF26 Parky"]})
         film = next(row for row in bundle["films"] if row[0] == "parky")
         self.assertEqual(film[1], "Parky")
@@ -246,6 +246,34 @@ class TestBundleAliases(unittest.TestCase):
         bundle = build_bundle(self.store)
         broken = dict(bundle)
         broken["new"] = ["not-a-film"]
+        with self.assertRaises(SystemExit):
+            _validate(broken)
+
+    def test_bundle_carries_usage_snapshot_and_rejects_bad_one(self):
+        usage = {
+            "source": "github",
+            "repo": "tkla1/cinemelb",
+            "repo_url": "https://github.com/tkla1/cinemelb",
+            "fetched_at": "2026-12-28T23:57:06Z",
+            "window_days": 14,
+            "traffic": {
+                "views": {"count": 3, "uniques": 2, "daily": []},
+                "clones": {"count": 5, "uniques": 4, "daily": []},
+            },
+            "repo_stats": {
+                "stars": 1, "forks": 0, "watchers": 2, "open_issues": 0,
+                "commits_30d": 7, "commits_14d": 4, "active_days_14d": 2,
+                "pushed_at": "2026-12-28T00:13:58Z",
+            },
+        }
+        bundle = build_bundle(self.store, usage=usage)
+        self.assertEqual(bundle["usage"], usage)
+        broken = dict(bundle)
+        broken["usage"] = dict(usage, repo_url="https://example.com/tkla1/cinemelb")
+        with self.assertRaises(SystemExit):
+            _validate(broken)
+        broken["usage"] = dict(usage, traffic={"views": {"count": -1, "uniques": 0,
+                                                         "daily": []}, "clones": {}})
         with self.assertRaises(SystemExit):
             _validate(broken)
 

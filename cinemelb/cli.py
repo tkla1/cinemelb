@@ -989,6 +989,7 @@ def export(
         posters=_posters_for() if posters else None,
         buzz=_buzz() if buzz else None,
         availability=_availability_for(),
+        usage=_usage_for(),
     )
     path = write_site(bundle, out, force=force)
 
@@ -1018,6 +1019,18 @@ def _availability_for() -> dict | None:
         return None
     fresh["generated_at"] = cache.get("generated_at") or ""
     return fresh
+
+
+def _usage_for() -> dict | None:
+    """Committed GitHub usage snapshot, when present. Never raises."""
+    path = Path("data/usage.json")
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _ratings_for(store) -> dict[str, dict]:

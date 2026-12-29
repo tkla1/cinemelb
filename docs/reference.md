@@ -19,6 +19,18 @@ Curated static metadata lives in git beside the generated data: `data/imax.json`
 is the hand-verified Melbourne IMAX venue guide (specs, confidence, sources),
 validated by `cinemelb/imax.py` and exported as bundle key `imax`.
 
+**`data/usage.json`** is the committed GitHub activity snapshot shown on
+`#/stats` (bundle v7 `usage`). Refresh it with
+`uv run python scripts/usage_snapshot.py` (default repo `tkla1/cinemelb`).
+The script calls `gh api` for the 14-day traffic views/clones and repository
+stats (stars, forks, watchers, open issues, commits_30d, commits_14d,
+active_days_14d, pushed_at); GitHub's traffic endpoints require push access, so
+run it locally with an authorised `gh` login or pass a token with a repo-scoped
+`gh` config. `export` copies the file when present, validates its shape, and
+omits the panel if it is absent (an invalid file aborts the export). The schedule
+workflows never refresh it — commit an updated snapshot when you want the stats
+page to move.
+
 **`data/cinemas.json`** is the master venue registry: name, address, suburb,
 postcode, lat/lon, phone, website, tags, and which adapter owns the venue plus
 its upstream IDs. It is generated from Flicks' per-venue pages (the only source

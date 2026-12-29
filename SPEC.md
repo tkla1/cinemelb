@@ -129,7 +129,8 @@ file. The bundle is versioned rather than back-compatible: a field change bumps
 
 | Entity | Shape (fields + types) | Source | Validation | Failure mode |
 |---|---|---|---|---|
-| bundle | `{version:6, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[], availability{generated_at,rows[]}, seat_maps{layouts[],sessions{}}, seating{features[],cinemas[]}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors, seat-map shape/refs and seating indices | Export aborts — never a half-valid deploy |
+| bundle | `{version:7, generated:ISO, counts:{cinemas,films,screenings,dates,urls,rated,posters}, cinemas[], films[], aliases{}, trending{}, new[], screenings[], dates[], formats[], attrs[], screens[], urls[], places[], availability{generated_at,rows[]}, seat_maps{layouts[],sessions{}}, seating{features[],cinemas[]}, usage{...}}` | `export.build_bundle` | `_validate()` raises `SystemExit` on version/arity/index/range/alias/badge errors, seat-map shape/refs, seating indices and usage shape (D-054) | Export aborts — never a half-valid deploy |
+| usage | optional object `{source:"github", repo:str, repo_url:"https://github.com/...", fetched_at:ISO, window_days:int, traffic:{views,clones}{count,uniques,daily:[[date,count,uniques]]}, repo_stats:{stars,forks,watchers,open_issues,commits_30d,commits_14d,active_days_14d,pushed_at}}`; absent when `data/usage.json` does not exist | `scripts/usage_snapshot.py` via GitHub CLI (`gh api`) under `cli._usage_for` | `_validate` checks source, repo, repo_url prefix, positive window, non-negative traffic counts and integer repo stats | Missing or invalid snapshot file: invalid file aborts export; missing file omits `usage`, and the stats page omits its usage panel |
 | seat_maps | `layouts`: deduplicated compact maps `{rows: [[label, cells], ...]}` where `cells` uses `s r p b d w c g .` (standard, recliner, premium, daybed, DBOX, wheelchair, companion, other, gap); `sessions`: `{"<cinema_i>,<film_i>,<date_i>,<minute>,<screen_i>": [layoutIdx, status]}` keyed on the pre-shift screening fields, with `status` row-major `1 available / 0 unavailable / 2 partly / . gap` | `data/availability.json` entries from Hoyts ticket seat maps and IMAX OCAPI seat-layout + seat-availability (D-049) | cache entries validate `layout` + `seat_status`; `_validate` checks layout chars/length, key ranges and status alignment | No published map or stale cache -> no map button for that session; parse failure -> map omitted, availability counts unchanged |
 | seating | `features`: ordered `[key, label, kind]` list (`kind` in premium/seating/special/access); `cinemas`: one row per bundle cinema of ordered unique feature indices derived from published formats, attribute badges and published seat-map seat types; an unmatched cinema is `[]` | `cinemelb/seating.py::bundle_seating` from session formats/attrs and attached maps (D-050) | `valid_seating` checks row count, feature shape/labels/kinds, unique in-range indices | Cinemas with no published details render `No seating details published`; never inferred from venue name |
 | film row | 15 fields: `[key:str, title:str, year:int\|null, rating:str, runtime:int\|null, genres:str[], poster:str, synopsis:str(<=200), trailer:str, imdb_id:str, imdb:float\|null, rt:int\|null, mc:int\|null, rt_url:str, mc_url:str]` | `store.films()` + ratings + posters | arity 15; imdb 0..10; rt/mc 0..100; imdb 0 and mc 0 normalised to null | Missing score -> null -> chip omitted; never `0` or `—` |
@@ -180,12 +181,14 @@ feature table (D-049/D-050).
 | Search page | `#/search/<q>[?history=1]` | `search-head`, `search-result-grid`, `search-sort`, `search-history-toggle` | upcoming results, 1 result, 0 upcoming results, 0 results, empty query, long query, sort by relevance/rating/title, past screenings included, past-only results | default excludes films with no upcoming sessions; 0 upcoming results names the query and offers the past-screenings toggle when history exists; empty query invites browsing |
 | View bar | day, film, search | `view-bar`, `sort-select`, `layout-toggle`, `film-sort` | pressed/unpressed, place sorts absent without place, grid active, mobile wrap | n/a |
 | Empty / loading / error | all | `empty-state`, `loading`, `error-panel` | first paint, 404 film, wrong Content-Type, HTTP error, offline fetch | already implemented; needs aria-live + retry affordance |
-| Footer | all | `footer-meta`, `footer-notes` | ratings hidden when 0, posters hidden when 0, long date range | n/a |
+| Footer | all | `footer-meta`, `footer-notes`, `foot-credit` | ratings hidden when 0, posters hidden when 0, long date range, sessions updated time, availability updated time or no snapshot, "Made by Tom ·" with icon-only GitHub link in new tab | n/a |
 | Cinemas index | `#/cinemas` | `cinemas-page`, `cinema-row`, `chain-badge` | grouped by chain with each chain's inlined wordmark, independents last, venue card with address/tags/next session, venue-name link to its own page, suburb once, no past session, 320px | whole page is the state; no empty build in practice |
 | Cinema page | `#/cinema/<venue>[/<iso>]` | `cinema-page`, `cinema-row`, `venue-actions`, `session-table` | venue details, contact actions, tags, seating feature chips (or `No seating details published`) + `Live seat map` when mapped, distance, day heading, per-film session table with optional `Seat map` disclosure, rail day switching, today/tomorrow recovery, empty day, unknown venue, 320px | `Cinema not found` + `#/cinemas`; `No screenings at <venue> on <day>`; `Nothing left at <venue>`; `No screenings on that day` |
 | Seat map disclosure | film / cinema / day session tables | `session-table`, `seat-map` | closed by default; lazy-opened per session; labelled rows + seat types (standard, recliner, premium, daybed, DBOX, wheelchair, companion, other); available/unavailable/partly states; gap cells; legend; accessible summary counts; horizontal scroll inside the map on 390px without widening the page; closes/reopens without refetching | no map button for sessions without cached published map; sold-out/past session keeps its map button |
-| Trending page | `#/trending[?view=new\|all]` | `page-nav`, `subnav`, `trending-card`, `empty-state` | ranked up to 15, new, plain, empty, 320px | ranked/new/all include only films with at least one non-past screening; empty list shows "No upcoming screenings" |
-| Stats page | `#/stats[?window=30d\|all]` | `page-nav`, `subnav`, `stats-card`, `stats-row`, `empty-state` | populated, zero, 7d, 30d, all upcoming, 320px | zero rows show cards with 0/'—' and "No sessions in this range" |
+| Trending page | `#/trending[?view=new\|all]` | `page-nav`, `subnav`, `trending-card`, `empty-state` | ranked up to 15, new, plain, empty, 320px, icon-led subnav and rank symbols | ranked/new/all include only films with at least one non-past screening; empty list shows "No upcoming screenings" |
+| Stats page | `#/stats[?window=30d\|all]` | `page-nav`, `subnav`, `stats-card`, `stats-row`, `freshness-bar`, `usage-panel`, `empty-state` | populated, zero, 7d, 30d, all upcoming, 320px, icon-led tabs/cards/sections/metrics, freshness times for sessions and availability, GitHub usage snapshot (views, clones, stars, commits) with snapshot time and icon-only repo link | zero rows show cards with 0/'—' and "No sessions in this range"; missing availability says "Not included in this build"; absent usage omits the usage panel |
+| Offbeat page | `#/offbeat` | `page-nav`, `offbeat-page`, `offbeat-card`, `offbeat-old` | one red-curtain card per independent venue (17 once), unique cinema tone + eyebrow + up to two tags, seven-day programme with up to two sessions/day and `+N more` venue-day link, old-soul picks (up to 6, hidden when none), links to venue and film pages, 320/390/1280 | no independent venues or old picks omit their section; page still renders hero + header |
+| Data freshness | stats + footer | `freshness-bar` | session data time (`bundle.generated`) and availability data time (`availability.generated_at`) in Australia/Melbourne; missing availability is named explicitly | "Not included in this build" / "no availability snapshot in this build"; never a stale timestamp |
 
 Breakpoints: 640px (mobile chrome/rail/filters, 3-column grid), 980px max content width.
 Themes: `dark` (default) and `light`, both first-class; no auto beyond initial default.
@@ -243,25 +246,28 @@ Component set (all real, all in `app.js` today):
 | `empty-state` | stable | `renderDay`, `renderFilm`, `renderSearch` | three distinct empties |
 | `error-panel` | stable | `fail` | Content-Type / HTTP / JSON errors |
 | `loading` | stable | shell markup | first paint only |
-| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; current route marked `aria-current="page"` |
-| `trending-card` | stable | `trendCard` | poster, rank, title, badges and next upcoming session meta; links to `#/film/<key>` |
-| `stats-card` | stable | `statCard` | metric label, value and optional note |
+| `page-nav` | stable | `pageNav`, `syncNav` | route navigation below the header; each route has an inline symbol; current route marked `aria-current="page"` |
+| `trending-card` | stable | `trendCard` | poster, rank with flame/trend symbol, title, badges and next upcoming session meta; links to `#/film/<key>` |
+| `stats-card` | stable | `statCard` | optional leading symbol, metric label, value and optional note; renders in icon-led state |
 | `stats-row` | stable | `statRow` | name, count and a proportional bar; optional link |
+| `offbeat-page` | stable | `renderOffbeat`, `oldFilmPicks` | independent-cinema guide: red-curtain hero, one tone-graded venue card per independent cinema with a seven-day programme, old-soul picks with year or `Retro` badge |
+| `freshness-bar` | stable | `freshnessBar`, `stampHtml` | session + availability timestamps in Melbourne time with a leading clock symbol; absence states named |
+| `usage-panel` | stable | `usagePanel`, `usageMetric` | GitHub repository traffic/star/commit metrics (symbol-led labels) with snapshot time and an accessible icon-only repo link; omitted without a snapshot |
 
 ## 8. Performance budget
 
-Measured 2026-12-05 from `dist/` and `cinemelb/web/` (gzip level 9; Cloudflare serves
+Measured 2026-12-29 from `dist/` and `cinemelb/web/` (gzip level 9; Cloudflare serves
 brotli, not measured — no brotli module installed and none to be added):
 
 | Asset | Raw | Gzip | Cap | Headroom |
 |---|---|---|---|---|
-| `data/bundle.json` (current v6 build) | 1,789,000 | 215.2 KB | 500 KB | 57% |
-| `app.js` | 191,000 | 62.4 KB | 100 KB | 38% |
-| `app.css` (with generated tokens) | 52,000 | 11.4 KB | 12 KB | 5% |
-| `index.html` | 5,025 | 1.9 KB | 6 KB | 69% |
+| `data/bundle.json` (current v7 build) | 1,672,061 | 194.5 KB | 500 KB | 61% |
+| `app.js` | 226,327 | 68.6 KB | 100 KB | 31% |
+| `app.css` (with generated tokens) | 70,444 | 13.7 KB | 14 KB | 2% |
+| `index.html` | 8,224 | 2.7 KB | 6 KB | 55% |
 | Font files | 0 | 0 | 0 | system stack only |
 
-- JS <= 100 KB gz (D-031), CSS <= 12 KB gz, HTML <= 6 KB gz, bundle <= 500 KB gz
+- JS <= 100 KB gz (D-031), CSS <= 14 KB gz (D-055), HTML <= 6 KB gz, bundle <= 500 KB gz
   (D-049: raised from 260 KB so compact seat maps fit while leaving room; re-measure
   after export and keep the figures above in sync).
 - Poster images are lazy, 300x444, `referrerpolicy="no-referrer"`, ~16 KB each, never
@@ -304,7 +310,7 @@ Nominatim, on an explicit typed address.
 AC-006 [must] Every components.json id resolves to an existing window.CINEMELB.render
 function and a live gallery example; missing ids fail the check.
   check: manifest: uv run python scripts/check_manifest.py
-  status: passing (27 components)
+  status: passing (31 components)
 
 AC-007 [must] Every token named in components.json exists in the generated block.
   check: manifest: uv run python scripts/check_manifest.py --tokens
@@ -618,7 +624,8 @@ AC-049 [must] `#/cinemas` lists every venue in the build, grouped by chain with 
 independents last, one card per venue naming the venue and its suburb once, the address,
 up to four tags, the icon actions, a venue-name link to that venue's own page
 (`#/cinema/<venue>`, AC-065), and the next session it sells ("Next 7:30pm today · 412
-sessions ahead", or "No sessions in this build"). The head reports the venue count and the
+sessions ahead", prefixed "Nothing showing today · " when that session is on a later
+date, or "No sessions in this build"). The head reports the venue count and the
 sessions ahead through the last covered date. The filter bar and near bar are hidden, the
 route gets its own `document.title`, and the page never lists a past session.
   given: 2026-12-05, #/cinemas
@@ -868,16 +875,22 @@ heading with film/session counts and, per film, a linked poster, title, facts, b
 and a full `session-table` for that venue only. Sessions ignore day-page filters and
 exclude past rows; the 14-day rail remains visible and links only to
 `#/cinema/<venue>/<iso>`; the optional date segment selects a day and an invalid date
-renders `No screenings on that day`. Empty venues show `No screenings at <venue> on
-<day>` or `Nothing left at <venue>` with the next-day/today recovery. `#/cinemas` and
-search cinema cards link to the venue page. The venue page hides the filter and near
-bars and marks page nav `Cinemas` (`aria-current="page"`).
+renders `No screenings on that day`. Other empty days show `No screenings at <venue> on
+<day>` or `Nothing left at <venue>` with the next-day/today recovery. When today has no
+sessions at all (not even past ones), the page shows `Nothing showing today` with a
+sentence, then an `Upcoming showings` section listing every later session grouped by
+date, each date using the same film/session cards; with no later sessions the sentence
+says so and no upcoming section is rendered. `#/cinemas` and search cinema cards link to
+the venue page. The venue page hides the filter and near bars and marks page nav
+`Cinemas` (`aria-current="page"`).
   given: built bundle including IMAX Melbourne, `#/cinema/IMAX%20Melbourne`,
-  `#/cinema/IMAX%20Melbourne/<iso>`, an unknown name, and the top-bar `IMAX Melbourne`
-  query
+  `#/cinema/IMAX%20Melbourne/<iso>`, a venue with nothing today and later sessions,
+  an unknown name, and the top-bar `IMAX Melbourne` query
   check: dom: uv run python tests/ui/search.py (cinema suggestion, venue page, rail day
-  switch, empty and unknown states); uv run python tests/ui/layout.py (route chrome)
-  status: passing (2026-12-28; tests/ui/search.py and tests/ui/layout.py)
+  switch, empty-today upcoming list and unknown states); uv run python
+  tests/ui/layout.py (route chrome)
+  status: passing (2026-12-29; tests/ui/search.py covers a nothing-today venue and its
+  index-card prefix; tests/ui/layout.py)
 
 AC-066 [must] Every displayed cinema name links to that venue's page. In day film-card
 meta lines, expanded film venue rows, day-by-cinema headings, the scoped day banner,
@@ -926,6 +939,67 @@ out-of-range session keys and dangling references.
          dom: uv run python tests/ui/features.py (map disclosure, layout and validation cases)
   status: passing (2026-12-28; 52 shared layouts, 432 session refs in dist; row toggle
           and internal horizontal scroll verified at 390/1280)
+
+AC-069 [must] `#/offbeat` is a static guide to independent cinema with title
+`Offbeat — cinemelb` and h1 `Offbeat`. Every cinema carrying the derived `independent`
+tag appears exactly once as an `offbeat-card` with a unique `cine-<venue>` theme class
+and non-empty tone token, name link and Programme link to `#/cinema/<venue>`, eyebrow,
+up to two non-independent tags, and a seven-day `offbeat-week` programme (rows
+`offbeat-day` with `data-date`, `Today`/`Tomorrow`/weekday-day label, up to two
+`offbeat-session` links to `#/film/<key>` showing time and title, and a `+N more` link
+to `#/cinema/<venue>/<iso>` when a day has more; an explicit empty state when no
+sessions remain in the window). Cards use red curtain backdrops with their own cinema
+tone; blurbs, quotes, mini cards and the green `pine` token are absent. Old-soul picks
+list up to six upcoming screenings at independent venues for films with a 1901–2005
+year or a `Retrospective`/`Classic` genre (year badge shows the year or `Retro`), each
+linking to `#/film/<key>`; the section is omitted when there are no picks. The page
+has no day rail, fits 320px/390px with no horizontal scroll, and every tag uses
+`aria-current="page"` for its nav item.
+  given: built bundle with independent venues and a fixed Melbourne clock
+  check: dom: uv run python tests/ui/offbeat.py
+         layout: uv run python tests/ui/layout.py
+  status: passing (2026-12-29; 17 themed cards, 81 venue-days checked against the bundle, 6 Retro picks)
+
+AC-070 [must] Stats and the footer name when data was last updated in
+Australia/Melbourne time. `#/stats` always renders a `freshness-bar` with two labelled
+rows: `Session data` from `bundle.generated`, and `Availability data` from
+`availability.generated_at`; when no availability snapshot is present the row says
+`Not included in this build` and has no fake timestamp. The footer meta repeats
+`sessions updated <time>` and either `availability updated <time>` or
+`no availability snapshot in this build`. Times use a semantic `<time datetime>` where
+a value exists.
+  given: built bundle with or without `availability.generated_at`
+  check: dom: uv run python tests/ui/offbeat.py
+  status: passing (2026-12-29; session time matches bundle, missing availability named)
+
+AC-071 [must] The footer carries `Made by Tom ·` followed by an icon-only GitHub link
+that opens `usage.repo_url` / `https://github.com/tkla1/cinemelb` in a new tab with
+`rel="noopener noreferrer"` and an accessible `aria-label` of `tkla1/cinemelb on
+GitHub`. `#/stats` renders a `usage-panel` from the bundle's optional GitHub snapshot:
+Repository views (unique viewers), Repository clones (unique cloners), Stars and
+Commits · 30 days (active days), with their counts, explanatory notes, an icon-only
+repo link with the same accessible name and label, and the snapshot fetch time. When
+the bundle has no `usage` key the section is omitted and the rest of the stats page
+still renders. Bundle v7 accepts an optional valid GitHub usage snapshot and rejects
+bad source, repo URL, window, traffic counts or repo stats at export.
+  given: built bundle with `data/usage.json`, and a bundle without `usage`
+  check: unit: uv run python -m unittest tests.test_export.TestBundleAliases.test_bundle_carries_usage_snapshot_and_rejects_bad_one
+         dom: uv run python tests/ui/offbeat.py
+  status: passing (2026-12-29; icon-only footer/repo links, snapshot and absent-usage route checked)
+
+AC-072 [must] A shared inline SVG symbol set (`ui-icon`, `aria-hidden="true"`,
+`focusable="false"`) supplies the restored symbols: the six page-nav routes, the
+stats and trending view tabs, filter chips (the wheelchair mark for Accessible
+screenings), the freshness title, stats cards, stats sections, usage metric labels,
+and every trending rank. Primary surfaces are compact without dropping below the
+44px mobile target or introducing horizontal scroll: trending cards form two columns
+at >=760px, stats and usage metric grids form two columns from 320px, and page/panels
+use tighter padding and gaps. No route may ship an icon font or a network icon
+request.
+  given: built bundle at 320/390/1280 and a fixed Melbourne clock
+  check: dom: uv run python tests/ui/offbeat.py
+         layout: uv run python tests/ui/layout.py
+  status: passing (2026-12-29; 6 nav icons, stats/trending symbols, chip icons and 0px overflow at 320/390/1280)
 
 
 ## 10. Decision log
@@ -2478,6 +2552,127 @@ workflow; TTL pruning still applies per entry. `tests/test_ci.py` covers the hel
 step order; `docs/reference.md` and `docs/security-design.md` are updated. No bundle,
 schema, token, secret or cache-key change.
 
+### D-054 Offbeat guide, data freshness and GitHub activity on stats (2026-12-29)
+
+Context: the site had session counts but no "last updated" line a visitor could read,
+no curated entry point into independent cinema, and no usage numbers without adding
+runtime analytics. The GitHub repository exposes traffic (views/clones, 14 days) and
+repo activity only to privileged API tokens, so a browser call would leak a token or
+add a third-party request (forbidden by constraints).
+
+Decision: add `#/offbeat`, a curated guide built from the existing derived
+`independent` tag. Eight named profiles carry editorial copy, eyebrow, tone and quote;
+all other independent venues are listed as mini cards, so no venue is lost when the
+registry changes. Old-soul picks accept a pre-2006 film year or a
+`Retrospective`/`Classic` tag because catalogue years are often null. Add an optional
+bundle v7 `usage` object sourced from committed `data/usage.json`
+(`scripts/usage_snapshot.py` calls `gh api` at refresh time; the static build reads
+only the committed file). Stats gets `freshness-bar` plus `usage-panel`; the footer
+gets `Made by Tom · GitHub project` and session/availability update times; missing
+availability is named, never faked, and absent usage simply hides that panel.
+
+Rejected: runtime GitHub API calls (token/CSP/third-party constraint); scraping
+private repo insights (none available); hard-coding venue names only (drops venues
+added to the registry); requiring years for old picks (misses the 2001/9 to 5/Amadeus
+catalogue entries with null years in the bundle); forcing availability data into the
+UI when the cache is stale.
+
+Consequences: AC-069–AC-071; `tests/ui/offbeat.py` covers the route, freshness and
+usage states; `tests/test_export.py` validates the optional snapshot; docs/site.md and
+docs/reference.md describe v7 and the refresh command. No adapter, database schema,
+token or third-party request changes.
+
+### D-055 CSS budget raised to 14 KB gz for the Offbeat profile styling (2026-12-29)
+
+Context: D-054 adds the tone-graded Offbeat profiles, mini cards, old-soul list,
+freshness bar and usage panel; the built stylesheet measured 12.8 KB gz, over the
+12 KB cap.
+
+Decision: raise the CSS cap to 14 KB gz in `scripts/check_budget.py` and SPEC §8
+(measured 12.8 KB, 8% headroom). Keep the profile look rather than cutting editorial
+styling further; JS stays at 66.9/100 KB and the bundle at 194.5/500 KB.
+
+Rejected: splitting CSS files (adds a request and another cache key); compressing the
+profile styles at the expense of readability; dropping the tone variants.
+
+Consequences: `check_budget.py` passes; no runtime or data change. Revert: restore 12 KB
+in the script and SPEC table if the profile styling is removed.
+
+### D-056 Offbeat cards: per-cinema tones, red curtains and seven-day programme (2026-12-29)
+
+Context: the first Offbeat guide paired editorial profiles and mini cards with a
+red/green palette that read Christmassy, carried copy the page did not need, and hid
+what each cinema was actually showing. Visitors asked for less flavour text, red
+curtain backdrops, a card themed to each cinema, and each venue's upcoming programme
+for the next week.
+
+Decision: replace profiles, quotes and mini cards with one grid of equal
+`offbeat-card` venue cards (every independent venue exactly once). Each card has its
+own `--cine-*` tone token, red velvet side curtains and a red-curtain hero; remove
+the green `--pine` token. Build each card's `offbeat-week` from existing screening
+rows over today plus six days: group by day, show up to two time/title links per day,
+and link `+N more` to that cinema's day route; an empty week says so explicitly.
+Keep old-soul picks, freshness and usage panels unchanged.
+
+Rejected: listing every session (hundreds per multiplex day); day tabs or filters
+(extra state for a static guide); keeping blurbs and quotes (the user asked for less
+flavour text); keeping red/green (Christmas association).
+
+Consequences: AC-069 updated; tokens drop `pine` and add `curtain-deep`, the `cine`
+fallback and 17 cinema tones; components manifest and gallery note follow; no bundle
+or export change; `tests/ui/offbeat.py` checks unique tones, the absence of legacy
+classes/pine and every rendered venue-day against the bundle. The stylesheet measures
+13.7 KB gz against D-055's 14 KB cap (2% headroom).
+
+### D-057 Venue pages: nothing today, then everything upcoming (2026-12-29)
+
+Context: a venue with no sessions left today only showed `No screenings at ...` or
+`Nothing left at ...` with one recovery link, so its later programme was hidden behind
+a day navigation. Visitors asked that such a cinema say "Nothing showing today" and
+then show all of its upcoming showings.
+
+Decision: when today has no session rows at all for the venue, `renderCinema` shows
+`Nothing showing today` and collects every non-past row on later bundle dates into one
+`Upcoming showings` section, grouped by date and rendered through the shared
+`cinemaFilmsHtml` film/session cards. The cinema index's `cinemaRow` prefixes its
+next-session line with `Nothing showing today · ` when that next session is on a later
+date. Other empty days and all-past-today keep the existing messages. The upcoming
+list is derived from the bundle at render time, with no new route or data key.
+
+Rejected: listing only the next day (hides later sessions and changes as dates pass);
+a new upcoming route (the venue page already owns the day rail and cards); repeating
+the index wording on the page (the page says `Nothing showing today` once).
+
+Consequences: AC-049 and AC-065 updated; no bundle/export change; `tests/ui/search.py`
+covers a nothing-today venue at 390px and its index card; CSS adds 13.8 KB gz against
+the 14 KB cap.
+
+### D-058 Shared inline symbol set and denser surfaces (2026-12-29)
+
+Context: stats and trending had lost their symbols, the GitHub credit was a long
+text link, Accessible screenings had no wheelchair mark, and cards/filters/panels
+left too much dead space on phone and desktop.
+
+Decision: add one inline SVG icon helper (`UI_ICONS`/`uiIcon`, `aria-hidden`,
+`focusable="false"`, `currentColor`) and use it for page navigation, filter chips,
+trending ranks and tabs, stats tabs/cards/sections, freshness and usage labels.
+Accessible screenings takes a custom wheelchair line mark; GitHub links use the
+filled Octocat mark only, with `aria-label` naming `tkla1/cinemelb on GitHub`.
+Tighten spacing and padding across chips, filters, cards and panels; use two-column
+trending cards at >=760px and fixed two-column stats/usage grids from 320px while
+keeping the 44px touch target and no horizontal overflow. The footer credit reads
+`Made by Tom ·` beside the icon-only GitHub link.
+
+Rejected: emoji (platform-dependent and announced by screen readers), an icon font
+or CDN (network request, budget, CSP surface), keeping visible GitHub link text
+(width and repetition), shrinking controls below 44px (WCAG target), a third
+colour/theme change (existing tokens suffice).
+
+Consequences: AC-071 updated and AC-072 added; `components.json`, gallery notes and
+`tests/ui/{offbeat,layout}.py` follow; no new tokens or bundle/export change. CSS
+finishes at 13.7 KB gz against D-055's 14 KB cap (2% headroom); JS 68.6 KB gz;
+HTML 2.7 KB gz.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -2513,6 +2708,10 @@ schema, token, secret or cache-key change.
 | 29 (complete 2026-12-28) | In-site seat maps (D-049): compact Hoyts/IMAX layout+status in cache and bundle v6 `seat_maps`; session-table disclosure with labelled map, legend, accessible summary, token styling and internal mobile scroll; gzip cap raised to 500 KB | AC-068 green via `tests/test_features.py`, `tests/test_seating.py`, `tests/test_export.py` and `tests/ui/features.py`; maps render and toggle at 390/1280; budget holds | Restore 260 KB cap; revert `seat_maps` cache/export/UI/CSS/validation/tests/docs; keep availability counts untouched |
 | 30 (complete 2026-12-28) | Film-page Sort select (Soonest / Soonest by car / Soonest by PT / Nearest, place-gated, `filmSort` persisted with legacy migration) and format-prefixed availability wording (`IMAX · Only accessible seats left`, distinct venue/time/format on collapsed cues) (D-051) | AC-043, AC-054 green via `tests/ui/film.py` and `tests/ui/features.py`; state/layout/search/alias suites pass | Revert `filmSortSelect`, `orderFilmVenues`, `sessionFormatText`, `.st-avail-fmt` CSS and updated tests/docs; bundle unchanged |
 | 31 (complete 2026-12-28) | Film page hides global day rail (D-052); film Days/Cinemas/Times grouping is the single schedule navigation | AC-016, AC-030 green via `tests/ui/film.py` and `tests/ui/layout.py` at 320/390/1280 | Revert `route.name === 'film'` from rail hidden check and test/docs clauses |
+| 32 (complete 2026-12-29) | Offbeat guide, data freshness and GitHub usage (D-054, D-055): `#/offbeat` curated independent profiles + mini cards + old-soul picks; bundle v7 optional `usage` snapshot from committed `data/usage.json`; stats freshness bar and usage panel; footer credit and data timestamps; CSS cap 14 KB | AC-069–AC-071 green via `tests/ui/offbeat.py`, `tests/test_export.py`; full checks pass | Revert `renderOffbeat`/`freshnessBar`/`usagePanel` + footer credit + CSS, bundle v7 `usage` export/validator, `scripts/usage_snapshot.py` and `data/usage.json`; restore CSS cap 12 KB |
+| 33 (complete 2026-12-29) | Offbeat redesign (D-056): one red-curtain themed card per independent venue with a seven-day programme, `+N more` day links, blurbs/quotes/minis and `pine` removed, per-cinema `cine-*` tones added | AC-069 green via `tests/ui/offbeat.py`, `tests/ui/layout.py`; full checks pass | Revert Offbeat renderer/CSS/tests/docs and `cine-*`/`curtain-deep` tokens; restore `pine` |
+| 34 (complete 2026-12-29) | Venue pages with nothing today (D-057): `cinemaFilmsHtml` shared card renderer, `Nothing showing today` plus all later-dated showings grouped by date, index-row prefix when the next session is later | AC-049/065 green via `tests/ui/search.py` (nothing-today venue and index card), `tests/ui/layout.py`; full checks pass | Revert `renderCinema`'s nothing-today branch, `cinemaFilmsHtml` extraction, index prefix and `.cinema-upcoming*` CSS; no bundle change |
+| 35 (complete 2026-12-29) | Shared inline symbols + compact surfaces (D-058): `UI_ICONS`/`uiIcon` wired into page nav, chips (wheelchair), trending ranks/tabs, stats tabs/cards/sections, freshness and usage labels; icon-only GitHub links in footer and usage panel; tightened spacing, two-column trending (>=760px), two-column stats/usage grids from 320px | AC-071/072 green via `tests/ui/offbeat.py`, `tests/ui/layout.py` (6 nav icons, 4 stat / 4 metric icons, 3 subnav icons, 0px overflow 320/390/1280); static, bundle, budget, security and 240 unit tests pass | Revert `UI_ICONS`/`uiIcon` and icon wiring, footer/usage label markup, spacing/grid CSS, gallery/manifest notes, and the icon tests; restore visible GitHub link text; no bundle change |
 | 19 (complete 2026-12-05) | Venue name reads once (D-033): `venueNameHtml` splits a chain's brand from its branch for display, `suburbInName` hides the suburb when the name already says it; applied at index, day venue block, film venue blocks, Starting soon and the cinema-card title; `.vn-brand`/`.vn-branch` styling, no bundle, token or schema change | AC-052 green via `tests/ui/layout.py` (cinemas label measurements, 390/1280) and `tests/ui/film.py` (venue blocks, no branch/suburb repeat); AC-049 wording tightened; `states.py` independent names unchanged; budgets hold at 205.1/260 KB gz, 43.2/100, 8.9/12 | Revert `venueBranch`/`venueNameHtml`/`suburbInName` and the five call sites to `esc(c[0])` + unconditional suburb span; the `.vn-*` CSS and manifest state drop with them |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase

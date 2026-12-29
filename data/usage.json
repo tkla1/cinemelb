@@ -1,0 +1,29 @@
+{
+  "source": "github",
+  "repo": "tkla1/cinemelb",
+  "repo_url": "https://github.com/tkla1/cinemelb",
+  "fetched_at": "2026-12-28T23:57:06Z",
+  "window_days": 14,
+  "traffic": {
+    "views": {
+      "count": 0,
+      "uniques": 0,
+      "daily": []
+    },
+    "clones": {
+      "count": 96,
+      "uniques": 33,
+      "daily": []
+    }
+  },
+  "repo_stats": {
+    "stars": 0,
+    "forks": 0,
+    "watchers": 0,
+    "open_issues": 0,
+    "commits_30d": 36,
+    "commits_14d": 26,
+    "active_days_14d": 3,
+    "pushed_at": "2026-12-28T00:13:58Z"
+  }
+}

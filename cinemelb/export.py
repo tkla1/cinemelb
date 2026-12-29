@@ -175,6 +175,7 @@ def build_bundle(
     buzz: dict[str, Any] | None = None,
     imax: list[dict[str, Any]] | None = None,
     availability: dict[str, Any] | None = None,
+    usage: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Serialise the store into the index-table bundle the SPA consumes.
 
@@ -193,6 +194,9 @@ def build_bundle(
     It is optional so a build never depends on the network: without it the
     trending ranks fall back to Melbourne demand alone and "new" to chain
     release dates.
+
+    ``usage`` is the committed GitHub activity snapshot (scripts/usage_snapshot.py);
+    absent is valid and the stats page then omits its project section.
     """
     from .posters import poster_for
     today = datetime.now(MELBOURNE_TZ).date()
@@ -397,7 +401,7 @@ def build_bundle(
     ]
 
     bundle: dict[str, Any] = {
-        "version": 6,
+        "version": 7,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "cinemas": len(cinemas),
@@ -429,6 +433,7 @@ def build_bundle(
         "screens": screens,
         "urls": urls,
         "places": place_rows,
+        "usage": usage,
     }
     _validate(bundle)
     return bundle
@@ -436,8 +441,45 @@ def build_bundle(
 
 def _validate(bundle: dict[str, Any]) -> None:
     """Fail loudly on a dangling index rather than shipping a broken deploy."""
-    if bundle.get("version") != 6:
+    if bundle.get("version") != 7:
         raise SystemExit(f"unexpected bundle version {bundle.get('version')!r}")
+    usage = bundle.get("usage")
+    if usage is not None:
+        if not isinstance(usage, dict) or usage.get("source") != "github":
+            raise SystemExit("bundle usage snapshot is not a GitHub snapshot")
+        if not isinstance(usage.get("repo"), str) or not usage["repo"]:
+            raise SystemExit("bundle usage snapshot has no repository")
+        if not str(usage.get("repo_url") or "").startswith("https://github.com/"):
+            raise SystemExit("bundle usage snapshot has a bad repository URL")
+        if not isinstance(usage.get("window_days"), int) or usage["window_days"] <= 0:
+            raise SystemExit("bundle usage snapshot has a bad window")
+        traffic = usage.get("traffic")
+        if not isinstance(traffic, dict):
+            raise SystemExit("bundle usage snapshot has no traffic block")
+        for kind in ("views", "clones"):
+            block = traffic.get(kind)
+            if not isinstance(block, dict):
+                raise SystemExit(f"bundle usage snapshot has no {kind} block")
+            for field in ("count", "uniques"):
+                value = block.get(field)
+                if not isinstance(value, int) or value < 0:
+                    raise SystemExit(f"bundle usage {kind}.{field} is invalid")
+            daily = block.get("daily")
+            if not isinstance(daily, list) or any(
+                not (isinstance(row, list) and len(row) == 3
+                     and isinstance(row[0], str)
+                     and isinstance(row[1], int) and row[1] >= 0
+                     and isinstance(row[2], int) and row[2] >= 0)
+                for row in daily
+            ):
+                raise SystemExit(f"bundle usage {kind}.daily is invalid")
+        stats = usage.get("repo_stats")
+        if not isinstance(stats, dict):
+            raise SystemExit("bundle usage snapshot has no repo_stats block")
+        for field in ("stars", "forks", "watchers", "open_issues", "commits_30d"):
+            value = stats.get(field)
+            if not isinstance(value, int) or value < 0:
+                raise SystemExit(f"bundle usage repo_stats.{field} is invalid")
     if not bundle.get("places"):
         raise SystemExit("bundle has no places table — the SPA cannot geocode")
     for name, lat, lon in bundle["places"]:

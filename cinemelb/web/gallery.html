@@ -233,21 +233,21 @@ try {
 
   <section class="g-section" id="page-nav" data-component="page-nav">
     <h2>page-nav <code>#page-nav</code></h2>
-    <p class="g-note">Top-level route navigation, with the current route marked
-      <code>aria-current="page"</code>.</p>
+    <p class="g-note">Top-level route navigation: one icon-led link per route,
+      with the current route marked <code>aria-current="page"</code>.</p>
     <div class="g-stage"><div id="g-page-nav"></div></div>
   </section>
 
   <section class="g-section" id="trending-card" data-component="trending-card">
     <h2>trending-card <code>#trending-card</code></h2>
-    <p class="g-note">A trending film card: poster, title, popularity pills and the
-      next upcoming session with a session count.</p>
+    <p class="g-note">A trending film card: poster, icon-led rank, title,
+      popularity pills and the next upcoming session with a session count.</p>
     <div class="g-stage"><div id="g-trending-card"></div></div>
   </section>
 
   <section class="g-section" id="stats-card" data-component="stats-card">
     <h2>stats-card <code>#stats-card</code></h2>
-    <p class="g-note">A stats metric card: label, value and optional note.</p>
+    <p class="g-note">A stats metric card: icon-led label, value and optional note.</p>
     <div class="g-stage"><div class="stats-grid" id="g-stats-card"></div></div>
   </section>
 
@@ -256,6 +256,28 @@ try {
     <p class="g-note">A stats bar row: name, count and a bar proportional to its
       share of the largest value.</p>
     <div class="g-stage"><div id="g-stats-row"></div></div>
+  </section>
+
+  <section class="g-section" id="offbeat-page" data-component="offbeat-page">
+    <h2>offbeat-page <code>#offbeat-page</code></h2>
+    <p class="g-note">Independent cinema guide at <code>#/offbeat</code>:
+      a themed card per venue with its seven-day programme, plus upcoming
+      pre-2006 films. Rendered from the real bundle.</p>
+    <div class="g-stage"><main id="g-offbeat-page"></main></div>
+  </section>
+
+  <section class="g-section" id="freshness-bar" data-component="freshness-bar">
+    <h2>freshness-bar <code>#freshness-bar</code></h2>
+    <p class="g-note">Session and availability timestamps on the stats page,
+      with a clock icon on the heading; the gallery shows the missing-availability state.</p>
+    <div class="g-stage"><div id="g-freshness-bar"></div></div>
+  </section>
+
+  <section class="g-section" id="usage-panel" data-component="usage-panel">
+    <h2>usage-panel <code>#usage-panel</code></h2>
+    <p class="g-note">Recent repository activity: GitHub traffic, stars and
+      commit counts from the build's usage snapshot, with an icon-only GitHub link.</p>
+    <div class="g-stage"><div id="g-usage-panel"></div></div>
   </section>
 </div>
 
@@ -493,12 +515,24 @@ try {
       }
       var statsCardBox = document.getElementById('g-stats-card');
       if (statsCardBox) {
-        statsCardBox.innerHTML = C.render.statCard('Upcoming sessions', rows.length, 'sample');
+        statsCardBox.innerHTML = C.render.statCard('Upcoming sessions', rows.length, 'sample', 'ticket');
       }
       var statsRowBox = document.getElementById('g-stats-row');
       if (statsRowBox) {
         statsRowBox.innerHTML = '<ol class="stat-list">' +
           C.render.statRow('Sample venue', rows.length, rows.length) + '</ol>';
+      }
+      var offbeatBox = document.getElementById('g-offbeat-page');
+      if (offbeatBox) C.render.offbeat(offbeatBox);
+      var freshBox = document.getElementById('g-freshness-bar');
+      if (freshBox) {
+        freshBox.innerHTML = C.render.freshness(S.bundle.generated, null);
+      }
+      var usageBox = document.getElementById('g-usage-panel');
+      if (usageBox) {
+        usageBox.innerHTML = S.bundle.usage
+          ? C.render.usage(S.bundle.usage)
+          : '<p class="g-planned">No usage snapshot in this bundle.</p>';
       }
 
       // Rail + filters write into their own elements.

@@ -1,7 +1,7 @@
 {
   "$schema": "./components.schema.json",
   "version": 1,
-  "updated": "2026-12-27",
+  "updated": "2026-12-29",
   "components": [
     {
       "id": "film-card",
@@ -400,7 +400,7 @@
         "--radius"
       ],
       "a11y": {
-        "chip": "aria-pressed",
+        "chip": "aria-pressed; icon-led labels keep visible text",
         "select": "native",
         "clear": "button"
       },
@@ -694,7 +694,7 @@
         "--text-3"
       ],
       "a11y": {
-        "status": "text Loading showtimes\u2026"
+        "status": "text Loading showtimes…"
       },
       "examples": [],
       "since": "2026-11-26"
@@ -950,12 +950,13 @@
           "name": "active",
           "type": "string",
           "required": true,
-          "description": "active nav key: today, cinemas, imax, trending or stats"
+          "description": "active nav key: today, cinemas, offbeat, imax, trending or stats"
         }
       ],
       "states": [
         "default",
-        "current"
+        "current",
+        "icon-led"
       ],
       "tokens": [
         "--bg",
@@ -969,7 +970,7 @@
         "--tap"
       ],
       "a11y": {
-        "aria": "nav has aria-label Explore; current route link has aria-current=page"
+        "aria": "nav has aria-label Explore; current route link has aria-current=page; icons are aria-hidden and links keep visible text"
       },
       "examples": [
         "gallery/page-nav--trending"
@@ -1014,7 +1015,7 @@
         "--radius"
       ],
       "a11y": {
-        "aria": "poster is decorative; link's accessible name is title, badges and session meta"
+        "aria": "poster and rank icon are decorative; link's accessible name is rank number, title, badges and session meta"
       },
       "examples": [
         "gallery/trending-card--ranked"
@@ -1043,11 +1044,18 @@
           "name": "note",
           "type": "string|null",
           "required": false
+        },
+        {
+          "name": "icon",
+          "type": "string|null",
+          "required": false,
+          "description": "decorative icon name: ticket, film, screen or calendar; omit for no icon"
         }
       ],
       "states": [
         "populated",
-        "zero"
+        "zero",
+        "icon-led"
       ],
       "tokens": [
         "--panel",
@@ -1058,7 +1066,7 @@
         "--radius"
       ],
       "a11y": {
-        "aria": "text content; the label is visible and the value is a strong element"
+        "aria": "text content; the label is visible, its icon is aria-hidden and the value is a strong element"
       },
       "examples": [
         "gallery/stats-card--upcoming"
@@ -1113,6 +1121,151 @@
         "gallery/stats-row--sample"
       ],
       "since": "2026-12-27"
+    },
+    {
+      "id": "offbeat-page",
+      "name": "Offbeat page",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.offbeat",
+      "gallery": "cinemelb/web/gallery.html#offbeat-page",
+      "props": [],
+      "states": [
+        "programme",
+        "old-films",
+        "empty"
+      ],
+      "tokens": [
+        "--velvet",
+        "--velvet-2",
+        "--curtain-deep",
+        "--cine",
+        "--cine-astor",
+        "--cine-sun",
+        "--cine-classic",
+        "--cine-lido",
+        "--cine-nova",
+        "--cine-thornbury",
+        "--cine-brunswick",
+        "--cine-cameo",
+        "--cine-acmi",
+        "--cine-chinatown",
+        "--cine-eclipse",
+        "--cine-fomo",
+        "--cine-metro",
+        "--cine-moonlight",
+        "--cine-pentridge",
+        "--cine-united",
+        "--cine-waverley",
+        "--cream",
+        "--shadow",
+        "--radius",
+        "--radius-sm",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--line",
+        "--line-2",
+        "--panel",
+        "--card-2",
+        "--accent",
+        "--accent-2",
+        "--tap"
+      ],
+      "a11y": {
+        "element": "div.offbeat-page",
+        "heading": "h1 Offbeat",
+        "focusVisible": true,
+        "palette": "cream text on red curtain and dark per-cinema tones only"
+      },
+      "examples": [
+        "gallery/offbeat-page--programme"
+      ],
+      "since": "2026-12-29"
+    },
+    {
+      "id": "freshness-bar",
+      "name": "Freshness bar",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.freshness",
+      "gallery": "cinemelb/web/gallery.html#freshness-bar",
+      "props": [
+        {
+          "name": "sessionValue",
+          "type": "string|null",
+          "required": true
+        },
+        {
+          "name": "availabilityValue",
+          "type": "string|null",
+          "required": true
+        }
+      ],
+      "states": [
+        "both-recorded",
+        "availability-missing"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--warn",
+        "--radius"
+      ],
+      "a11y": {
+        "element": "section with dl",
+        "heading": "Data freshness",
+        "time": "datetime attributes on recorded timestamps"
+      },
+      "examples": [
+        "gallery/freshness-bar--missing"
+      ],
+      "since": "2026-12-29"
+    },
+    {
+      "id": "usage-panel",
+      "name": "Usage panel",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.usage",
+      "gallery": "cinemelb/web/gallery.html#usage-panel",
+      "props": [
+        {
+          "name": "usage",
+          "type": "object",
+          "required": true
+        }
+      ],
+      "states": [
+        "populated",
+        "no-repo-url"
+      ],
+      "tokens": [
+        "--panel",
+        "--line",
+        "--line-2",
+        "--card",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-2",
+        "--radius",
+        "--radius-sm",
+        "--tap"
+      ],
+      "a11y": {
+        "element": "section",
+        "heading": "Recent repository activity",
+        "link": "icon-only GitHub link opens in a new tab with noopener and an aria-label naming the repo"
+      },
+      "examples": [
+        "gallery/usage-panel--snapshot"
+      ],
+      "since": "2026-12-29"
     }
   ]
 }

@@ -662,6 +662,7 @@ def main() -> int:
                  "Melbourne cinema stats", "Stats", True),
                 ("#/stats?window=all", "Melbourne cinema stats \u2014 cinemelb",
                  "Melbourne cinema stats", "Stats", True),
+                ("#/offbeat", "Offbeat \u2014 cinemelb", "Offbeat", "Offbeat", True),
                 ("#/cinemas", None, None, "Cinemas", False),
                 ("#/cinema/" + quote("IMAX Melbourne"), None, "IMAX Melbourne", "Cinemas", False),
                 ("#/imax", None, None, "IMAX", False),
@@ -692,6 +693,7 @@ def main() -> int:
                         "   nav: document.querySelector('#page-nav [aria-current=\"page\"]')"
                         "     ?.textContent.trim() || '',"
                         "   navCount: document.querySelectorAll('#page-nav a').length,"
+                        "   navIcons: document.querySelectorAll('#page-nav a svg.ui-icon').length,"
                         "   rail: vis('#rail'), filters: vis('#filters'),"
                         "   nearbar: vis('#nearbar')}; }")
                     check(data["doc"] <= data["client"] + 1,
@@ -700,8 +702,10 @@ def main() -> int:
                           f"{label} {hash_}: title is exact ({data['title']!r})")
                     check(bool(data["h1"]) and (exp_h1 is None or data["h1"] == exp_h1),
                           f"{label} {hash_}: h1 is exact ({data['h1']!r})")
-                    check(data["nav"] == nav_label and data["navCount"] == 5,
-                          f"{label} {hash_}: nav marks {nav_label} ({data['nav']!r}, {data['navCount']} links)")
+                    check(data["nav"] == nav_label and data["navCount"] == 6
+                          and data["navIcons"] == 6,
+                          f"{label} {hash_}: nav marks {nav_label} ({data['nav']!r}, {data['navCount']} links, "
+                          f"{data['navIcons']} icons)")
                     check(data["focus"] and data["focus"]["isH1"]
                           and data["focus"]["text"] == data["h1"],
                           f"{label} {hash_}: focus lands on h1 ({data['focus']})")

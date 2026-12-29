@@ -644,6 +644,36 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* Small inline icons. They are decorative: every call site pairs them with
+     visible text, so the SVG stays out of the accessibility tree. */
+  var UI_ICONS = {
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    screen: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    curtain: '<path d="M3 3h18M5 3v18M19 3v18M5 3c4 4 5 11 2 18M19 3c-4 4-5 11-2 18"/>',
+    flame: '<path d="M12 3c1.6 3.4 4.5 5.4 4.5 9.4a4.5 4.5 0 0 1-9 0c0-1.6.6-2.9 1.6-4 .2 1.4.9 2.4 1.9 2.9C10.5 8.2 11.1 5.5 12 3z"/>',
+    trendUp: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    bars: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+    ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/><path d="M15 6v12" stroke-dasharray="2 3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pin: '<path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    eye: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5z"/>',
+    commit: '<circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/>',
+    wheelchair: '<circle cx="12" cy="4.2" r="1.8"/><path d="M11 7.5v5.2h4.6l2.2 5.1M15.6 12.7h2.9"/><circle cx="10" cy="17" r="3.8"/>',
+    github: '<path fill="currentColor" stroke="none" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>'
+  };
+  function uiIcon(name) {
+    var body = UI_ICONS[name];
+    if (!body) return '';
+    return '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" ' +
+      'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round">' + body + '</svg>';
+  }
+
   /* Scraped strings reach href attributes; escaping HTML does not stop a
      javascript: or data: URL, so the scheme is the control. */
   function safeHref(u) {
@@ -965,12 +995,16 @@
     } catch (e) { when = ''; }
     var dot = ' <span class="dot">·</span> ';
     var last = S.bundle.dates[S.bundle.dates.length - 1];
+    var availStamp = S.bundle.availability && S.bundle.availability.generated_at;
+    var availWhen = availStamp ? stampText(availStamp) : '';
     el.innerHTML =
       n.screenings.toLocaleString('en-AU') + ' sessions' + dot +
       n.films + ' films' + dot +
       n.cinemas + ' cinemas' + dot +
-      'through ' + esc(coverDay(last)) +
-      (when ? dot + 'built ' + esc(when) : '');
+      'through ' + esc(coverDay(last)) + dot +
+      (when ? 'sessions updated ' + esc(when) : 'session time not recorded') + dot +
+      (availWhen ? 'availability updated ' + esc(availWhen)
+        : 'no availability snapshot in this build');
 
     var fr = document.getElementById('foot-ratings');
     if (fr) {
@@ -996,17 +1030,18 @@
   // -------------------------------------------------------------- rendering
   function pageNav(active) {
     var items = [
-      ['today', '#/', 'Today'],
-      ['cinemas', '#/cinemas', 'Cinemas'],
-      ['imax', '#/imax', 'IMAX'],
-      ['trending', '#/trending', 'Trending'],
-      ['stats', '#/stats', 'Stats']
+      ['today', '#/', 'Today', 'calendar'],
+      ['cinemas', '#/cinemas', 'Cinemas', 'film'],
+      ['offbeat', '#/offbeat', 'Offbeat', 'curtain'],
+      ['imax', '#/imax', 'IMAX', 'screen'],
+      ['trending', '#/trending', 'Trending', 'flame'],
+      ['stats', '#/stats', 'Stats', 'bars']
     ];
     var html = '<nav class="page-nav" id="page-nav" aria-label="Explore">';
     for (var i = 0; i < items.length; i++) {
       html += '<a href="' + items[i][1] + '" data-nav="' + items[i][0] + '"' +
         (items[i][0] === active ? ' aria-current="page"' : '') + '>' +
-        items[i][2] + '</a>';
+        uiIcon(items[i][3]) + '<span>' + items[i][2] + '</span></a>';
     }
     return html + '</nav>';
   }
@@ -1015,8 +1050,9 @@
     if (!route) return '';
     if (route.name === 'day' || route.name === 'film' || route.name === 'search') return 'today';
     if (route.name === 'cinema') return 'cinemas';
-    if (route.name === 'cinemas' || route.name === 'imax' ||
-        route.name === 'trending' || route.name === 'stats') return route.name;
+    if (route.name === 'cinemas' || route.name === 'offbeat' ||
+        route.name === 'imax' || route.name === 'trending' ||
+        route.name === 'stats') return route.name;
     return '';
   }
 
@@ -1057,17 +1093,19 @@
     // the location bar would imply they narrow the results.
     var onSearch = route.name === 'search';
     var flat = onSearch || route.name === 'cinemas' || route.name === 'cinema' ||
-      route.name === 'imax' || route.name === 'trending' || route.name === 'stats';
+      route.name === 'offbeat' || route.name === 'imax' ||
+      route.name === 'trending' || route.name === 'stats';
     var filters = document.getElementById('filters');
     if (filters) filters.hidden = flat;
     var nearbar = document.getElementById('nearbar');
     if (nearbar) nearbar.hidden = flat;
     var rail = document.getElementById('rail');
     if (rail) rail.hidden = route.name === 'film' || route.name === 'trending' ||
-      route.name === 'stats';
+      route.name === 'stats' || route.name === 'offbeat';
     if (route.name === 'film') renderFilm(main, route.film, route.time, route.history);
     else if (route.name === 'search') renderSearch(main, route.q, route.history);
     else if (route.name === 'trending') renderTrending(main, route.view);
+    else if (route.name === 'offbeat') renderOffbeat(main);
     else if (route.name === 'stats') renderStats(main, route.window);
     else if (route.name === 'cinemas') renderCinemas(main);
     else if (route.name === 'cinema') renderCinema(main, route.cinema, route.date);
@@ -1186,6 +1224,9 @@
       if (sw !== '30d' && sw !== 'all') sw = '7d';
       return { name: 'stats', window: sw, film: null, date: null, q: null };
     }
+    if (h.indexOf('/offbeat') === 0) {
+      return { name: 'offbeat', film: null, date: null, q: null };
+    }
     if (h.indexOf('/cinemas') === 0) {
       return { name: 'cinemas', film: null, date: null, q: null };
     }
@@ -1244,17 +1285,17 @@
     var html = '<button type="button" class="chip' +
       (S.filters.accessible ? ' is-on' : '') +
       '" data-filter="accessible" aria-pressed="' + S.filters.accessible + '">' +
-      'Accessible screenings</button>';
+      uiIcon('wheelchair') + '<span>Accessible screenings</span></button>';
 
     html += '<button type="button" class="chip' +
       (S.filters.imax ? ' is-on' : '') +
       '" data-filter="imax" aria-pressed="' + S.filters.imax + '">' +
-      'IMAX</button>';
+      uiIcon('screen') + '<span>IMAX</span></button>';
 
     html += '<button type="button" class="chip' +
       (S.filters.later ? ' is-on' : '') +
       '" data-filter="later" aria-pressed="' + S.filters.later + '">' +
-      'Leaves time to get there</button>';
+      uiIcon('clock') + '<span>Leaves time to get there</span></button>';
 
     html += '<select id="cinema-type" class="select" aria-label="Filter by cinema type">' +
       '<option value=""' + (S.filters.kind ? '' : ' selected') + '>All cinemas</option>' +
@@ -1615,6 +1656,39 @@
 
   /* The venue index answers "what is in this build", not "what is on": one
      card per room, grouped by chain, with only its next session. */
+  function cinemaFilmsHtml(rows) {
+    var byFilm = groupByFilm(rows), order = orderFilms(byFilm);
+    var html = '<div class="films cinema-films">';
+    for (var k = 0; k < order.length; k++) {
+      var film = S.films[order[k]];
+      var times = byFilm.get(order[k]).slice().sort(function (a, b) {
+        return S.rowMinute[a] - S.rowMinute[b];
+      });
+      var meta = [];
+      if (film[3]) meta.push(film[3]);
+      if (film[4]) meta.push(film[4] + ' min');
+      if (film[5] && film[5].length) meta.push(film[5].join(', '));
+      var soonCount = 0;
+      for (var q = 0; q < times.length; q++) if (isSoonShowing(times[q])) soonCount++;
+      var filmHref = '#/film/' + encodeURIComponent(film[0]);
+      html += '<article class="cinema-film">' +
+        '<div class="cinema-film-head"><a class="cinema-film-poster" href="' +
+        filmHref + '" tabindex="-1" aria-hidden="true">' +
+        posterTile(film, '') + '</a>' +
+        '<div class="cinema-film-main"><div class="cinema-film-title-row"><h3 class="cinema-film-title">' +
+        '<a href="' + filmHref + '">' + esc(film[1]) + '</a></h3>' +
+        filmBadges(film) + '</div>' +
+        metaLine(film, meta.join(' \u00b7 '), null) +
+        '<p class="cinema-film-count">' + times.length + ' session' +
+        (times.length === 1 ? '' : 's') + ' on this day' +
+        (soonCount ? ' \u00b7 ' + soonCount + ' starting soon' : '') + '</p>' +
+        '</div></div>' +
+        '<div class="sessions">' + sessions(times) + '</div>' +
+        '</article>';
+    }
+    return html + '</div>';
+  }
+
   /* A venue's own page: its details, then the films it screens on one day.
      Sessions ignore the day-page filters and the past cutoff keeps only what
      is still catchable, matching a cinema-scoped day page. */
@@ -1653,7 +1727,6 @@
       if (!isPast(scoped[j])) rows.push(scoped[j]);
     }
     var byFilm = groupByFilm(rows);
-    var order = orderFilms(byFilm);
 
     var tags = c[5] || [], tagHtml = '';
     for (var t = 0; t < tags.length && t < 4; t++) {
@@ -1691,7 +1764,35 @@
       '<span class="count-sessions"> \u00b7 ' + rows.length + ' session' +
       (rows.length === 1 ? '' : 's') + '</span></span></div>';
 
-    if (!rows.length) {
+    if (!rows.length && dateIdx === S.today && !scoped.length) {
+      var upcoming = [];
+      for (var d = dateIdx + 1; d < dates.length; d++) {
+        var laterAll = S.byDate.get(d) || [], later = [];
+        for (var z = 0; z < laterAll.length; z++) {
+          if (S.rowCinema[laterAll[z]] === venueIdx && !isPast(laterAll[z])) later.push(laterAll[z]);
+        }
+        if (later.length) upcoming.push([dates[d], later]);
+      }
+      var upcomingCount = 0;
+      for (var u = 0; u < upcoming.length; u++) upcomingCount += upcoming[u][1].length;
+      html += '<div class="empty cinema-empty-today"><h2>Nothing showing today</h2>' +
+        '<p>No screenings at ' + esc(c[0]) + ' today.' +
+        (upcomingCount ? ' Upcoming showings are listed below.'
+          : ' No upcoming showings are listed in this build.') + '</p></div>';
+      if (upcomingCount) {
+        html += '<section class="cinema-upcoming" aria-labelledby="cinema-upcoming-head">' +
+          '<div class="day-head cinema-day-head"><h2 id="cinema-upcoming-head">Upcoming showings</h2>' +
+          '<span class="badge">' + upcomingCount + ' session' +
+          (upcomingCount === 1 ? '' : 's') + '</span></div>';
+        for (var u2 = 0; u2 < upcoming.length; u2++) {
+          html += '<section class="cinema-upcoming-day" data-date="' + esc(upcoming[u2][0]) + '">' +
+            '<h3 class="cinema-upcoming-date">' + esc(coverDay(upcoming[u2][0])) + '</h3>' +
+            cinemaFilmsHtml(upcoming[u2][1]) + '</section>';
+        }
+        html += '</section>';
+      }
+      html += '</section>';
+    } else if (!rows.length) {
       var otherDay = dateIdx === S.today
         ? (dateIdx + 1 < dates.length
           ? '<a href="' + base + '/' + dates[dateIdx + 1] + '">See ' +
@@ -1709,36 +1810,7 @@
           '<a href="#/day/' + iso + '?cinema=' + encodeURIComponent(c[0]) +
           '">See every cinema on ' + esc(shortDay(iso)) + '</a>') + '</p></div>';
     } else {
-      html += startingSoon(rows, dateIdx === S.today) +
-        '<div class="films cinema-films">';
-      for (var k = 0; k < order.length; k++) {
-        var film = S.films[order[k]];
-        var times = byFilm.get(order[k]).slice().sort(function (a, b) {
-          return S.rowMinute[a] - S.rowMinute[b];
-        });
-        var meta = [];
-        if (film[3]) meta.push(film[3]);
-        if (film[4]) meta.push(film[4] + ' min');
-        if (film[5] && film[5].length) meta.push(film[5].join(', '));
-        var soonCount = 0;
-        for (var q = 0; q < times.length; q++) if (isSoonShowing(times[q])) soonCount++;
-        var filmHref = '#/film/' + encodeURIComponent(film[0]);
-        html += '<article class="cinema-film">' +
-          '<div class="cinema-film-head"><a class="cinema-film-poster" href="' +
-          filmHref + '" tabindex="-1" aria-hidden="true">' +
-          posterTile(film, '') + '</a>' +
-          '<div class="cinema-film-main"><div class="cinema-film-title-row"><h3 class="cinema-film-title">' +
-          '<a href="' + filmHref + '">' + esc(film[1]) + '</a></h3>' +
-          filmBadges(film) + '</div>' +
-          metaLine(film, meta.join(' \u00b7 '), null) +
-          '<p class="cinema-film-count">' + times.length + ' session' +
-          (times.length === 1 ? '' : 's') + ' on this day' +
-          (soonCount ? ' \u00b7 ' + soonCount + ' starting soon' : '') + '</p>' +
-          '</div></div>' +
-          '<div class="sessions">' + sessions(times) + '</div>' +
-          '</article>';
-      }
-      html += '</div></section>';
+      html += startingSoon(rows, dateIdx === S.today) + cinemaFilmsHtml(rows) + '</section>';
     }
     main.innerHTML = html;
     document.title = shortDay(iso) + ' at ' + c[0] + ' — cinemelb';
@@ -1924,7 +1996,8 @@
       meta += ' \u00b7 next ' + (rel ? rel + ' ' : '') + clock(S.rowMinute[info.next]);
     }
     var rank = typeof position === 'number'
-      ? '<span class="trend-rank">#' + (position + 1) + '</span>' : '';
+      ? '<span class="trend-rank">' + uiIcon(position < 3 ? 'flame' : 'trendUp') +
+        '#' + (position + 1) + '</span>' : '';
     return '<li class="trend-item">' +
       '<a class="trend-card" href="#/film/' + encodeURIComponent(film[0]) + '">' +
       posterTile(film, 'trend-thumb') +
@@ -1972,14 +2045,15 @@
     }
 
     var tabs = [
-      ['trending', '#/trending', 'Trending'],
-      ['new', '#/trending?view=new', 'New this week'],
-      ['all', '#/trending?view=all', 'All upcoming']
+      ['trending', '#/trending', 'Trending', 'flame'],
+      ['new', '#/trending?view=new', 'New this week', 'sparkle'],
+      ['all', '#/trending?view=all', 'All upcoming', 'film']
     ];
     var sub = '<nav class="subnav" aria-label="Trending view">';
     for (i = 0; i < tabs.length; i++) {
       sub += '<a href="' + tabs[i][1] + '"' +
-        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' + tabs[i][2] + '</a>';
+        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' +
+        uiIcon(tabs[i][3]) + '<span>' + tabs[i][2] + '</span></a>';
     }
     sub += '</nav>';
 
@@ -2000,9 +2074,328 @@
     document.title = 'Trending in Melbourne \u2014 cinemelb';
   }
 
-  function statCard(label, value, note) {
+  /* --------------------------------------------------------------- offbeat */
+  /* Independent rooms are the venues the export tags "independent". Each
+     card carries its own cinema tone and a seven-day programme built from the
+     bundle, so quiet or renamed venues still render honestly. */
+  var OFFBEAT_ROOMS = [
+    { name: 'Astor Theatre St Kilda', tone: 'astor',
+      eyebrow: 'St Kilda \u00b7 35mm & 70mm' },
+    { name: 'Sun Theatre Yarraville', tone: 'sun',
+      eyebrow: 'Yarraville \u00b7 heritage picture palace' },
+    { name: 'Classic Elsternwick', tone: 'classic',
+      eyebrow: 'Elsternwick \u00b7 repertory & new cinema' },
+    { name: 'Lido Cinemas Hawthorn', tone: 'lido',
+      eyebrow: 'Hawthorn \u00b7 rooftop & late sessions' },
+    { name: 'Cinema Nova Melbourne', tone: 'nova',
+      eyebrow: 'Carlton \u00b7 arthouse engine room' },
+    { name: 'Thornbury Picture House', tone: 'thornbury',
+      eyebrow: 'Thornbury \u00b7 single screen' },
+    { name: 'Brunswick Picture House', tone: 'brunswick',
+      eyebrow: 'Brunswick \u00b7 single screen' },
+    { name: 'Cameo Cinemas', tone: 'cameo',
+      eyebrow: 'Belgrave \u00b7 outdoor & arthouse' },
+    { name: 'ACMI (Australia Centre for the Moving Image)', tone: 'acmi',
+      eyebrow: 'Melbourne \u00b7 moving image & festivals' },
+    { name: 'Chinatown Cinema Melbourne', tone: 'chinatown',
+      eyebrow: 'Melbourne \u00b7 Chinese-language cinema' },
+    { name: 'Eclipse Cinema', tone: 'eclipse',
+      eyebrow: 'Collingwood \u00b7 single screen' },
+    { name: 'FoMo Cinemas East Brunswick', tone: 'fomo',
+      eyebrow: 'Brunswick East \u00b7 boutique single screen' },
+    { name: 'Metro Boronia', tone: 'metro',
+      eyebrow: 'Boronia \u00b7 local independent' },
+    { name: 'Moonlight Cinema Melbourne', tone: 'moonlight',
+      eyebrow: 'South Yarra \u00b7 outdoor cinema' },
+    { name: 'Pentridge Cinema', tone: 'pentridge',
+      eyebrow: 'Coburg \u00b7 boutique arthouse' },
+    { name: 'United Craigieburn', tone: 'united',
+      eyebrow: 'Craigieburn \u00b7 local independent' },
+    { name: 'Waverley Cinemas', tone: 'waverley',
+      eyebrow: 'Mount Waverley \u00b7 local independent' }
+  ];
+
+  function initialsFor(name) {
+    var words = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/);
+    var out = '', i;
+    for (i = 0; i < words.length && out.length < 2; i++) {
+      if (words[i] && words[i].toLowerCase() !== 'the' && words[i].toLowerCase() !== 'of') {
+        out += words[i].charAt(0).toUpperCase();
+      }
+    }
+    return out || 'O';
+  }
+
+  function venueTagList(tags, limit) {
+    var out = '', shown = 0;
+    for (var i = 0; i < tags.length && shown < limit; i++) {
+      if (tags[i] === 'independent') continue;
+      out += '<span class="offbeat-tag">' + esc(String(tags[i]).replace(/-/g, ' ')) + '</span>';
+      shown++;
+    }
+    return out;
+  }
+
+  function oldFilmPicks(limit) {
+    var seen = Object.create(null), picks = [];
+    for (var i = 0; i < S.rowFilm.length; i++) {
+      if (S.rowDate[i] < S.today || isPast(i)) continue;
+      var ci = S.rowCinema[i], c = S.cinemas[ci];
+      if (!c || (c[5] || []).indexOf('independent') < 0) continue;
+      var fi = S.rowFilm[i], f = S.films[fi];
+      if (!f) continue;
+      var year = parseInt(f[2], 10);
+      var oldByYear = year > 1900 && year <= 2005;
+      var genres = f[5] || [];
+      var oldByTag = genres.indexOf('Retrospective') >= 0 || genres.indexOf('Classic') >= 0;
+      if (!oldByYear && !oldByTag) continue;
+      var key = f[0];
+      if (!seen[key]) {
+        seen[key] = 1;
+        picks.push({ film: f, year: oldByYear ? year : 0, row: i, cinema: c });
+      }
+    }
+    picks.sort(function (a, b) {
+      return S.rowDate[a.row] - S.rowDate[b.row] ||
+        S.rowMinute[a.row] - S.rowMinute[b.row];
+    });
+    return picks.slice(0, limit);
+  }
+
+  function renderOffbeat(main) {
+    var i, j, ci, c, tags, rows;
+    var week = {}, weekEnd = Math.min(S.today + 7, S.bundle.dates.length);
+    for (i = 0; i < S.rowFilm.length; i++) {
+      if (S.rowDate[i] < S.today || S.rowDate[i] >= weekEnd || isPast(i)) continue;
+      ci = S.rowCinema[i];
+      var list = week[ci] || (week[ci] = []);
+      list.push(i);
+    }
+    for (ci in week) {
+      if (!Object.prototype.hasOwnProperty.call(week, ci)) continue;
+      week[ci].sort(function (a, b) {
+        return S.rowDate[a] - S.rowDate[b] ||
+          S.rowMinute[a] - S.rowMinute[b] ||
+          S.rowFilm[a] - S.rowFilm[b];
+      });
+    }
+
+    function programmeHtml(idx) {
+      var rowList = week[idx] || [];
+      if (!rowList.length) {
+        return '<div class="offbeat-week">' +
+          '<p class="offbeat-week-title">Programme \u00b7 next 7 days</p>' +
+          '<p class="offbeat-empty">No sessions listed for the next seven days.</p>' +
+        '</div>';
+      }
+      var out = '<div class="offbeat-week">' +
+        '<p class="offbeat-week-title">Programme \u00b7 next 7 days</p>' +
+        '<ol class="offbeat-days">';
+      var k = 0;
+      while (k < rowList.length) {
+        var dayIdx = S.rowDate[rowList[k]];
+        var dayRows = [];
+        while (k < rowList.length && S.rowDate[rowList[k]] === dayIdx) {
+          dayRows.push(rowList[k]);
+          k++;
+        }
+        var iso = S.bundle.dates[dayIdx];
+        var parts = dayParts(iso);
+        var label = relative(iso) || (parts.dow + ' ' + parts.day);
+        var dayHref = '#/cinema/' + encodeURIComponent(S.cinemas[idx][0]) + '/' + iso;
+        var shown = Math.min(dayRows.length, 2);
+        out += '<li class="offbeat-day" data-date="' + esc(iso) + '">' +
+          '<span class="offbeat-day-label" title="' + esc(longDay(iso)) + '">' +
+            esc(label) + '</span>' +
+          '<span class="offbeat-day-items">';
+        for (j = 0; j < shown; j++) {
+          var row = dayRows[j], film = S.films[S.rowFilm[row]];
+          if (!film) continue;
+          out += '<a class="offbeat-session" href="#/film/' + encodeURIComponent(film[0]) + '">' +
+            '<span class="offbeat-time">' + esc(clock(S.rowMinute[row])) + '</span>' +
+            '<span class="offbeat-film">' + esc(film[1]) + '</span>' +
+          '</a>';
+        }
+        if (dayRows.length > shown) {
+          out += '<a class="offbeat-more" href="' + esc(safeHref(dayHref)) + '">+' +
+            (dayRows.length - shown) + ' more</a>';
+        }
+        out += '</span></li>';
+      }
+      out += '</ol></div>';
+      return out;
+    }
+
+    var venues = [], profilesByName = {}, used = {};
+    for (i = 0; i < OFFBEAT_ROOMS.length; i++) {
+      profilesByName[OFFBEAT_ROOMS[i].name] = OFFBEAT_ROOMS[i];
+    }
+    for (i = 0; i < OFFBEAT_ROOMS.length; i++) {
+      ci = venueIndexByName(OFFBEAT_ROOMS[i].name);
+      if (ci < 0) continue;
+      c = S.cinemas[ci];
+      if ((c[5] || []).indexOf('independent') < 0) continue;
+      venues.push({ ci: ci, cinema: c, profile: OFFBEAT_ROOMS[i] });
+      used[c[0]] = 1;
+    }
+    var leftovers = [];
+    for (ci = 0; ci < S.cinemas.length; ci++) {
+      c = S.cinemas[ci];
+      tags = c[5] || [];
+      if (tags.indexOf('independent') < 0 || used[c[0]]) continue;
+      leftovers.push({ ci: ci, cinema: c, profile: profilesByName[c[0]] ||
+        { tone: 'other', eyebrow: (c[2] || 'Melbourne') + ' \u00b7 independent' } });
+    }
+    leftovers.sort(function (a, b) {
+      return a.cinema[0].localeCompare(b.cinema[0]);
+    });
+    venues = venues.concat(leftovers);
+
+    var html = '<div class="offbeat-page">' +
+      '<section class="offbeat-hero">' +
+        '<p class="offbeat-kicker">Independent \u00b7 repertory \u00b7 cult</p>' +
+        '<h1>Offbeat</h1>' +
+        '<p class="offbeat-hero-lede">Melbourne\u2019s independent cinemas, with what\u2019s on ' +
+        'over the next seven days.</p>' +
+      '</section>' +
+      '<div class="offbeat-zig" aria-hidden="true"></div>';
+
+    if (venues.length) {
+      html += '<section class="offbeat-section" aria-labelledby="offbeat-rooms-title">' +
+        '<div class="offbeat-sec-head"><h2 id="offbeat-rooms-title">Independent cinemas</h2>' +
+        '<p>What\u2019s on over the next seven days.</p></div>' +
+        '<div class="offbeat-grid">';
+      for (i = 0; i < venues.length; i++) {
+        var item = venues[i], prof = item.profile, venue = item.cinema;
+        var href = '#/cinema/' + encodeURIComponent(venue[0]);
+        html += '<article class="offbeat-card cine-' + esc(prof.tone) + '">' +
+          '<div class="offbeat-card-top">' +
+            '<span class="offbeat-mono" aria-hidden="true">' + esc(initialsFor(venue[0])) + '</span>' +
+            '<p class="offbeat-eyebrow">' + esc(prof.eyebrow || venue[2] || 'Melbourne') + '</p>' +
+          '</div>' +
+          '<h3 class="offbeat-name"><a href="' + esc(safeHref(href)) + '">' + esc(venue[0]) + '</a></h3>' +
+          programmeHtml(item.ci) +
+          '<div class="offbeat-card-foot">' +
+            '<div class="offbeat-tags">' + venueTagList(venue[5] || [], 2) + '</div>' +
+            '<a class="offbeat-go" href="' + esc(safeHref(href)) +
+              '" aria-label="' + esc('See sessions at ' + venue[0]) + '">Programme \u2192</a>' +
+          '</div>' +
+        '</article>';
+      }
+      html += '</div></section>';
+    }
+
+    var olds = oldFilmPicks(6);
+    if (olds.length) {
+      html += '<section class="offbeat-section" aria-labelledby="offbeat-old-title">' +
+        '<div class="offbeat-sec-head"><h2 id="offbeat-old-title">Old souls on the big screen</h2>' +
+        '<p>Pre-2006 and retrospective films coming up.</p></div>' +
+        '<ol class="offbeat-olds">';
+      for (i = 0; i < olds.length; i++) {
+        var pick = olds[i];
+        var row = pick.row;
+        html += '<li class="offbeat-old">' +
+          '<span class="offbeat-old-year">' + esc(pick.year ? String(pick.year) : 'Retro') + '</span>' +
+          '<span class="offbeat-old-body">' +
+            '<a class="offbeat-old-title" href="#/film/' + encodeURIComponent(pick.film[0]) + '">' +
+              esc(pick.film[1]) + '</a>' +
+            '<span class="offbeat-old-meta">' +
+              esc(shortDay(S.bundle.dates[S.rowDate[row]]) + ' \u00b7 ' +
+                  clock(S.rowMinute[row]) + ' \u00b7 ' + pick.cinema[0]) +
+            '</span>' +
+          '</span>' +
+        '</li>';
+      }
+      html += '</ol></section>';
+    }
+
+    html += '</div>';
+    main.innerHTML = html;
+    document.title = 'Offbeat \u2014 cinemelb';
+  }
+
+  function stampText(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('en-AU', {
+        timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric',
+        hour: 'numeric', minute: '2-digit'
+      }).format(d);
+    } catch (e) { return ''; }
+  }
+
+  function stampHtml(value) {
+    var text = stampText(value);
+    return text ? '<time datetime="' + esc(value) + '">' + esc(text) + '</time>' : '';
+  }
+
+  function freshnessBar(sessionValue, availabilityValue) {
+    var sessWhen = stampText(sessionValue);
+    var availWhen = availabilityValue ? stampText(availabilityValue) : '';
+    return '<section class="freshness-bar" aria-labelledby="fresh-title">' +
+      '<h2 class="fresh-title" id="fresh-title">' + uiIcon('clock') +
+        'Data freshness</h2>' +
+      '<dl class="fresh-list">' +
+        '<div class="fresh-item"><dt>Session data</dt><dd>' +
+          (sessWhen ? stampHtml(sessionValue) : 'Not recorded') + '</dd></div>' +
+        '<div class="fresh-item"><dt>Availability data</dt><dd>' +
+          (availWhen ? stampHtml(availabilityValue)
+            : '<span class="fresh-missing">Not included in this build</span>') + '</dd></div>' +
+      '</dl>' +
+      '<p class="fresh-note">Melbourne time. Session data is rebuilt from cinema listings; ' +
+        'availability comes from ticket checks and can lag behind.</p>' +
+    '</section>';
+  }
+
+  function usageMetric(label, value, note, icon) {
+    return '<div class="usage-metric">' +
+      '<span class="usage-label">' + uiIcon(icon) + '<span>' + esc(label) + '</span></span>' +
+      '<strong class="usage-value">' + esc(Number(value || 0).toLocaleString('en-AU')) + '</strong>' +
+      (note ? '<span class="usage-note">' + esc(note) + '</span>' : '') +
+      '</div>';
+  }
+
+  function usageSection(usage) {
+    var days = Number(usage.window_days || 14);
+    var traffic = usage.traffic || {};
+    var views = traffic.views || {};
+    var clones = traffic.clones || {};
+    var stats = usage.repo_stats || {};
+    var href = safeHref(usage.repo_url);
+    var stamp = stampHtml(usage.fetched_at);
+    var commitNote = stats.commits_14d != null
+      ? stats.commits_14d + ' in last ' + days + 'd \u00b7 ' +
+        (stats.active_days_14d || 0) + ' active day' + (stats.active_days_14d === 1 ? '' : 's')
+      : 'Last 30 days';
+    return '<section class="usage-panel" aria-labelledby="usage-title">' +
+      '<div class="usage-head">' +
+        '<div class="usage-title"><p class="usage-kicker">Open project</p>' +
+        '<h2 id="usage-title">Recent repository activity</h2></div>' +
+        (href ? '<a class="usage-repo" href="' + esc(safeHref(href)) +
+          '" target="_blank" rel="noopener noreferrer" aria-label="' +
+          esc(usage.repo + ' on GitHub') + '">' + uiIcon('github') + '</a>' : '') +
+        '<p class="usage-note">GitHub traffic and activity for the code repository, last ' +
+          days + ' days. These are repository views and clones, not analytics for this site.</p>' +
+      '</div>' +
+      '<div class="usage-grid">' +
+        usageMetric('Repository views', views.count,
+          (views.uniques || 0) + ' unique viewers', 'eye') +
+        usageMetric('Repository clones', clones.count,
+          (clones.uniques || 0) + ' unique cloners', 'copy') +
+        usageMetric('Stars', stats.stars, (stats.forks || 0) + ' forks \u00b7 ' +
+          (stats.watchers || 0) + ' watching', 'star') +
+        usageMetric('Commits \u00b7 30 days', stats.commits_30d, commitNote, 'commit') +
+      '</div>' +
+      (stamp ? '<p class="usage-stamp">Usage snapshot ' + stamp +
+        ' \u00b7 Melbourne time</p>' : '') +
+    '</section>';
+  }
+
+  function statCard(label, value, note, icon) {
     return '<div class="stat-card">' +
-      '<span class="stat-label">' + esc(label) + '</span>' +
+      '<span class="stat-label">' + uiIcon(icon) + '<span>' + esc(label) + '</span></span>' +
       '<strong class="stat-value">' + esc(String(value)) + '</strong>' +
       (note ? '<span class="stat-note">' + esc(note) + '</span>' : '') +
       '</div>';
@@ -2069,26 +2462,32 @@
     var venuesMax = venues.length ? venues[0][1] : 1;
 
     var tabs = [
-      ['7d', '#/stats', '7 days'],
-      ['30d', '#/stats?window=30d', '30 days'],
-      ['all', '#/stats?window=all', 'All upcoming']
+      ['7d', '#/stats', '7 days', 'calendar'],
+      ['30d', '#/stats?window=30d', '30 days', 'history'],
+      ['all', '#/stats?window=all', 'All upcoming', 'film']
     ];
     var sub = '<nav class="subnav" aria-label="Stats window">';
     for (i = 0; i < tabs.length; i++) {
       sub += '<a href="' + tabs[i][1] + '"' +
-        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' + tabs[i][2] + '</a>';
+        (tabs[i][0] === active ? ' aria-current="page"' : '') + '>' +
+        uiIcon(tabs[i][3]) + '<span>' + tabs[i][2] + '</span></a>';
     }
     sub += '</nav>';
+
+    var freshness = freshnessBar(
+      S.bundle.generated,
+      S.bundle.availability && S.bundle.availability.generated_at);
 
     var html = '<div class="day-head page-head"><h1>Melbourne cinema stats</h1>' +
       '<span class="count" aria-live="polite">' + total.toLocaleString('en-AU') +
       ' upcoming session' + (total === 1 ? '' : 's') + '</span></div>' +
       '<p class="lede">How much is on across Melbourne cinemas in the selected window.</p>' + sub +
+      freshness +
       '<div class="stats-grid">' +
-        statCard('Upcoming sessions', total.toLocaleString('en-AU'), 'Sessions in this range') +
-        statCard('Films on screen', Object.keys(filmSet).length.toLocaleString('en-AU'), 'Distinct films') +
-        statCard('Cinemas open', Object.keys(cinemaSet).length.toLocaleString('en-AU'), 'Venues with sessions') +
-        statCard('Busiest day', busiestValue, busiestNote) +
+        statCard('Upcoming sessions', total.toLocaleString('en-AU'), 'Sessions in this range', 'ticket') +
+        statCard('Films on screen', Object.keys(filmSet).length.toLocaleString('en-AU'), 'Distinct films', 'film') +
+        statCard('Cinemas open', Object.keys(cinemaSet).length.toLocaleString('en-AU'), 'Venues with sessions', 'screen') +
+        statCard('Busiest day', busiestValue, busiestNote, 'calendar') +
       '</div>';
 
     if (!total) {
@@ -2107,12 +2506,16 @@
     for (i = 0; i < venues.length; i++) venueRows += statRow(venues[i][0], venues[i][1], venuesMax,
       '#/cinema/' + encodeURIComponent(venues[i][0]));
 
-    html += '<section class="stats-section"><h2>Sessions by day</h2>' +
+    html += '<section class="stats-section"><h2>' + uiIcon('calendar') +
+      '<span>Sessions by day</span></h2>' +
       '<ol class="stat-list">' + dailyRows + '</ol></section>' +
-      '<section class="stats-section"><h2>Top chains</h2>' +
+      '<section class="stats-section"><h2>' + uiIcon('bars') +
+      '<span>Top chains</span></h2>' +
       '<ol class="stat-list">' + chainRows + '</ol></section>' +
-      '<section class="stats-section"><h2>Top venues</h2>' +
-      '<ol class="stat-list">' + venueRows + '</ol></section>';
+      '<section class="stats-section"><h2>' + uiIcon('pin') +
+      '<span>Top venues</span></h2>' +
+      '<ol class="stat-list">' + venueRows + '</ol></section>' +
+      (S.bundle.usage ? usageSection(S.bundle.usage) : '');
 
     main.innerHTML = html;
     document.title = 'Melbourne cinema stats \u2014 cinemelb';
@@ -2128,7 +2531,8 @@
     var when = 'No sessions in this build';
     if (nextRow != null) {
       var iso = S.bundle.dates[S.rowDate[nextRow]], rel = relative(iso);
-      when = 'Next ' + clock(S.rowMinute[nextRow]) + ' ' +
+      when = (S.rowDate[nextRow] > S.today ? 'Nothing showing today \u00b7 ' : '') +
+        'Next ' + clock(S.rowMinute[nextRow]) + ' ' +
         (rel ? rel.toLowerCase() : coverDay(iso)) + ' \u00b7 ' +
         sessionCount.toLocaleString('en-AU') + ' session' +
         (sessionCount === 1 ? '' : 's') + ' ahead';
@@ -4230,6 +4634,9 @@
         statRow: statRow,
         trending: renderTrending,
         stats: renderStats,
+        offbeat: renderOffbeat,
+        freshness: freshnessBar,
+        usage: usageSection,
         chainBadge: chainBadge,
         // A travel pair in isolation, so the gallery can render the real chip
         // rather than a copy of the markup.
