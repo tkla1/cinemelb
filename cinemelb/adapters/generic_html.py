@@ -65,6 +65,7 @@ from urllib.parse import urljoin
 from ..http import Http
 from ..models import MELBOURNE_TZ, Film, film_key, make_screening
 from .base import Adapter, AdapterOutput
+from .flicks import collect_flicks
 from .movingstory import MovingStoryAdapter
 
 #: the registry's ``source`` value; also the label written on every Screening
@@ -378,6 +379,45 @@ FOMO_SESSIONS = "https://api.fomocinemas.com.au/api/front/film/with-show"
 
 
 def _fomo(cinema: dict, http: Http) -> AdapterOutput:
+    """FoMo's JSON API, falling back to Flicks when blocked or empty.
+
+    Imunify360 answers GitHub Actions runners with 403 (and occasionally a run
+    from a fresh runner IP gets a zero-row response), while Flicks serves the
+    same FoMo sessions directly.
+    """
+    slug = str(cinema.get("flicks_slug") or "").strip()
+    try:
+        out = _fomo_direct(cinema, http)
+    except Exception as exc:                                 # noqa: BLE001
+        if not slug:
+            raise
+        try:
+            fallback = collect_flicks(slug, str(cinema.get("id", "")), SOURCE, http)
+        except Exception as fallback_exc:                    # noqa: BLE001
+            raise RuntimeError(
+                f"{exc}; flicks fallback failed: {fallback_exc}"
+            ) from fallback_exc
+        fallback.note = (
+            f"FoMo API unavailable ({exc}); "
+            f"{fallback.note or 'sessions from Flicks fallback'}"
+        )
+        return fallback
+    if out.screenings or not slug:
+        return out
+    reason = out.note or "FoMo API returned no sessions"
+    try:
+        fallback = collect_flicks(slug, str(cinema.get("id", "")), SOURCE, http)
+    except Exception as fallback_exc:                        # noqa: BLE001
+        out.error = f"{reason}; flicks fallback failed: {fallback_exc}"
+        return out
+    fallback.note = (
+        f"FoMo API returned no sessions ({reason}); "
+        f"{fallback.note or 'sessions from Flicks fallback'}"
+    )
+    return fallback
+
+
+def _fomo_direct(cinema: dict, http: Http) -> AdapterOutput:
     payload = http.get_json(FOMO_SESSIONS) or {}
     rows = payload.get("data") or []
     cinema_id = str(cinema.get("id", ""))

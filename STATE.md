@@ -105,6 +105,14 @@ for each, and expose a tool that answers:
   links; it carries no captions/audio-description labels or sold-out flags, so
   those stay empty/unknown on the fallback path. A day page that fails marks
   the venue `partial`; all days failing is a venue error.
+- 2026-12-30: the Flicks fallback was extracted to
+  `cinemelb/adapters/flicks.py` and shared with `SunAdapter` and FoMo
+  (`generic_html`). The scheduled refresh run 52653431542 failed coverage with
+  Sun emptied (CI got wp-cinema pages with zero bookable sessions) and FoMo
+  stale (API 403 from Imunify360). Sun now falls back when it reads no pages or
+  no sessions; FoMo falls back when its API raises or returns zero rows. Both
+  keep the primary failure in `note` and report both failures if Flicks also
+  fails.
 
 ### Metadata confidence fix (2026-12-27, D-044, phase 24)
 

@@ -34,6 +34,7 @@ from datetime import date, datetime, time
 from ..http import Http
 from ..models import Film, film_key, make_screening
 from .base import Adapter, AdapterOutput
+from .flicks import collect_flicks
 
 BASE = "https://suntheatre.com.au"
 
@@ -132,10 +133,31 @@ class SunAdapter(Adapter):
                     )
 
         out.films = list(films.values())
+        reason = ""
         if not pages_read:
-            out.error = "could not read any wp-cinema day page"
+            reason = "could not read any wp-cinema day page"
         elif not out.screenings:
-            out.note = "wp-cinema day pages contained no bookable sessions"
+            reason = "wp-cinema day pages contained no bookable sessions"
+        if reason:
+            # The plugin answers non-Australian/bot visitors with the full page
+            # shell but no bookable sessions, so a blocked run looks like an
+            # empty timetable.  Flicks carries the same sessions and is not
+            # blocked from CI.
+            slug = str(cinema.get("flicks_slug") or "").strip()
+            if slug:
+                try:
+                    fallback = collect_flicks(slug, cinema_id, self.name, http)
+                except Exception as exc:                     # noqa: BLE001
+                    out.error = f"{reason}; flicks fallback failed: {exc}"
+                    return out
+                fallback.note = (
+                    f"{reason}; {fallback.note or 'sessions from Flicks fallback'}"
+                )
+                return fallback
+            if pages_read:
+                out.note = reason
+            else:
+                out.error = reason
         return out
 
     # -- helpers -----------------------------------------------------------

@@ -372,15 +372,18 @@ periodic data workflows and a push-triggered deploy-only workflow:
   `cd egress && npx wrangler@4.166.0 deploy`; set the `EGRESS_KEY` secret with
   `wrangler secret put EGRESS_KEY`. Village is not proxied: its Cloudflare WAF
   still 403s the worker because the visitor-country signal follows the caller.
-- **Village fallback to Flicks.** When the Village Algolia index is blocked,
-  `VillageAdapter` reads Flicks' public timetable
-  (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`) for the
-  next 14 days from today (Melbourne). Flicks lists the same Village sessions,
-  format labels and Village ticket links, plus film title/rating/director/
-  poster, but has no accessibility labels or sold-out flags. A day page that
-  fails marks the venue `partial`; if every day fails the venue reports an
-  error. The fallback request goes direct (Flicks is not on the egress
-  allowlist).
+- **Flicks fallback (`cinemelb/adapters/flicks.py`).** GitHub's US runners are
+  also refused by FoMo's API (Imunify360 403) and sometimes receive Sun's
+  wp-cinema pages with no bookable sessions. `VillageAdapter`, `SunAdapter`
+  and the FoMo strategy in `generic_html` therefore share a Flicks public
+  timetable reader (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`)
+  for the next 14 days from today (Melbourne) whenever the venue's own feed
+  fails or returns zero sessions. Flicks lists the same sessions, format labels
+  and ticket links, plus film title/rating/director/poster, but has no
+  accessibility labels or sold-out flags. A day page that fails marks the venue
+  `partial`; if every day fails the venue reports an error, combining the
+  primary feed failure with the fallback failure. The fallback request goes
+  direct (Flicks is not on the egress allowlist).
 
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare
