@@ -61,8 +61,9 @@ them.
 ```bash
 uv sync
 
-uv run python scripts/harvest_registry.py       # rebuild data/cinemas.json (63 venues)
+uv run python scripts/harvest_registry.py       # rebuild data/cinemas.json (67 venues)
 uv run python scripts/enrich_registry.py        # attach upstream chain IDs
+uv run python scripts/mark_dormant.py           # keep known non-cinema rows inactive
 
 uv run python -m cinemelb refresh               # scrape session times
 uv run python -m cinemelb trending              # sanity check
@@ -375,7 +376,8 @@ periodic data workflows and a push-triggered deploy-only workflow:
 - **Flicks fallback (`cinemelb/adapters/flicks.py`).** GitHub's US runners are
   also refused by FoMo's API (Imunify360 403) and sometimes receive Sun's
   wp-cinema pages with no bookable sessions. `VillageAdapter`, `SunAdapter`
-  and the FoMo strategy in `generic_html` therefore share a Flicks public
+  and the FoMo strategy in `generic_html`, plus the dedicated `FlicksAdapter`
+  for four venues whose own sites are not parsed, therefore share a Flicks public
   timetable reader (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`)
   for the next 14 days from today (Melbourne) whenever the venue's own feed
   fails or returns zero sessions. Flicks lists the same sessions, format labels
@@ -417,8 +419,11 @@ Platform coverage and the inactive registry rows are listed in
 ## Notes
 
 - **Politeness.** Requests are cached to `data/cache/` for 15 minutes and
-  throttled per host (350 ms default, `CINEMELB_DELAY` to override). One Hoyts
-  refresh downloads the chain once, not twelve times.
+  throttled per host (350 ms default, `CINEMELB_DELAY` to override). Cached
+  responses with `ETag`/`Last-Modified` are revalidated conditionally once
+  stale. A short `Retry-After` is honoured; a long one fails fast and cools the
+  host down for the rest of the batch. One Hoyts refresh downloads the chain
+  once, not twelve times.
 - **Time zones.** Everything is anchored to `Australia/Melbourne`, with
   AEST/AEDT handled, including a fallback that works on Windows without the
   `tzdata` wheel.

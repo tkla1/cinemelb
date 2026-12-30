@@ -654,6 +654,33 @@
     "metro": true
   },
   {
+    "id": "dromana-drive-in",
+    "name": "Dromana Drive-In",
+    "chain": "",
+    "address": "133 Nepean Highway, Dromana 3936, Victoria",
+    "suburb": "Dromana",
+    "postcode": "3936",
+    "state": "VIC",
+    "latitude": -38.3306,
+    "longitude": 144.996,
+    "phone": "0359872492",
+    "website": "https://www.dromanadrivein.com.au",
+    "booking_url": "",
+    "screens": null,
+    "source": "flicks",
+    "source_ids": {},
+    "tags": [
+      "drive-in",
+      "independent",
+      "outdoor"
+    ],
+    "notes": "",
+    "region": "south",
+    "flicks_slug": "dromana-drive-in",
+    "active": true,
+    "metro": true
+  },
+  {
     "id": "village-rivoli",
     "name": "Village Rivoli",
     "chain": "Village",
@@ -880,6 +907,32 @@
     "notes": "",
     "region": "inner",
     "flicks_slug": "lido-cinema-hawthorn-melbourne",
+    "active": true,
+    "metro": true
+  },
+  {
+    "id": "yarra-ranges-cinema-healesville",
+    "name": "Yarra Ranges Cinema Healesville",
+    "chain": "",
+    "address": "The Memo, 235 Maroondah Hwy, Healesville VIC",
+    "suburb": "Healesville",
+    "postcode": "3777",
+    "state": "VIC",
+    "latitude": -37.589693,
+    "longitude": 145.526482,
+    "phone": "0359664500",
+    "website": "https://www.yarraranges.vic.gov.au/",
+    "booking_url": "",
+    "screens": null,
+    "source": "flicks",
+    "source_ids": {},
+    "tags": [
+      "arthouse",
+      "independent"
+    ],
+    "notes": "",
+    "region": "east",
+    "flicks_slug": "yarra-ranges-cinema-healesville",
     "active": true,
     "metro": true
   },
@@ -1328,6 +1381,31 @@
     "metro": true
   },
   {
+    "id": "peninsula-cinemas-rosebud",
+    "name": "Peninsula Cinemas Rosebud",
+    "chain": "",
+    "address": "30 Rosebud Parade, Rosebud 3939, Victoria",
+    "suburb": "Rosebud",
+    "postcode": "3939",
+    "state": "VIC",
+    "latitude": -38.3563,
+    "longitude": 144.906,
+    "phone": "0359864130",
+    "website": "https://www.peninsulacinemas.com.au/",
+    "booking_url": "",
+    "screens": null,
+    "source": "flicks",
+    "source_ids": {},
+    "tags": [
+      "independent"
+    ],
+    "notes": "",
+    "region": "south",
+    "flicks_slug": "peninsula-cinemas-rosebud",
+    "active": true,
+    "metro": true
+  },
+  {
     "id": "moonlight-cinema-melbourne",
     "name": "Moonlight Cinema Melbourne",
     "chain": "",
@@ -1595,6 +1673,32 @@
     "notes": "",
     "region": "east",
     "flicks_slug": "village-cinemas-knox",
+    "active": true,
+    "metro": true
+  },
+  {
+    "id": "yarra-ranges-cinema-warburton",
+    "name": "Yarra Ranges Cinema Warburton",
+    "chain": "",
+    "address": "Upper Yarra Arts Centre, 3409 Warburton Hwy, Warburton VIC",
+    "suburb": "Warburton",
+    "postcode": "3799",
+    "state": "VIC",
+    "latitude": -37.7533794,
+    "longitude": 145.689837,
+    "phone": "0359664500",
+    "website": "https://www.yarraranges.vic.gov.au/",
+    "booking_url": "",
+    "screens": null,
+    "source": "flicks",
+    "source_ids": {},
+    "tags": [
+      "arthouse",
+      "independent"
+    ],
+    "notes": "",
+    "region": "east",
+    "flicks_slug": "yarra-ranges-cinema-warburton",
     "active": true,
     "metro": true
   },

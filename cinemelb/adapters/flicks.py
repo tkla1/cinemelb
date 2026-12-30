@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 
 from ..http import Http
 from ..models import MELBOURNE_TZ, Film, film_key, make_screening
-from .base import AdapterOutput
+from .base import Adapter, AdapterOutput
 
 FLICKS_BASE = "https://www.flicks.com.au"
 #: Flicks publishes sessions one date at a time; walk this many days from
@@ -223,3 +223,15 @@ def collect_flicks(
     elif not out.screenings:
         out.note = "no upcoming sessions on Flicks"
     return out
+
+
+class FlicksAdapter(Adapter):
+    """Venue whose own site is not parsed and whose timetable lives on Flicks."""
+
+    name = "flicks"
+
+    def fetch(self, cinema: dict, http: Http) -> AdapterOutput:
+        slug = str(cinema.get("flicks_slug") or "").strip()
+        if not slug:
+            return AdapterOutput(error="missing flicks_slug")
+        return collect_flicks(slug, str(cinema.get("id", "")), self.name, http)

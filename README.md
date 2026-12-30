@@ -24,7 +24,7 @@ uv run python -m cinemelb now --near 3000 --hours 3
 
 ## Why this exists
 
-Melbourne has 58 active cinema venues across a dozen different booking
+Melbourne has 62 active cinema venues across a dozen different booking
 platforms. There is no public API that covers them. Flicks aggregates some;
 Google covers the chains; none of them will answer *"what arthouse film starts
 between 7 and 9pm within 3 km of me"* against the full set. This tool scrapes
@@ -33,7 +33,7 @@ each platform into one normalised database and answers those questions.
 ## How it works
 
 ```
-venue registry  ->  data/cinemas.json        (63 venues: names, addresses, coordinates, platform)
+venue registry  ->  data/cinemas.json        (67 venues: names, addresses, coordinates, platform)
 scrape          ->  data/cinemelb.sqlite3    (one row per screening, in Melbourne local time)
 build           ->  dist/data/bundle.json    (a compact index the website reads once)
 query           ->  your answer              (CLI or static site)
@@ -57,7 +57,7 @@ query           ->  your answer              (CLI or static site)
 
 ## Coverage
 
-**63 venues, 58 active, and all 58 return live session data.** The five inactive
+**67 venues, 62 active, and all 62 return live session data.** The five inactive
 rows are venues that are not cinemas, are dormant, or have no public programme;
 each carries evidence. Seasonal outdoor screens legitimately return nothing out
 of season. The last build held 16,397 sessions and 366 films, through

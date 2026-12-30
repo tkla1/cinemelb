@@ -31,6 +31,8 @@ _REGISTRY: dict[str, tuple[str, str]] = {
     "lumos": ("cinemelb.adapters.lumos", "LumosAdapter"),
     #: Flicks-built white-label site API (Waverley Cinemas)
     "waverley": ("cinemelb.adapters.waverley", "WaverleyAdapter"),
+    #: Venues whose timetable is read directly from their Flicks cinema page
+    "flicks": ("cinemelb.adapters.flicks", "FlicksAdapter"),
     "generic_html": ("cinemelb.adapters.generic_html", "GenericHtmlAdapter"),
 }
 

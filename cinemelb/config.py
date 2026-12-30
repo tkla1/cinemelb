@@ -30,10 +30,10 @@ GEOCODER_USER_AGENT = os.environ.get(
 #: Metro Melbourne bounding box — used to decide whether a venue is "in
 #: Melbourne" when a source returns the whole state.
 MELBOURNE_BOUNDS = {
-    "min_lat": -38.35,   # past Frankston / Pakenham
+    "min_lat": -38.38,   # past Frankston / Pakenham, including Rosebud
     "max_lat": -37.40,   # past Craigieburn / Whittlesea
     "min_lon": 144.40,   # past Melton / Werribee
-    "max_lon": 145.55,   # past Belgrave / Cranbourne
+    "max_lon": 145.75,   # past Belgrave / Cranbourne, including Warburton
 }
 
 #: Centre used when the caller supplies no location.

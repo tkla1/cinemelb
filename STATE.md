@@ -15,11 +15,11 @@ for each, and expose a tool that answers:
 
 | Item | State |
 |---|---|
-| Registry | 63 rows in `data/cinemas.json` (58 active) |
-| Venues with live data | **58 of 58 active** |
-| Screenings | 16,714 (2026-12-26 refresh; 230 films, 117 dates, 58 cinemas) |
+| Registry | 67 rows in `data/cinemas.json` (62 active) |
+| Venues with live data | **62 of 62 active** (4 outer venues added 2026-12-30) |
+| Screenings | 16,714 (2026-12-26 refresh; 230 films, 117 dates, 58 cinemas at that time) |
 | Coverage window | 26 Dec 2026 – 11 Aug 2027 |
-| Working adapters | hoyts, village, palace, reading, movingstory, nova, sun, acmi, imax, indy, lumos, waverley, generic_html |
+| Working adapters | hoyts, village, palace, reading, movingstory, nova, sun, acmi, imax, indy, lumos, waverley, flicks, generic_html |
 | Missing adapters | none |
 | CLI | `python -m cinemelb {film,at,now,near,next,week,whats-on,trending,buzz,cinemas,search,stats,doctor,refresh,availability,normalise,map,ratings,posters,serve,export}` |
 | Web UI | `python -m cinemelb serve --port 8765` — SSR, stdlib, read-only |
@@ -34,7 +34,7 @@ for each, and expose a tool that answers:
   and seat-map type codes to 15 ordered features (premium / seating / special /
   access; 8 formats such as Vmax/GMAX/IMAX excluded as screen or event labels).
   Export writes bundle v6 `seating` (`features`, one feature-index list per
-  cinema); current data fills 37 of 58 venues, the rest stay honestly unknown.
+  cinema); current data fills 37 of 62 venues, the rest stay honestly unknown.
   Chips show on `#/cinemas`, venue hero, and day-view venue cards; `Live seat
   map` appends where a mapped session exists.
 - `availability.py` now keeps validated compact `layout` + `seat_status` on

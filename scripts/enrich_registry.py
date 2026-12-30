@@ -1,7 +1,7 @@
 """Attach upstream platform identities to the venue registry.
 
 The registry knows *where* each cinema is; the scrapers need *what that
-platform calls it*.  Rather than hand-mapping 58 venues (which rots the moment
+platform calls it*.  Rather than hand-mapping 62 active venues (which rots the moment
 a chain opens or renames a site), this matches each registry row against the
 live chain location feeds by geographic proximity plus name agreement.
 

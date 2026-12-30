@@ -17,6 +17,8 @@ Usage::
 
     python scripts/harvest_registry.py            # full rebuild
     python scripts/harvest_registry.py --check    # report only, no write
+
+Run ``mark_dormant.py`` afterwards to keep the five known inactive rows inactive.
 """
 
 from __future__ import annotations
@@ -76,6 +78,8 @@ REGIONS: dict[str, list[str]] = {
         "village-cinemas-knox",
         "village-m-city",
         "waverley-mount-waverly",
+        "yarra-ranges-cinema-healesville",
+        "yarra-ranges-cinema-warburton",
     ],
     "north-west": [
         "hoyts-broadmeadows",
@@ -106,6 +110,8 @@ REGIONS: dict[str, list[str]] = {
         "village-cinemas-fountain-gate",
         "village-cinemas-karingal",
         "village-cinemas-southland",
+        "dromana-drive-in",
+        "peninsula-cinemas-rosebud",
     ],
 }
 
@@ -145,6 +151,17 @@ CURATED: dict[str, dict] = {
     "moonlight-cinema-melbourne": {
         "source": "generic_html", "tags": ["outdoor", "seasonal"]},
     "metro-boronia": {"source": "generic_html", "tags": ["independent"]},
+    "dromana-drive-in": {
+        "source": "flicks", "tags": ["drive-in", "outdoor", "independent"]},
+    "peninsula-cinemas-rosebud": {
+        "source": "flicks", "tags": ["independent"],
+        "website": "https://www.peninsulacinemas.com.au/"},
+    "yarra-ranges-cinema-healesville": {
+        "source": "flicks", "tags": ["arthouse", "independent"],
+        "suburb": "Healesville", "postcode": "3777"},
+    "yarra-ranges-cinema-warburton": {
+        "source": "flicks", "tags": ["arthouse", "independent"],
+        "suburb": "Warburton", "postcode": "3799"},
     # --- Reading (its own SPA API) -------------------------------------
     "reading-burwood-brickworks": {"source": "reading"},
     "reading-chirnside-park": {"source": "reading"},
@@ -378,7 +395,8 @@ def main() -> int:
                 "latitude": info.get("latitude", prev.get("latitude")),
                 "longitude": info.get("longitude", prev.get("longitude")),
                 "phone": info.get("phone", prev.get("phone", "")),
-                "website": info.get("website", prev.get("website", "")),
+                "website": curated.get("website")
+                or info.get("website", prev.get("website", "")),
                 "booking_url": prev.get("booking_url", ""),
                 "screens": prev.get("screens"),
                 "source": curated.get("source", prev.get("source") or "generic_html"),

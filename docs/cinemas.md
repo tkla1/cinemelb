@@ -1,6 +1,6 @@
 # Cinemas in the registry
 
-**63 venues in greater Melbourne, 58 active, and all 58 return live session
+**67 venues in greater Melbourne, 62 active, and all 62 return live session
 data.** The five inactive rows are not public cinemas, are live-music venues, or
 are dormant; they are kept with evidence so they are not re-added by mistake.
 
@@ -68,7 +68,7 @@ For the current count, run `uv run python -m cinemelb cinemas --detail` or
 - ACMI (Australia Centre for the Moving Image) — Melbourne
   (`arthouse`, `festival`, `free-sessions`)
 
-## Independent and art-house (16)
+## Independent and art-house (20)
 
 - Astor Theatre St Kilda — St Kilda
   (`35mm`, `70mm`, `arthouse`, `heritage`, `repertory`, `single-screen`)
@@ -77,16 +77,20 @@ For the current count, run `uv run python -m cinemelb cinemas --detail` or
 - Chinatown Cinema Melbourne — Melbourne (`arthouse`, `chinese-language`)
 - Cinema Nova Melbourne — Carlton (`arthouse`, `independent`)
 - Classic Elsternwick — Elsternwick (`arthouse`, `independent`, `repertory`)
+- Dromana Drive-In — Dromana (`drive-in`, `independent`, `outdoor`)
 - Eclipse Cinema — Collingwood (`arthouse`, `independent`, `single-screen`)
 - FoMo Cinemas East Brunswick — Brunswick East (`boutique`, `independent`, `single-screen`)
 - Lido Cinemas Hawthorn — Hawthorn (`arthouse`, `independent`, `rooftop`)
 - Metro Boronia — Boronia (`independent`)
 - Moonlight Cinema Melbourne — South Yarra (`outdoor`, `seasonal`)
+- Peninsula Cinemas Rosebud — Rosebud (`independent`)
 - Pentridge Cinema — Coburg (`arthouse`, `boutique`)
 - Sun Theatre Yarraville — Yarraville (`arthouse`, `heritage`, `independent`)
 - Thornbury Picture House — Thornbury (`arthouse`, `independent`, `single-screen`)
 - United Craigieburn — Craigieburn (`independent`)
 - Waverley Cinemas — Mount Waverley (`independent`)
+- Yarra Ranges Cinema Healesville — Healesville (`arthouse`, `independent`)
+- Yarra Ranges Cinema Warburton — Warburton (`arthouse`, `independent`)
 
 The Astor and Pentridge book through Palace's platform; United runs on the same
 Vista/Lumos back end as some chains but is an independent brand. On the site,
@@ -113,6 +117,14 @@ Each row carries the evidence in its `notes` field.
 The tool covers greater Melbourne only. Regional Victorian cinemas (Ballarat,
 Bendigo, Geelong, Gippsland) are out of scope. Event Cinemas has no Victorian
 venues beyond the outdoor Moonlight site, so its absence as a chain is correct.
+
+The four outer venues added on 2026-12-30 (Dromana, Rosebud, Healesville and
+Warburton) sit outside Flicks' four main Melbourne region pages. They were
+found by checking Flicks' Mornington Peninsula and South Eastern Victoria
+listings and are inside the expanded Greater Melbourne bounds. The clear
+boundary is Greater Melbourne's official extent: Wonthaggi, Kyneton, Geelong
+and Wodonga are not added merely because Flicks groups them with country
+Victoria.
 
 Verified against the venues' own pages by an independent auditor
 (`_recon/audit.py`): 40 randomly sampled sessions across Hoyts, Village, Palace
@@ -141,6 +153,7 @@ entry, not code.
 | Indy-systems (Brunswick, Thornbury Picture House) | 2 | GraphQL `POST /graphql` |
 | Lumos/Vista (United Craigieburn) | 1 | `gasapi` business-date endpoint |
 | Waverley Cinemas | 1 | `/api/movie/playing-now` JSON |
+| Flicks timetable (Dromana, Peninsula Rosebud, Yarra Ranges Healesville/Warburton) | 4 | Flicks' public per-date `/cinema/sessions/<flicks_slug>/<date>/` pages (14 days) |
 | Small independents | 5 | `generic_html` strategies (Veezi, JSON APIs, WordPress, HTML); 5 more registry rows on this adapter are inactive |
 
 ## Limitations

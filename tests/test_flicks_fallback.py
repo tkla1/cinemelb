@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from types import SimpleNamespace
 
-from cinemelb.adapters.flicks import FLICKS_DAYS
+from cinemelb.adapters.flicks import FLICKS_DAYS, FlicksAdapter
 from cinemelb.adapters.generic_html import GenericHtmlAdapter
 from cinemelb.adapters.sun import SunAdapter
 
@@ -68,6 +68,30 @@ class FakeHttp:
         if self.fomo_error is not None:
             raise self.fomo_error
         return self.fomo_payload
+
+
+class FlicksAdapterTests(unittest.TestCase):
+    cinema = {
+        "id": "dromana-drive-in",
+        "name": "Dromana 3 Drive-In",
+        "flicks_slug": "dromana-drive-in",
+    }
+
+    def test_reads_flicks_sessions_for_venue(self):
+        http = FakeHttp()
+        out = FlicksAdapter().fetch(self.cinema, http)
+        self.assertEqual(out.error, "")
+        self.assertEqual(len(http.flicks_urls), FLICKS_DAYS)
+        self.assertIn("/cinema/sessions/dromana-drive-in/", http.flicks_urls[0])
+        self.assertEqual(len(out.screenings), FLICKS_DAYS * 2)
+        self.assertEqual(out.screenings[0].source, "flicks")
+        self.assertEqual(out.screenings[0].cinema_id, "dromana-drive-in")
+
+    def test_missing_slug_is_an_error_without_requests(self):
+        http = FakeHttp()
+        out = FlicksAdapter().fetch(dict(self.cinema, flicks_slug=""), http)
+        self.assertEqual(out.error, "missing flicks_slug")
+        self.assertEqual(http.flicks_urls, [])
 
 
 class SunFallbackTests(unittest.TestCase):
