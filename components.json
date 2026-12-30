@@ -405,9 +405,10 @@
         "--radius"
       ],
       "a11y": {
-        "chip": "aria-pressed; Accessible screenings is icon-only with an aria-label and no hover title; IMAX and travel chips keep visible text",
-        "select": "native",
-        "clear": "button"
+        "chip": "aria-pressed; Accessible screenings is icon-only with an aria-label and no hover title; IMAX keeps visible text; the travel chip swaps its long desktop label for 'In time' below 640px",
+        "select": "native; below 640px the selects sit behind the #filter-toggle disclosure button (aria-expanded/aria-controls), and the travel and cinema-type options use compact labels",
+        "clear": "button; stays first in DOM, hidden in the closed mobile panel and revealed with it",
+        "toggle": "#filter-toggle names itself Filters with the active-filter count in its aria-label and a decorative badge; aria-expanded reflects the panel"
       },
       "examples": [
         "gallery/filter-bar--active"
@@ -602,7 +603,9 @@
       ],
       "a11y": {
         "status": "aria-live=polite",
-        "form": "search"
+        "form": "search",
+        "gps": "#near-me is a square icon-only button with aria-label 'Use my location' and aria-pressed; no hover title",
+        "address": "#near-toggle is a square icon-only disclosure (aria-expanded/aria-controls) that reveals the address field below 640px; desktop keeps the field inline"
       },
       "examples": [],
       "since": "2026-11-26"

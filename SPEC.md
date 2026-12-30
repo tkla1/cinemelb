@@ -1,7 +1,7 @@
 # Spec: cinemelb — static showtimes UI and design system
 
 Status: active | Owner: project maintainer (agent-authored) | Updated: 2026-12-30
-Spec version: 12 | Supersedes: 11
+Spec version: 13 | Supersedes: 12
 
 How to read this file: §0–§9 and §11–§13 are normative and carry the **current** truth.
 §10 is an append-only decision log: entries keep their original rationale and dates, and a
@@ -190,8 +190,8 @@ feature table (D-049/D-050), and v7 the optional GitHub `usage` snapshot (D-060)
 | Page navigation | all | `page-nav`, `page-nav-item` | default, current (`aria-current="page"`), labelled sections with symbols, Trending/Stats icon links, single phone row, 320px | Films for day/film/search; route name for others; Films/Cinemas/Offbeat/IMAX show visible labels; Trending/Stats keep their names in aria-label and sr-only text with no title |
 | Search box + suggestions | all | `search-box`, `search-suggest`, `suggest-option`, `suggest-all` | closed, open, no-match, 6 results, cinema matches (up to 2), keyboard-selected, query preserved, route-owned query, unsubmitted draft kept on same-route controls | `sug-empty` "No films match ... or any cinema"; suggestions closed on route change |
 | Day rail | all | `day-rail`, `day-rail-item` | default, hover, focus-visible, current (`aria-current="date"`), 14-day window, scrolled | not rendered before bundle; no error state |
-| Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, horizontal scroll <640px, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
-| Near bar | day, film | `near-bar`, `near-me`, `near-input`, `near-status`, `near-clear` | unset, requesting (button disabled + status), set (distance line), denied, insecure context, 15s timeout, geolocation vs typed, active place + error keeps Clear | normalized error copy; active place, distances and Clear survive a failed lookup/geolocation; input remains usable; hidden on search route |
+| Filter bar | day, film | `filter-bar`, `filter-chip`, `filter-select`, `filter-toggle`, `clear-filters` | off, on (`aria-pressed`), disabled n/a, <640px one row with short travel label "In time" and selects behind the Filters disclosure (active-filter count), >=641px selects inline, cinema type (all / chains / independents), chain list narrowed by type, chain absent when 1 chain, genre (All genres plus sorted unique film genres), "within" absent until place | hidden on search route |
+| Near bar | day, film | `near-bar`, `near-me`, `near-toggle`, `near-input`, `near-status`, `near-clear` | unset, requesting (button disabled + status), set (distance line), denied, insecure context, 15s timeout, geolocation vs typed, active place + error keeps Clear; `near-me` is an accent GPS symbol button; address field inline >=641px and behind the pin disclosure <640px (opened by GPS failure or Clear) | normalized error copy; active place, distances and Clear survive a failed lookup/geolocation; input remains usable; hidden on search route |
 | Day — starting soon | `#/`, `#/day/<today>` | `starting-soon`, `soon-row`, `soon-time` | open, collapsed, phone starts collapsed, remembered choice, 1..5 rows, ticket-link time, no-URL row, soon accent, place-set distance, filtered, empty hidden | omitted when no catchable session starts in the next 120 min |
 | Day list — by film | `#/`, `#/day/<iso>[?cinema=<name>]` | `film-list`, `film-card`, `film-times`, `film-open`, `popularity-badges` | collapsed, expanded, soon pill, +N overflow, 1..3 times shown, relevant venue, sold-out-free (card level), collapsed scarcity cue names the exact venue and time of the earliest scarce session, matches its expanded row, no place, place set, 1 vs many cinemas, trending rank 1..15 (pill only 1..5), new, neither, both, separate open link, venue-scoped `Sessions at <venue>` + `All cinemas` | three distinct empties: no sessions that day / day over / filters hid N sessions with Clear; unknown venue is `Cinema not found` with `#/cinemas` recovery |
 | Day grid — poster tiles | same | `poster-grid`, `poster-tile`, `poster`, `poster-fallback` | 3 cols phone, 8 max desktop, no cover, broken image, no scores, next session not today, long title (2-line clamp) | same empties as list |
@@ -3121,6 +3121,36 @@ compared before and after, fence/heading/table structure checked, and `check_tok
 Revisit when: the next change that touches budgets, counts or route inventory — update the
 normative section and add the decision, rather than appending a contradicting fact.
 
+### D-069 Mobile controls row: GPS button, compact chips and disclosed address/filters (2026-12-30)
+
+Context: at 390px the filter bar and near bar were two stacked rows (48px each): a
+horizontally scrolling chip/select strip that cut labels mid-word, and a card-wide address
+input with a pill-shaped Near me button. The address field dominated a day screen, and the
+pill looked like another filter chip rather than a location action.
+
+Decision: both bars keep their own markup and hidden states, but on <640px a `.controls`
+wrapper joins them into one wrapping flex row (`display: contents` on each bar). The order
+is GPS locate button, address disclosure, filter chips, Filters disclosure, then the
+disclosed full-width address form or 2-column select grid, then the status line. `#near-me`
+becomes a 44px square accent icon button (crosshair, `aria-label`, `aria-pressed`) shared
+with the square pin/sliders disclosure buttons, so it reads as a tool, not a chip. The
+address field is closed by default on mobile and opens from `#near-toggle`; a GPS failure
+or Clear opens it before moving focus to `#near-q`, and a typed lookup success collapses it
+again, returning focus to the toggle. Filters keep the chip row visible (accessible
+icon-only, IMAX, travel chip shortens to "In time"); the selects and Clear sit behind
+`#filter-toggle` whose label carries the active-filter count. `S.filtersOpen` and
+`S.nearOpen` survive renders. Desktop (>=641px) keeps chips and selects in one bar and the
+address inline, with the square GPS button. Travel option labels shorten to "Within N min"
+on both widths; cinema type options read All cinemas / Chains / Independent. The mobile
+chip row no longer scrolls sideways (33px of chips + three 44px buttons fit at 320px).
+
+Consequences: `cinemelb/web/{index.html,app.css,app.js}`, `components.json`, gallery notes,
+AC-077/AC-081 wording untouched; supersedes D-058's single scrolling filter line and
+D-059's pill Near me. AC-025/AC-077 check: 44px touch targets via `tests/ui/layout.py`
+(opens both disclosures to measure); mobile UI suites open `#filter-toggle` before
+selecting a filter; `tests/ui/offbeat.py` expects "In time". `scratch/verify_round3.py`'s
+raw `#nearbar` box is void now that the bar is `display: contents` on phones.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -3167,11 +3197,12 @@ normative section and add the decision, rather than appending a contradicting fa
 | 39 (complete 2026-12-30) | Symbols stay symbol-only everywhere (D-065): remove mobile nav label override, nav `::after` tooltip and `title` on symbol-only controls; phone nav shows six 44px symbols with `sr-only` names hidden; tests reject visible label text and hover titles | AC-059/060/073/081 green via `tests/ui/offbeat.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert mobile nav CSS, tooltip removal, title removal and test assertions; restore labels/tooltip rules; no bundle or token change |
 | 40 (complete 2026-12-30) | Named nav sections keep labels (D-066): Today/Cinemas/Offbeat/IMAX render symbols + visible labels; Trending/Stats stay symbol-only 44px links without tooltips; static index and JS renderer match | AC-073/081 green via `tests/ui/offbeat.py` (four labelled sections, two symbol-only links, 44px targets, 0px page overflow), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert nav markup/CSS and test assertions; restore all-symbol nav; no bundle or token change |
 | 41 (complete 2026-12-30) | Rename the `#/` top-level section label to **Films** (D-067): `pageNav` and static `index.html` show Films; internal `data-nav="today"`, route, calendar symbol and date badges unchanged | AC-073/081 green via `tests/ui/offbeat.py` (visible nav labels Films/Cinemas/Offbeat/IMAX), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the two visible labels and test/doc assertions back to Today; no token, bundle, CSS or route change |
+| 42 (complete 2026-12-30) | Mobile controls row (D-069): GPS symbol button, pin/address disclosure, compact chips ("In time"), Filters disclosure with 2-column selects; desktop unchanged | AC-025/077 green via `tests/ui/layout.py`; all UI suites, static, budget, security, bundle and unit tests pass | Revert `#controls` markup, disclosure JS/CSS, icons and test clicks; restore chip and inline address rows |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.
 
-State 2026-12-30: phases 1–41 are all complete; no phase is open, and the next one is
+State 2026-12-30: phases 1–42 are all complete; no phase is open, and the next one is
 appended together with its decision. Each row records the checks and budget figures **as
 measured in that phase**, so the older numbers (260/100/12/6 KB caps, 22–27 components,
 25 tokens) are history, not current values — §8, §9 and §13 carry those. Two numbering

@@ -48,11 +48,11 @@
   ];
   var WITHIN_PRESETS = [
     [0, 'Any distance'],
-    [10, 'Within 10 min drive'],
-    [20, 'Within 20 min drive'],
-    [30, 'Within 30 min drive'],
-    [45, 'Within 45 min drive'],
-    [60, 'Within 60 min drive']
+    [10, 'Within 10 min'],
+    [20, 'Within 20 min'],
+    [30, 'Within 30 min'],
+    [45, 'Within 45 min'],
+    [60, 'Within 60 min']
   ];
   // Time-of-day buckets for the "by time" grouping. A day holds ~1,900
   // sessions, so a flat timeline is unreadable; buckets keep the pivot useful.
@@ -104,6 +104,8 @@
     today: 0,          // index into bundle.dates
     nowMinute: 0,
     filters: { accessible: false, imax: false, kind: '', chain: '', genre: '', later: false, after: 0, within: 0 },
+    filtersOpen: false,  // mobile only: the selects panel behind the Filters button
+    nearOpen: false,     // mobile only: the address field behind the pin button
     group: 'film',       // day view: 'film' | 'cinema' | 'time'
     filmGroup: 'day',    // film view: 'day' | 'cinema' | 'time'
     sort: 'soonest',    // day view: 'soonest' | 'car' | 'pt' | 'rating' | 'title' | 'near'
@@ -409,6 +411,18 @@
     el.innerHTML = html;
   }
 
+  /* Focus the address input, revealing the mobile address field if it is
+     folded into its toggle button. */
+  function focusNearInput() {
+    var input = document.getElementById('near-q');
+    if (!input) return;
+    if (!input.getClientRects().length) {
+      S.nearOpen = true;
+      syncControls();
+    }
+    try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+  }
+
   function renderNear() {
     var btn = document.getElementById('near-me');
     if (!btn) return;
@@ -440,7 +454,7 @@
         ' <button type="button" class="near-clear" data-near-clear>Clear</button>';
     }
     setNearStatus(html, 'is-error');
-    if (input) input.focus();
+    focusNearInput();
   }
 
   function nearProgress(message) {
@@ -505,11 +519,9 @@
     renderNear();
     render();
     // renderNear replaces the focused Clear button before the render focus
-    // snapshot runs, so put focus back on the place input explicitly.
-    var nearInput = document.getElementById('near-q');
-    if (nearInput) {
-      try { nearInput.focus({ preventScroll: true }); } catch (e) { nearInput.focus(); }
-    }
+    // snapshot runs, so put focus back on the place input explicitly; on mobile
+    // that also reveals the folded address field.
+    focusNearInput();
   }
 
   /* iOS Safari's failure modes are worth naming: a permission that was denied
@@ -619,6 +631,18 @@
     }).catch(function () { /* permission query unsupported */ });
   }
 
+  /* A typed place folds the address field away on mobile; on desktop the field
+     stays inline and keeps focus so another place can be typed straight away. */
+  function afterTypedPlace(place, restoreFocus) {
+    setPlace(place, true);
+    S.nearOpen = false;
+    syncControls();
+    var input = document.getElementById('near-q');
+    if (!restoreFocus) return;
+    if (input && input.getClientRects().length) focusNearInput();
+    else focusIfPresent('#near-toggle');
+  }
+
   function submitNear(event) {
     if (event) event.preventDefault();
     var input = document.getElementById('near-q');
@@ -629,10 +653,10 @@
     if (input) input.disabled = false;
 
     var coords = parseLatLon(q);
-    if (coords) { setPlace(coords, true); return; }
+    if (coords) { afterTypedPlace(coords, true); return; }
 
     var hit = bundlePlace(q);
-    if (hit) { setPlace(hit, true); return; }
+    if (hit) { afterTypedPlace(hit, true); return; }
 
     var restoreNearFocus = !!input && document.activeElement === input;
     if (input) input.disabled = true;
@@ -640,10 +664,7 @@
     geocodeRemote(q).then(function (place) {
       if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
-      setPlace(place, true);
-      if (restoreNearFocus && input) {
-        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
-      }
+      afterTypedPlace(place, restoreNearFocus);
     }).catch(function (err) {
       if (seq !== S.nearRequestSeq) return;
       if (input) input.disabled = false;
@@ -673,6 +694,8 @@
     ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/><path d="M15 6v12" stroke-dasharray="2 3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     pin: '<path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    locate: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
+    sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
     eye: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5z"/>',
@@ -1110,13 +1133,15 @@
 
   function restoreFocus(selector) {
     if (!selector) return;
+    if (selector === '#near-q') { focusNearInput(); return; }
     var next = document.querySelector(selector);
     if (!next && selector === '[data-clear]') {
       next = document.querySelector('#filters [data-filter]');
     } else if (!next && selector === '#chain') {
       next = document.getElementById('cinema-type');
     } else if (!next && selector === '[data-near-clear]') {
-      next = document.getElementById('near-q');
+      focusNearInput();
+      return;
     }
     if (!next) return;
     try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
@@ -1443,6 +1468,32 @@
     }
   }
 
+  function activeFilterCount() {
+    var f = S.filters;
+    return (f.accessible ? 1 : 0) + (f.imax ? 1 : 0) + (f.later ? 1 : 0) +
+      (f.kind ? 1 : 0) + (f.chain ? 1 : 0) + (f.genre ? 1 : 0) +
+      (f.after ? 1 : 0) + (f.within ? 1 : 0);
+  }
+
+  /* Reflect the two mobile disclosure states on their buttons and panels.
+     Desktop ignores them: both controls stay inline. */
+  function syncControls() {
+    var filters = document.getElementById('filters');
+    if (filters) filters.classList.toggle('is-open', !!S.filtersOpen);
+    var ft = document.getElementById('filter-toggle');
+    if (ft) {
+      ft.classList.toggle('is-open', !!S.filtersOpen);
+      ft.setAttribute('aria-expanded', S.filtersOpen ? 'true' : 'false');
+    }
+    var form = document.getElementById('near-form');
+    if (form) form.classList.toggle('is-closed', !S.nearOpen);
+    var nt = document.getElementById('near-toggle');
+    if (nt) {
+      nt.classList.toggle('is-open', !!S.nearOpen);
+      nt.setAttribute('aria-expanded', S.nearOpen ? 'true' : 'false');
+    }
+  }
+
   function renderFilters() {
     var box = document.getElementById('filters');
     var html = filtersActive()
@@ -1459,17 +1510,30 @@
       '" data-filter="imax" aria-pressed="' + S.filters.imax + '">' +
       uiIcon('screen') + '<span>IMAX</span></button>';
 
+    // The long label explains the filter on desktop; mobile shows the short
+    // one so all chips fit one row beside the tool buttons.
     html += '<button type="button" class="chip' +
       (S.filters.later ? ' is-on' : '') +
       '" data-filter="later" aria-pressed="' + S.filters.later + '">' +
-      uiIcon('clock') + '<span>Leaves time to get there</span></button>';
+      uiIcon('clock') + '<span class="chip-long">Leaves time to get there</span>' +
+      '<span class="chip-short">In time</span></button>';
+
+    var count = activeFilterCount();
+    html += '<button type="button" class="filter-toggle" id="filter-toggle"' +
+      ' aria-label="Filters' + (count ? ', ' + count + ' active' : '') + '"' +
+      ' aria-controls="filter-selects" aria-expanded="false">' +
+      uiIcon('sliders') +
+      (count ? '<span class="filter-count" aria-hidden="true">' + count + '</span>' : '') +
+      '</button>';
+
+    html += '<div class="filter-selects" id="filter-selects">';
 
     html += '<select id="cinema-type" class="select" aria-label="Filter by cinema type">' +
       '<option value=""' + (S.filters.kind ? '' : ' selected') + '>All cinemas</option>' +
       '<option value="chain"' + (S.filters.kind === 'chain' ? ' selected' : '') +
-      '>Cinema chains</option>' +
+      '>Chains</option>' +
       '<option value="indie"' + (S.filters.kind === 'indie' ? ' selected' : '') +
-      '>Independent cinemas</option>' +
+      '>Independent</option>' +
       '</select>';
 
     // The chain list narrows with the type, so "Hoyts" cannot be selected
@@ -1516,7 +1580,9 @@
       html += '</select>';
     }
 
+    html += '</div>';
     box.innerHTML = html;
+    syncControls();
   }
 
   function resetFilterScroll() {
@@ -4562,6 +4628,11 @@
   }
 
   function onChip(event) {
+    if (event.target.closest('#filter-toggle')) {
+      S.filtersOpen = !S.filtersOpen;
+      syncControls();
+      return;
+    }
     var chip = event.target.closest('[data-filter]');
     if (!chip) return;
     var key = chip.getAttribute('data-filter');
@@ -4761,6 +4832,11 @@
     var input = document.getElementById('q');
 
     document.getElementById('near-me').addEventListener('click', requestLocation);
+    document.getElementById('near-toggle').addEventListener('click', function () {
+      S.nearOpen = !S.nearOpen;
+      syncControls();
+      focusIfPresent(S.nearOpen ? '#near-q' : '#near-toggle');
+    });
     document.getElementById('near-form').addEventListener('submit', submitNear);
     document.getElementById('nearbar').addEventListener('click', function (event) {
       if (event.target.closest('[data-near-clear]')) clearPlace();

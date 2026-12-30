@@ -113,11 +113,11 @@ def main() -> int:
                   f"nav: named sections show labels, Trending/Stats stay symbols ({nav})")
             chips = page.evaluate(
                 "() => [...document.querySelectorAll('#filters .chip')].map(c => ({"
-                "  text: c.textContent.trim(), label: c.getAttribute('aria-label') || '',"
+                "  text: c.innerText.trim(), label: c.getAttribute('aria-label') || '',"
                 "  title: c.getAttribute('title') || '',"
                 "  icon: !!c.querySelector('svg.ui-icon')}))")
-            check([c["text"] for c in chips] == ["", "IMAX", "Leaves time to get there"],
-                  f"filters: Accessible screenings shows only the wheelchair symbol ({chips})")
+            check([c["text"] for c in chips] == ["", "IMAX", "In time"],
+                  f"filters: mobile chips use the short travel label ({chips})")
             check(chips[0]["label"] == "Accessible screenings"
                   and chips[0]["title"] == ""
                   and all(c["icon"] for c in chips),

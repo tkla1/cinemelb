@@ -370,6 +370,7 @@ def main() -> int:
             filter_page = browser.new_page(viewport={"width": 390, "height": 844})
             filter_page.goto(base + "#/day/" + late_date, wait_until="networkidle")
             filter_page.wait_for_selector(".films .film")
+            filter_page.click("#filter-toggle")
             filter_page.select_option("#after", "1260")
             filter_page.wait_for_selector(".film .film-open")
             filter_page.locator(".film .film-open").first.click()

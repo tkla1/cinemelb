@@ -82,13 +82,20 @@ def main() -> int:
                           f"{label}: view-row controls share one line ({line})")
 
                 if width <= 640:
+                    # The selects and the address field sit behind their
+                    # disclosure buttons on mobile; open both to measure them.
+                    page.click("#filter-toggle")
+                    page.click("#near-toggle")
                     heights = page.evaluate(
                         "() => ['.chip', '.select', '.seg-btn', '.layout-btn', "
-                        "'#near-q', '.near-me', '#sort'].map(sel => "
+                        "'#near-q', '.near-me', '#near-toggle', '#filter-toggle', "
+                        "'#sort'].map(sel => "
                         "Math.max(...[...document.querySelectorAll(sel)]"
                         ".map(el => el.getBoundingClientRect().height)))")
                     check(min(heights) >= 44,
                           f"{label}: primary controls >= 44px ({[round(h) for h in heights]})")
+                    page.click("#near-toggle")
+                    page.click("#filter-toggle")
 
                 day_snapshot = page.locator("main").aria_snapshot()
                 day_title = page.evaluate(

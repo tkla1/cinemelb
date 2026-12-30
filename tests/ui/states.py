@@ -263,6 +263,7 @@ def main() -> int:
             # Cinema-type filter: the independent half is tagged in the bundle,
             # and the chain list narrows with it.
             goto(page, base, f"#/day/{indie_date}", ".films .film")
+            page.click("#filter-toggle")
             page.select_option("#cinema-type", "indie")
             page.wait_for_selector(".films .film")
             page.evaluate(

@@ -85,26 +85,34 @@ try {
 
 <nav class="rail" id="rail" aria-label="Choose a day"></nav>
 
-<div class="filters" id="filters"></div>
+<div class="controls" id="controls">
+  <div class="filters" id="filters"></div>
 
-<div class="nearbar" id="nearbar">
-  <div class="near-row">
-    <button class="near-me" id="near-me" type="button" title="Use my location">
-      <svg class="near-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-        <path d="M10 18.2s6.1-5.3 6.1-9.6a6.1 6.1 0 1 0-12.2 0c0 4.3 6.1 9.6 6.1 9.6Z"
-              fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-        <circle cx="10" cy="8.4" r="2.2" fill="currentColor"/>
-      </svg>
-      <span>Near me</span>
-    </button>
-    <form class="near-form" id="near-form" role="search" autocomplete="off">
-      <input id="near-q" type="text" name="near" spellcheck="false"
-             placeholder="Suburb or address"
-             aria-label="Suburb or address, or use my location"
-             enterkeyhint="search">
-    </form>
+  <div class="nearbar" id="nearbar">
+    <div class="near-row">
+      <button class="near-me" id="near-me" type="button" aria-label="Use my location" aria-pressed="false">
+        <svg class="near-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+             fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="6.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="near-toggle" id="near-toggle" type="button"
+              aria-label="Enter a suburb or address" aria-expanded="false" aria-controls="near-form">
+        <svg class="near-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+             fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.3"/>
+        </svg>
+      </button>
+      <form class="near-form is-closed" id="near-form" role="search" autocomplete="off">
+        <input id="near-q" type="text" name="near" spellcheck="false"
+               placeholder="Suburb or address"
+               aria-label="Suburb or address"
+               enterkeyhint="search">
+      </form>
+    </div>
+    <p class="near-status" id="near-status" role="status" aria-live="polite"></p>
   </div>
-  <p class="near-status" id="near-status" role="status" aria-live="polite"></p>
 </div>
 
 <main class="main" id="main" tabindex="-1">

@@ -305,6 +305,8 @@ a:hover { color: var(--accent); }
 }
 /* The author display rule beats the UA [hidden] default. */
 .filters[hidden], .nearbar[hidden], .rail[hidden] { display: none; }
+.filter-selects { display: contents; }
+.chip-short { display: none; }
 
 .chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
@@ -409,20 +411,30 @@ a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 }
 .near-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
-.near-me {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 32px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: 999px;
+/* Square tool buttons: GPS and address on the location side, and the mobile
+   Filters disclosure. Distinct from the round filter chips. */
+.near-me, .near-toggle, .filter-toggle {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 32px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--panel); color: var(--text-2);
-  font: inherit; font-size: 13px; cursor: pointer;
-  white-space: nowrap;
+  font: inherit; cursor: pointer;
 }
-.near-me:hover { border-color: var(--line-2); color: var(--text); }
-.near-me.is-on {
-  background: var(--accent-dim); border-color: var(--accent); color: var(--accent-2);
+.near-me { background: var(--accent-dim); border-color: var(--accent); color: var(--accent-2); }
+.near-me:hover { background: var(--card); color: var(--text); }
+.near-toggle:hover, .filter-toggle:hover { border-color: var(--line-2); color: var(--text); }
+.near-me.is-on, .near-toggle.is-open, .filter-toggle.is-open {
+  background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
 }
 .near-me[disabled] { opacity: .6; cursor: progress; }
-.near-icon { width: 15px; height: 15px; }
+.near-toggle, .filter-toggle { display: none; }
+.near-icon, .filter-toggle .ui-icon { width: 18px; height: 18px; }
+.filter-count {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-size: 10.5px; font-weight: 680; line-height: 17px; text-align: center;
+}
 
 .near-form { flex: 1 1 240px; max-width: 340px; margin: 0; }
 #near-q {
@@ -1721,33 +1733,67 @@ a.stat-name:hover { color: var(--accent); }
   .page-nav::-webkit-scrollbar { display: none; }
   .page-nav a, .subnav a { min-height: var(--tap); }
   .page-nav a { flex: 0 0 auto; padding: 0 8px; font-size: 12.5px; white-space: nowrap; }
-  /* One scrollable row instead of three wrapped ones: the filter bar sits above
-     every listing, and every wrapped row costs a film card's worth of space. */
-  .filters {
+  /* One toolbar row: GPS, address, chips, then the Filters disclosure. The two
+     bars' children join one flex row through display:contents. */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
     padding: 4px 12px 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
-  .filters::-webkit-scrollbar { display: none; }
-  .filters > * { flex: 0 0 auto; }
+  .controls .filters, .controls .nearbar, .controls .near-row { display: contents; }
+  .controls .filters[hidden], .controls .nearbar[hidden] { display: none; }
   .chip, .select { height: 44px; }
-  .nearbar { padding: 4px 12px 0; }
-  .near-row { flex-wrap: nowrap; gap: 6px; }
-  .near-form { flex: 1 1 0; min-width: 0; max-width: none; }
-  .near-me, #near-q { height: 44px; }
-  .near-me { font-size: 14px; }
+  .controls .near-me, .controls .near-toggle, .controls .filter-toggle {
+    display: inline-flex; width: var(--tap); height: var(--tap); flex: 0 0 auto;
+  }
+  .controls .near-me { order: 1; }
+  .controls .near-toggle { order: 2; }
+  .controls .chip { font-size: 13px; }
+  .controls .chip:not(.chip-icon) { padding: 0 10px; gap: 4px; }
+  .controls .chip.chip-icon { width: var(--tap); padding: 0; }
+  .controls #filters [data-filter="accessible"] { order: 3; }
+  .controls #filters [data-filter="imax"] { order: 4; }
+  .controls #filters [data-filter="later"] { order: 5; }
+  .controls .filter-toggle { order: 6; }
+  .controls #filters .chip-clear { order: 9; }
+  .controls .filters:not(.is-open) .chip-clear { display: none; }
+  .controls .filter-selects { display: none; }
+  .controls .filters.is-open .filter-selects {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px; order: 10; flex: 1 0 100%;
+  }
+  .controls .filter-selects .select { width: 100%; min-width: 0; max-width: none; }
+  .controls .near-form {
+    order: 7; flex: 1 0 100%; max-width: none; min-width: 0; margin: 0;
+  }
+  .controls .near-form.is-closed { display: none; }
+  .controls .near-form:not(.is-closed) { animation: nearReveal .15s ease; }
+  .controls #near-q { height: 44px; }
+  .controls #near-status { order: 8; flex: 1 0 100%; margin: 2px 0 0; }
   .near-clear {
     min-width: var(--tap); min-height: var(--tap);
     margin: 0 0 0 2px; padding: 0 6px;
+  }
+  .chip-long { display: none; }
+  .chip-short { display: inline; }
+  @keyframes nearReveal { from { opacity: 0; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .controls .near-form:not(.is-closed) { animation: none; }
+  }
+  @media (max-width: 380px) {
+    .controls { gap: 4px; padding-left: 10px; padding-right: 10px; }
+    .controls .chip { font-size: 12.5px; }
+    .controls .chip:not(.chip-icon) { padding: 0 7px; }
+  }
+  @media (max-width: 340px) {
+    .controls { gap: 3px; }
+    .controls .chip:not(.chip-icon) { padding: 0 6px; }
+    .controls .chip:not(.chip-icon) .ui-icon { display: none; }
   }
   /* Today, Cinemas, Offbeat and IMAX keep their names; Trending and Stats stay
      44px symbols. The row scrolls inside itself if it outgrows the viewport. */
   .page-nav a.nav-label { padding: 0 6px; gap: 4px; }
   .page-nav a.nav-label .nav-ico { width: 15px; height: 15px; }
   .page-nav a.nav-icon { min-width: var(--tap); padding: 0; gap: 0; }
-  .near-icon { width: 16px; height: 16px; }
   .main { padding: 10px 12px 56px; }
   .soon { margin-bottom: 10px; }
   .soon-head { min-height: var(--tap); padding: 0 12px; }

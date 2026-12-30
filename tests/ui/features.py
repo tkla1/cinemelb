@@ -465,6 +465,7 @@ def main() -> int:
                   f"genre select is labelled and fits ({genre_pick})")
             check(genre_pick["pick"] and genre_pick["n"] < genre_pick["total"],
                   f"fixture: today has a genre that narrows films ({genre_pick})")
+            genre_page.click("#filter-toggle")
             genre_page.select_option("#genre", genre_pick["pick"])
             genre_page.wait_for_function(
                 "() => window.CINEMELB.state.filters.genre !== ''")
