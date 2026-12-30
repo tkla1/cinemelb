@@ -1,24 +1,32 @@
 {
   "aged": [],
   "attention": false,
-  "consecutive_gate_failures": 0,
-  "deploy_ok": true,
+  "consecutive_gate_failures": 1,
+  "deploy_ok": false,
   "dry": false,
-  "emptied": [],
-  "future_screenings": 15012,
-  "last_run_at": "2026-12-29T03:13:00Z",
+  "emptied": [
+    "sun-theatre-yarraville"
+  ],
+  "future_screenings": 13954,
+  "last_run_at": "2026-12-30T01:24:18Z",
   "missing": [],
   "new": [],
-  "ok": true,
-  "ok_empty": [],
+  "ok": false,
+  "ok_empty": [
+    "sun-theatre-yarraville"
+  ],
   "partial": [],
-  "reason": "",
-  "run_screenings": 15012,
+  "reason": "emptied programme",
+  "run_screenings": 13934,
   "schema": 1,
-  "shrunk": [],
-  "stale": [],
-  "store_screenings": 15012,
-  "updated_at": "2026-12-29T03:13:00Z",
+  "shrunk": [
+    "sun-theatre-yarraville"
+  ],
+  "stale": [
+    "fomo-cinemas-east-brunswick"
+  ],
+  "store_screenings": 13963,
+  "updated_at": "2026-12-30T01:24:18Z",
   "venues": {
     "acmi-australia-centre-for-the-moving-image": {
       "dates": {
@@ -242,7 +250,7 @@
       "last_future_date": "2027-06-11",
       "last_ok_at": "2026-12-29T03:01:22Z",
       "last_ok_count": 29,
-      "stale_streak": 0
+      "stale_streak": 1
     },
     "hoyts-broadmeadows": {
       "dates": {
@@ -1555,7 +1563,7 @@
   "venues_active": 58,
   "venues_attempted": 58,
   "venues_missing": 0,
-  "venues_ok": 58,
-  "venues_ok_empty": 0,
-  "venues_stale": 0
+  "venues_ok": 57,
+  "venues_ok_empty": 1,
+  "venues_stale": 1
 }
