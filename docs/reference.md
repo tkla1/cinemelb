@@ -410,9 +410,10 @@ periodic data workflows and a push-triggered deploy-only workflow:
   with the fallback failure. The fallback request goes direct (Flicks is not on
   the egress allowlist). A run that uses Flicks records `covered_through` as
   Melbourne today + 13 days on its `scrape_runs` row; the coverage gate ignores
-  baseline dates after that horizon, while still failing if a date inside it
-  disappears. This keeps a shorter fallback window (FoMo's direct API publishes
-  dates months ahead) from looking like a lost programme.
+  today (its remaining sessions naturally expire through the day) and baseline
+  dates after that horizon, while still failing if a future date inside the
+  horizon disappears. This keeps a shorter fallback window (FoMo's direct API
+  publishes dates months ahead) from looking like a lost programme.
 
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare

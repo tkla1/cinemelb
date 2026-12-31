@@ -46,6 +46,9 @@ for each, and expose a tool that answers:
   a Cloudflare Worker pinned to Oceania returned 200 with the full timetable
   (vs. Imunify360 403 from GitHub's US runners), so normal runs use FoMo's
   direct API again. Flicks remains the fallback when the proxy or feed fails.
+- The gate now also excludes the in-progress Melbourne day from baseline
+  comparisons: an evening run legitimately has fewer of today's sessions than a
+  morning baseline and previously flagged 16 venues as `emptied`.
 
 ### Seating catalogue and in-site seat maps (2026-12-28, D-049/D-050, phases 28–29)
 

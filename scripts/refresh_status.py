@@ -184,13 +184,15 @@ def _baseline_changes(
 ) -> tuple[list[str], bool]:
     """Dates lost since the baseline and whether the programme shrank.
 
-    A fallback feed with a shorter published horizon (Flicks covers 14 days)
+    Today is excluded: its remaining sessions expire through the day, so a
+    later run legitimately has fewer of them than an earlier baseline. A
+    fallback feed with a shorter published horizon (Flicks covers 14 days)
     cannot be held against baseline dates beyond that horizon: those dates
     were not in the source's window, not cancelled by the venue.
     """
     common = [
         d for d in prev_dates
-        if d >= today and int(prev_dates[d]) > 0
+        if d > today and int(prev_dates[d]) > 0
         and (not covered_through or d <= covered_through)
     ]
     lost = [d for d in common if cur_dates.get(d, 0) == 0]

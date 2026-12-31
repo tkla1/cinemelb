@@ -23,10 +23,10 @@ class CiHelperTests(unittest.TestCase):
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed.tzinfo, timezone.utc)
 
-    def test_baseline_changes_respect_fallback_horizon(self):
+    def test_baseline_changes_respect_fallback_horizon_and_today(self):
         from scripts.refresh_status import _baseline_changes
-        prev = {"2027-01-01": 2, "2027-03-01": 1}
-        cur = {"2027-01-01": 2}
+        prev = {"2027-01-01": 2, "2027-01-02": 3, "2027-03-01": 1}
+        cur = {"2027-01-02": 3}
         lost, shrank = _baseline_changes(prev, cur, "2027-01-01", "2027-01-14")
         self.assertEqual(lost, [])
         self.assertFalse(shrank)
@@ -68,6 +68,7 @@ class CiHelperTests(unittest.TestCase):
             previous = root / "previous.json"
             previous.write_text(json.dumps({"venues": {"venue": {"dates": {
                 today.isoformat(): 1,
+                (today + timedelta(days=1)).isoformat(): 1,
                 (today + timedelta(days=60)).isoformat(): 1,
             }}}}))
             out = root / "status.json"
@@ -84,14 +85,16 @@ class CiHelperTests(unittest.TestCase):
         from zoneinfo import ZoneInfo
 
         today = datetime.now(ZoneInfo("Australia/Melbourne")).date()
-        rc, status = self._gate_status(lambda d: {d: 1})
+        rc, status = self._gate_status(
+            lambda d: {d: 1, d + timedelta(days=1): 1}
+        )
         self.assertEqual(rc, 0)
         self.assertTrue(status["ok"])
         self.assertEqual(status["emptied"], [])
 
-        # A date inside the Flicks horizon that genuinely vanished still fails.
+        # A future date inside the Flicks horizon that genuinely vanished still fails.
         rc, status = self._gate_status(
-            lambda d: {d + timedelta(days=1): 1}
+            lambda d: {d + timedelta(days=2): 1}
         )
         self.assertEqual(rc, 2)
         self.assertIn("venue", status["emptied"])
