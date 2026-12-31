@@ -1,24 +1,26 @@
 {
   "aged": [],
   "attention": false,
-  "consecutive_gate_failures": 0,
-  "deploy_ok": true,
+  "consecutive_gate_failures": 1,
+  "deploy_ok": false,
   "dry": false,
-  "emptied": [],
-  "future_screenings": 13567,
-  "last_run_at": "2026-12-31T01:16:26Z",
+  "emptied": [
+    "fomo-cinemas-east-brunswick"
+  ],
+  "future_screenings": 14170,
+  "last_run_at": "2026-12-31T06:53:35Z",
   "missing": [],
   "new": [],
-  "ok": true,
+  "ok": false,
   "ok_empty": [],
   "partial": [],
-  "reason": "",
-  "run_screenings": 13567,
+  "reason": "emptied programme",
+  "run_screenings": 14170,
   "schema": 1,
   "shrunk": [],
   "stale": [],
-  "store_screenings": 13567,
-  "updated_at": "2026-12-31T01:16:26Z",
+  "store_screenings": 14170,
+  "updated_at": "2026-12-31T06:53:35Z",
   "venues": {
     "acmi-australia-centre-for-the-moving-image": {
       "dates": {
