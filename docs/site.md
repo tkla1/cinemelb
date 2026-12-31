@@ -367,16 +367,22 @@ downloaded.
 
 ## Offbeat, freshness and repository activity
 
-**Offbeat (`#/offbeat`)** is a guide to independent cinema, derived from the
-bundle's `independent` tag (D-061). Every independent venue appears exactly once
-as a red-curtain card with its own cinema tone, eyebrow and up to two tags. Each
-card carries its next seven days of sessions from the bundle: up to two
-time/title links per day, a `+N more` link to that venue's day page when a day
-has more, and an explicit empty state when nothing remains in the window. The
-"Old souls on the big screen" list shows up to six upcoming screenings of films
-with a 1901–2005 year or a `Retrospective`/`Classic` tag (the badge reads
-`Retro` when the year is not in the bundle). It links to the cinema and film
-pages and hides the day rail.
+**Offbeat (`#/offbeat`)** is a film-centric guide to independent cinema, derived
+from the bundle's `independent` tag (D-070). A compact rooms panel previews every
+independent venue exactly once with its initials mark, short name, `cine-*` tone
+and a count of upcoming films/sessions in the next seven days (or `Nothing in the
+next 7 days`), linking to the venue page. Below it, a poster-tile grid lists every
+film with an independent screening in the next seven days, ordered by next
+session, each with year badge, next session time and venue (`N cinemas` when
+several). It hides the day rail.
+
+**Retro (`#/retro`)** is the dedicated home for the old-soul picks. A poster-tile
+grid lists every film with the bundle's `retro` flag and upcoming screenings,
+ordered by next session, with year badge, next session time and venue; the flag
+is the catalog override when set, otherwise true for a 1901–2005 year or a
+`Retrospective`/`Classic` genre. Film rows carry the catalog year as a fallback,
+and the bundle is version 9. Retro has its own labelled nav item between Offbeat
+and IMAX and hides the day rail.
 
 **Data freshness** appears in two places. The footer meta names `sessions
 updated <time>` and either `availability updated <time>` or `no availability
@@ -414,8 +420,8 @@ renders those components by calling the app's own render functions through
 Structural questions use DOM/aria checks; screenshots are only for appearance
 questions. Shared UI symbols are inline SVGs from `UI_ICONS`/`uiIcon` in `app.js`
 (`ui-icon`, `aria-hidden`, `currentColor`, no icon font or network request): page
-navigation (Films, Cinemas, Offbeat and IMAX pair their symbol with a visible
-label; Trending and Stats stay symbol-only), filter chips (the icon-only wheelchair
+navigation (Films, Cinemas, Offbeat, Retro and IMAX pair their symbol with a
+visible label; Trending and Stats stay symbol-only), filter chips (the icon-only wheelchair
 button for Accessible screenings), trending ranks and symbol-only tabs, stats
 symbol-only tabs plus cards/sections, freshness and usage labels, and icon-only
 GitHub links. Symbol-only controls stay visual symbols at every width and never

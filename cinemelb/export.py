@@ -180,6 +180,7 @@ def build_bundle(
     imax: list[dict[str, Any]] | None = None,
     availability: dict[str, Any] | None = None,
     usage: dict[str, Any] | None = None,
+    catalog: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Serialise the store into the index-table bundle the SPA consumes.
 
@@ -259,6 +260,7 @@ def build_bundle(
 
     rating_map = ratings or {}
     poster_map = posters or {}
+    catalog_map = catalog or {}
 
     cinema_rows = [
         [
@@ -310,13 +312,28 @@ def build_bundle(
             imdb = None
         if mc == 0:
             mc = None
+        enriched = catalog_map.get(f["key"]) or {}
+        genres = enriched.get("genres") or f.get("genres") or []
+        directors = enriched.get("directors") or f.get("directors") or []
+        year = f.get("year") or enriched.get("year")
+        # Retro is decided once, in the catalog builder: a pre-2006 release or
+        # a programme tag for retrospective/classic seasons. Older catalogs
+        # without the flag fall back to the same rule here.
+        if isinstance(enriched.get("retro"), bool):
+            retro = enriched["retro"]
+        else:
+            raw_genres = f.get("genres") or []
+            retro = any(
+                str(genre).strip().lower() in ("retrospective", "classic")
+                for genre in raw_genres
+            ) or bool(year and 1901 <= year <= 2005)
         film_rows.append([
             f["key"],
             f.get("title") or "",
-            f.get("year"),
+            year,
             f.get("rating") or "",
             f.get("runtime_minutes"),
-            f.get("genres") or [],
+            genres,
             safe_href(poster_url),
             _truncate(f.get("synopsis") or "", synopsis_cap),
             safe_href(f.get("trailer_url")),
@@ -326,6 +343,8 @@ def build_bundle(
             mc,
             safe_href(entry.get("rt_url")) or "",
             safe_href(entry.get("mc_url")) or "",
+            directors,
+            retro,
         ])
 
     film_index = {f["key"]: i for i, f in enumerate(films)}
@@ -405,7 +424,7 @@ def build_bundle(
     ]
 
     bundle: dict[str, Any] = {
-        "version": 7,
+        "version": 9,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "counts": {
             "cinemas": len(cinemas),
@@ -445,7 +464,7 @@ def build_bundle(
 
 def _validate(bundle: dict[str, Any]) -> None:
     """Fail loudly on a dangling index rather than shipping a broken deploy."""
-    if bundle.get("version") != 7:
+    if bundle.get("version") != 9:
         raise SystemExit(f"unexpected bundle version {bundle.get('version')!r}")
     usage = bundle.get("usage")
     if usage is not None:
@@ -507,8 +526,16 @@ def _validate(bundle: dict[str, Any]) -> None:
             )
 
     for i, row in enumerate(bundle["films"]):
-        if len(row) != 15:
-            raise SystemExit(f"film row {i} has {len(row)} fields, expected 15")
+        if len(row) != 17:
+            raise SystemExit(f"film row {i} has {len(row)} fields, expected 17")
+        if not isinstance(row[16], bool):
+            raise SystemExit(f"film row {i} retro flag is not a boolean")
+        for pos, label in ((5, "genres"), (15, "directors")):
+            values = row[pos]
+            if not isinstance(values, list) or not all(
+                isinstance(value, str) for value in values
+            ):
+                raise SystemExit(f"film row {i} {label} is not a string list")
         imdb, rt, mc = row[10], row[11], row[12]
         if imdb is not None and not 0 <= imdb <= 10:
             raise SystemExit(f"film row {i} imdb rating {imdb!r} outside 0..10")

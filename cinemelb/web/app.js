@@ -120,8 +120,15 @@
     routeKey: '',      // last route, for moving focus only on navigation
     renderedOnce: false,
     place: null,       // { name, lat, lon, source } once a location is set
+    alerts: [],        // [{ id, kind: 'director'|'genre'|'keyword', value, notify }]
+    alertSeen: {},     // 'alertId|filmKey' -> true, so a match notifies once
     route: { name: 'day', date: null, film: null, q: null, view: null, window: null, cinema: null }
   };
+
+  var ALERTS_KEY = 'cinemelb-alerts';
+  var ALERT_SEEN_KEY = 'cinemelb-alert-seen';
+  var ALERT_KINDS = [['director', 'Director'], ['genre', 'Genre'], ['keyword', 'Keyword']];
+  var alertSeq = 0;
 
   var D = {};
 
@@ -1070,6 +1077,7 @@
       ['today', '#/', 'Films', 'calendar', true],
       ['cinemas', '#/cinemas', 'Cinemas', 'film', true],
       ['offbeat', '#/offbeat', 'Offbeat', 'curtain', true],
+      ['retro', '#/retro', 'Retro', 'history', true],
       ['imax', '#/imax', 'IMAX', 'screen', true],
       ['trending', '#/trending', 'Trending', 'flame', false],
       ['stats', '#/stats', 'Stats', 'bars', false]
@@ -1094,8 +1102,8 @@
     if (route.name === 'day' || route.name === 'film' || route.name === 'search') return 'today';
     if (route.name === 'cinema') return 'cinemas';
     if (route.name === 'cinemas' || route.name === 'offbeat' ||
-        route.name === 'imax' || route.name === 'trending' ||
-        route.name === 'stats') return route.name;
+        route.name === 'retro' || route.name === 'imax' ||
+        route.name === 'trending' || route.name === 'stats') return route.name;
     return '';
   }
 
@@ -1110,6 +1118,11 @@
       } else {
         links[i].removeAttribute('aria-current');
       }
+    }
+    var alertsBtn = document.getElementById('alerts-btn');
+    if (alertsBtn) {
+      if (route && route.name === 'alerts') alertsBtn.setAttribute('aria-current', 'page');
+      else alertsBtn.removeAttribute('aria-current');
     }
   }
 
@@ -1147,6 +1160,506 @@
     try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
   }
 
+  // ------------------------------------------------------------------ alerts
+  function alertKindLabel(kind) {
+    for (var i = 0; i < ALERT_KINDS.length; i++) {
+      if (ALERT_KINDS[i][0] === kind) return ALERT_KINDS[i][1];
+    }
+    return 'Keyword';
+  }
+
+  function newAlertId() {
+    alertSeq += 1;
+    return 'a' + Date.now().toString(36) + alertSeq.toString(36);
+  }
+
+  function saveAlerts() {
+    try { localStorage.setItem(ALERTS_KEY, JSON.stringify(S.alerts)); } catch (e) { /* private mode */ }
+  }
+
+  function saveAlertSeen() {
+    try { localStorage.setItem(ALERT_SEEN_KEY, JSON.stringify(S.alertSeen)); } catch (e) { /* private mode */ }
+  }
+
+  function alertDirectors() {
+    var out = [], seen = Object.create(null);
+    for (var i = 0; i < S.films.length; i++) {
+      var ds = S.films[i][15] || [];
+      for (var j = 0; j < ds.length; j++) {
+        var name = String(ds[j] || '').trim();
+        var key = name.toLowerCase();
+        if (name && !seen[key]) { seen[key] = name; out.push(name); }
+      }
+    }
+    out.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    return out;
+  }
+
+  function canonicalAlertValue(kind, raw) {
+    var value = String(raw == null ? '' : raw).trim();
+    var lower = value.toLowerCase();
+    if (kind === 'keyword' || !lower) return value;
+    var candidates = kind === 'director' ? alertDirectors() : genresFor();
+    var starts = [];
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i];
+      var cl = c.toLowerCase();
+      if (cl === lower) return c;
+      if (cl.indexOf(lower) === 0) starts.push(c);
+    }
+    return starts.length === 1 ? starts[0] : value;
+  }
+
+  function alertMatches(alert) {
+    var needle = String(alert && alert.value || '').trim().toLowerCase();
+    if (!needle) return [];
+    var out = [];
+    for (var i = 0; i < S.films.length; i++) {
+      var film = S.films[i];
+      var hit = false;
+      if (alert.kind === 'director') {
+        var directors = film[15] || [];
+        for (var d = 0; d < directors.length; d++) {
+          if (String(directors[d] || '').toLowerCase().indexOf(needle) >= 0) { hit = true; break; }
+        }
+      } else if (alert.kind === 'genre') {
+        var genres = film[5] || [];
+        for (var g = 0; g < genres.length; g++) {
+          if (String(genres[g] || '').toLowerCase().indexOf(needle) >= 0) { hit = true; break; }
+        }
+      } else {
+        var parts = [film[1], film[2], film[5], film[7], film[15]];
+        for (var p = 0; p < parts.length; p++) {
+          var part = parts[p];
+          if (part == null) continue;
+          var text = typeof part === 'object' && part.join ? part.join(' ') : String(part);
+          if (text.toLowerCase().indexOf(needle) >= 0) { hit = true; break; }
+        }
+      }
+      if (!hit) continue;
+      var info = upcomingInfo(i);
+      if (info.count) out.push({ filmIdx: i, info: info });
+    }
+    out.sort(function (a, b) {
+      var an = a.info.next, bn = b.info.next;
+      var at = S.rowDate[an] * 1440 + S.rowMinute[an];
+      var bt = S.rowDate[bn] * 1440 + S.rowMinute[bn];
+      if (at !== bt) return at - bt;
+      return String(S.films[a.filmIdx][1]).localeCompare(String(S.films[b.filmIdx][1]));
+    });
+    return out;
+  }
+
+  function alertNextText(info) {
+    var row = info && info.next;
+    if (row == null) return '';
+    var iso = S.bundle.dates[S.rowDate[row]];
+    var day = relative(iso) || longDay(iso);
+    var cinema = S.cinemas[S.rowCinema[row]];
+    return day + ' ' + clock(S.rowMinute[row]) + ' at ' + (cinema ? cinema[0] : '');
+  }
+
+  function alertNotifySupported() {
+    return typeof Notification !== 'undefined';
+  }
+
+  function alertPermission() {
+    if (!alertNotifySupported()) return 'unsupported';
+    try { return Notification.permission || 'default'; } catch (e) { return 'unsupported'; }
+  }
+
+  function markAlertSeenFor(alert) {
+    var matches = alertMatches(alert);
+    for (var i = 0; i < matches.length; i++) {
+      S.alertSeen[alert.id + '|' + S.films[matches[i].filmIdx][0]] = true;
+    }
+  }
+
+  function notifyAlert(alert, fresh) {
+    if (!alertNotifySupported()) return;
+    try {
+      var first = fresh[0];
+      var firstFilm = S.films[first.filmIdx];
+      var body;
+      if (fresh.length === 1) {
+        body = firstFilm[1] + ' is showing - next ' + alertNextText(first.info);
+      } else {
+        var names = [];
+        for (var i = 0; i < fresh.length && i < 3; i++) {
+          names.push(S.films[fresh[i].filmIdx][1]);
+        }
+        body = fresh.length + ' new films: ' + names.join(', ') +
+          (fresh.length > 3 ? ', and more' : '');
+      }
+      var note = new Notification('cinemelb alert - ' + alertKindLabel(alert.kind) +
+        ': ' + alert.value, { body: body, tag: 'cinemelb-alert-' + alert.id });
+      note.onclick = function () {
+        try { window.focus(); } catch (e) { /* focus blocked */ }
+        location.hash = '#/film/' + encodeURIComponent(firstFilm[0]);
+        if (note.close) note.close();
+      };
+    } catch (e) { /* notifications unavailable or blocked */ }
+  }
+
+  function updateAlertBadge() {
+    if (!S.bundle) return;
+    var matched = Object.create(null);
+    var count = 0;
+    var seenChanged = false;
+    var perm = alertPermission();
+    for (var a = 0; a < S.alerts.length; a++) {
+      var alert = S.alerts[a];
+      var prefix = alert.id + '|';
+      var present = Object.create(null);
+      var matches = alertMatches(alert);
+      var fresh = [];
+      for (var m = 0; m < matches.length; m++) {
+        var key = S.films[matches[m].filmIdx][0];
+        var seenKey = prefix + key;
+        present[seenKey] = true;
+        if (!matched[key]) { matched[key] = true; count += 1; }
+        if (!S.alertSeen[seenKey]) fresh.push(matches[m]);
+      }
+      if (fresh.length && alert.notify && perm === 'granted') notifyAlert(alert, fresh);
+      for (var sk in present) {
+        if (!S.alertSeen[sk]) { S.alertSeen[sk] = true; seenChanged = true; }
+      }
+      for (var old in S.alertSeen) {
+        if (old.indexOf(prefix) === 0 && !present[old]) {
+          delete S.alertSeen[old];
+          seenChanged = true;
+        }
+      }
+    }
+    if (seenChanged) saveAlertSeen();
+    var badge = document.getElementById('alert-badge');
+    if (badge) {
+      if (count > 0) {
+        badge.hidden = false;
+        badge.textContent = count > 99 ? '99+' : String(count);
+      } else {
+        badge.hidden = true;
+        badge.textContent = '';
+      }
+    }
+    var btn = document.getElementById('alerts-btn');
+    if (btn) {
+      var label = 'Alerts';
+      if (S.alerts.length) {
+        label += ', ' + S.alerts.length + ' alert' + (S.alerts.length === 1 ? '' : 's') +
+          (count ? ', ' + count + ' match' + (count === 1 ? '' : 'es') : ', no matches');
+      } else {
+        label += ', none set';
+      }
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', 'Alerts');
+    }
+  }
+
+  function renderAlertPerm() {
+    var perm = alertPermission();
+    var on = perm === 'granted';
+    var note, action = '';
+    if (on) {
+      note = 'Browser notifications are on for alerts marked Notify on.';
+    } else if (perm === 'denied') {
+      note = 'Notifications are blocked in your browser settings for this site. Alerts still appear on the bell badge.';
+    } else if (perm === 'default') {
+      note = 'Alerts always appear on the bell badge. Enable browser notifications to get a notification while cinemelb is open.';
+      action = '<button class="btn" id="alert-enable" type="button">Enable browser notifications</button>';
+    } else {
+      note = 'This browser does not support notifications. Alerts still appear on the bell badge.';
+    }
+    return '<section class="alert-perm' + (on ? ' is-on' : '') +
+      '" id="alert-perm" tabindex="-1" aria-label="Browser notifications">' +
+      '<div class="alert-perm-text"><strong class="alert-perm-title">Browser notifications</strong>' +
+      '<span class="alert-perm-note">' + esc(note) + '</span></div>' + action + '</section>';
+  }
+
+  function alertOptionsHtml() {
+    var html = '';
+    var directors = alertDirectors();
+    var genres = genresFor();
+    for (var d = 0; d < directors.length; d++) {
+      html += '<option value="' + esc(directors[d]) + '"></option>';
+    }
+    for (var g = 0; g < genres.length; g++) {
+      html += '<option value="' + esc(genres[g]) + '"></option>';
+    }
+    return html;
+  }
+
+  function alertMatchItem(match) {
+    var film = S.films[match.filmIdx];
+    var meta = [];
+    if (film[2]) meta.push(String(film[2]));
+    meta.push('next ' + alertNextText(match.info));
+    return '<li><a class="alert-match" href="#/film/' + encodeURIComponent(film[0]) + '">' +
+      '<span class="alert-match-title">' + esc(film[1]) + '</span>' +
+      '<span class="alert-match-meta">' + esc(meta.join(' \u00b7 ')) + '</span></a></li>';
+  }
+
+  function renderAlerts(main) {
+    document.title = 'Alerts \u2014 cinemelb';
+    var alerts = S.alerts;
+    var matchesByAlert = [];
+    var matched = Object.create(null);
+    var totalMatched = 0;
+    for (var a = 0; a < alerts.length; a++) {
+      var matches = alertMatches(alerts[a]);
+      matchesByAlert.push(matches);
+      for (var m = 0; m < matches.length; m++) {
+        var key = S.films[matches[m].filmIdx][0];
+        if (!matched[key]) { matched[key] = true; totalMatched += 1; }
+      }
+    }
+    var countText = alerts.length
+      ? alerts.length + ' alert' + (alerts.length === 1 ? '' : 's') +
+        (totalMatched ? ' \u00b7 ' + totalMatched + ' matching film' +
+          (totalMatched === 1 ? '' : 's') : ' \u00b7 no matches')
+      : 'No alerts';
+
+    var html = '<div class="day-head page-head"><h1 id="alerts-title" tabindex="-1">Alerts</h1>' +
+      '<span class="count">' + esc(countText) + '</span></div>' +
+      '<p class="lede">Follow a director, genre, or keyword. Matches are films with ' +
+      'upcoming sessions in this showtimes build; new matches light up the bell and, ' +
+      'if allowed, send a browser notification while cinemelb is open.</p>' +
+      renderAlertPerm() +
+      '<form class="alert-form" id="alert-form" novalidate>' +
+      '<div class="alert-fields">' +
+      '<div class="alert-field"><label class="alert-label" for="alert-kind">Follow</label>' +
+      '<select id="alert-kind" class="select">' +
+      '<option value="director">Director</option>' +
+      '<option value="genre">Genre</option>' +
+      '<option value="keyword">Keyword</option></select></div>' +
+      '<div class="alert-field alert-field-grow"><label class="alert-label" for="alert-value">' +
+      'Name or word</label><input id="alert-value" class="alert-input" type="text" ' +
+      'list="alert-options" placeholder="e.g. David Lynch" autocomplete="off" ' +
+      'spellcheck="false" enterkeyhint="done"><datalist id="alert-options">' +
+      alertOptionsHtml() + '</datalist></div>' +
+      '<button class="btn alert-add" type="submit">Add alert</button>' +
+      '</div>' +
+      '<p class="alert-error" id="alert-error" role="alert" hidden></p>' +
+      '</form>' +
+      '<div class="alert-samples" role="group" aria-label="Quick alerts">' +
+      '<span class="alert-samples-label">Quick add</span>' +
+      '<button type="button" class="chip" data-alert-quick-kind="director" ' +
+      'data-alert-quick-value="David Lynch">David Lynch</button>' +
+      '<button type="button" class="chip" data-alert-quick-kind="genre" ' +
+      'data-alert-quick-value="Horror">Horror</button>' +
+      '<button type="button" class="chip" data-alert-quick-kind="genre" ' +
+      'data-alert-quick-value="Animation">Animation</button>' +
+      '</div>' +
+      '<p class="sr-only" id="alert-status" role="status" aria-live="polite"></p>';
+
+    if (!alerts.length) {
+      html += '<div class="empty alert-empty"><h2>No alerts yet</h2>' +
+        '<p>Add a director, genre, or keyword above to track matching films.</p></div>';
+    } else {
+      html += '<ul class="alert-list">';
+      for (var i = 0; i < alerts.length; i++) {
+        var alert = alerts[i];
+        var list = matchesByAlert[i];
+        var summary = list.length
+          ? list.length + ' film' + (list.length === 1 ? '' : 's') +
+            ' with upcoming sessions'
+          : 'No matching films with upcoming sessions';
+        var items = '';
+        for (var j = 0; j < list.length && j < 8; j++) {
+          items += alertMatchItem(list[j]);
+        }
+        if (list.length > 8) {
+          items += '<li class="alert-more">and ' + (list.length - 8) + ' more film' +
+            (list.length - 8 === 1 ? '' : 's') + '</li>';
+        }
+        html += '<li><article class="alert-card" data-alert-card="' + esc(alert.id) + '">' +
+          '<div class="alert-card-head"><div class="alert-card-title">' +
+          '<span class="alert-kind">' + esc(alertKindLabel(alert.kind)) + '</span>' +
+          '<h2>' + esc(alert.value) + '</h2></div>' +
+          '<div class="alert-actions">' +
+          '<button type="button" class="chip' + (alert.notify ? ' is-on' : '') +
+          '" data-alert-toggle="' + esc(alert.id) + '" aria-pressed="' +
+          (alert.notify ? 'true' : 'false') + '">Notify ' +
+          (alert.notify ? 'on' : 'off') + '</button>' +
+          '<button type="button" class="chip chip-clear" data-alert-remove="' +
+          esc(alert.id) + '">Remove</button></div></div>' +
+          '<p class="alert-summary">' + esc(summary) + '</p>' +
+          (list.length ? '<ul class="alert-matches">' + items + '</ul>' : '') +
+          '</article></li>';
+      }
+      html += '</ul>';
+    }
+    main.innerHTML = html;
+  }
+
+  function showAlertError(message) {
+    var el = document.getElementById('alert-error');
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.hidden = false;
+    } else {
+      el.textContent = '';
+      el.hidden = true;
+    }
+  }
+
+  function announceAlert(message) {
+    var el = document.getElementById('alert-status');
+    if (el) el.textContent = message;
+  }
+
+  function addAlert(kind, raw) {
+    if (kind !== 'director' && kind !== 'genre' && kind !== 'keyword') kind = 'director';
+    var value = String(raw == null ? '' : raw).trim();
+    if (!value) return { ok: false, error: 'Enter a director, genre, or word to follow.' };
+    value = canonicalAlertValue(kind, value);
+    var lower = value.toLowerCase();
+    for (var i = 0; i < S.alerts.length; i++) {
+      if (S.alerts[i].kind === kind && S.alerts[i].value.toLowerCase() === lower) {
+        return { ok: false, error: 'You already follow "' + value + '" with a ' +
+          alertKindLabel(kind).toLowerCase() + ' alert.' };
+      }
+    }
+    var alert = { id: newAlertId(), kind: kind, value: value, notify: true };
+    S.alerts.push(alert);
+    // Current matches become the baseline; only later new matches notify.
+    markAlertSeenFor(alert);
+    saveAlerts();
+    saveAlertSeen();
+    return { ok: true, alert: alert };
+  }
+
+  function onAlertSubmit(event) {
+    var form = event.target && event.target.closest ? event.target.closest('#alert-form') : null;
+    if (!form) return;
+    event.preventDefault();
+    var kindEl = document.getElementById('alert-kind');
+    var valueEl = document.getElementById('alert-value');
+    var res = addAlert(kindEl ? kindEl.value : 'director', valueEl ? valueEl.value : '');
+    if (!res.ok) {
+      showAlertError(res.error);
+      if (valueEl) valueEl.focus();
+      return;
+    }
+    render();
+    focusIfPresent('#alert-value');
+    announceAlert('Alert added for ' + res.alert.value + '.');
+  }
+
+  function focusAlertControl(attr, id) {
+    var main = document.getElementById('main');
+    if (!main) return;
+    var els = main.querySelectorAll('[' + attr + ']');
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].getAttribute(attr) === id) {
+        try { els[i].focus({ preventScroll: true }); } catch (e) { els[i].focus(); }
+        return;
+      }
+    }
+  }
+
+  function removeAlert(id) {
+    var idx = -1;
+    for (var i = 0; i < S.alerts.length; i++) {
+      if (S.alerts[i].id === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var value = S.alerts[idx].value;
+    S.alerts.splice(idx, 1);
+    var prefix = id + '|';
+    for (var key in S.alertSeen) {
+      if (key.indexOf(prefix) === 0) delete S.alertSeen[key];
+    }
+    saveAlerts();
+    saveAlertSeen();
+    render();
+    focusIfPresent(S.alerts.length ? '#alert-value' : '#alerts-title');
+    announceAlert('Alert removed for ' + value + '.');
+  }
+
+  function toggleAlert(id) {
+    var alert = null;
+    for (var i = 0; i < S.alerts.length; i++) {
+      if (S.alerts[i].id === id) { alert = S.alerts[i]; break; }
+    }
+    if (!alert) return;
+    alert.notify = !alert.notify;
+    saveAlerts();
+    render();
+    focusAlertControl('data-alert-toggle', id);
+    announceAlert('Notifications for ' + alert.value + ' turned ' +
+      (alert.notify ? 'on' : 'off') + '.');
+  }
+
+  function requestAlertPermission() {
+    if (!alertNotifySupported()) return;
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      render();
+      focusIfPresent('#alert-perm');
+      announceAlert(alertPermission() === 'granted'
+        ? 'Browser notifications enabled.' : 'Browser notifications were not enabled.');
+    }
+    try {
+      var ret = Notification.requestPermission(function () { finish(); });
+      if (ret && typeof ret.then === 'function') {
+        ret.then(function () { finish(); }, function () { finish(); });
+      }
+    } catch (e) { finish(); }
+  }
+
+  function onAlertsClick(event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    if (target.closest('#alert-enable')) { requestAlertPermission(); return; }
+    var quick = target.closest('[data-alert-quick-kind]');
+    if (quick) {
+      var res = addAlert(quick.getAttribute('data-alert-quick-kind'),
+        quick.getAttribute('data-alert-quick-value'));
+      if (!res.ok) {
+        showAlertError(res.error);
+        focusIfPresent('#alert-value');
+        return;
+      }
+      render();
+      focusIfPresent('#alert-value');
+      announceAlert('Alert added for ' + res.alert.value + '.');
+      return;
+    }
+    var rm = target.closest('[data-alert-remove]');
+    if (rm) { removeAlert(rm.getAttribute('data-alert-remove')); return; }
+    var tog = target.closest('[data-alert-toggle]');
+    if (tog) { toggleAlert(tog.getAttribute('data-alert-toggle')); return; }
+  }
+
+  function loadAlerts() {
+    S.alerts = [];
+    S.alertSeen = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(ALERTS_KEY) || '[]');
+      if (Array.isArray(raw)) {
+        for (var i = 0; i < raw.length; i++) {
+          var a = raw[i];
+          if (!a || typeof a !== 'object') continue;
+          var kind = a.kind === 'genre' || a.kind === 'keyword' || a.kind === 'director'
+            ? a.kind : 'director';
+          var value = String(a.value == null ? '' : a.value).trim();
+          if (!value) continue;
+          var id = a.id ? String(a.id) : newAlertId();
+          S.alerts.push({ id: id, kind: kind, value: value, notify: a.notify !== false });
+        }
+      }
+      var seen = JSON.parse(localStorage.getItem(ALERT_SEEN_KEY) || '{}');
+      if (seen && typeof seen === 'object' && !Array.isArray(seen)) S.alertSeen = seen;
+    } catch (e) {
+      S.alerts = [];
+      S.alertSeen = {};
+    }
+  }
+
   function render() {
     var main = document.getElementById('main');
     if (!S.bundle) return;
@@ -1172,8 +1685,8 @@
     // the location bar would imply they narrow the results.
     var onSearch = route.name === 'search';
     var flat = onSearch || route.name === 'cinemas' || route.name === 'cinema' ||
-      route.name === 'offbeat' || route.name === 'imax' ||
-      route.name === 'trending' || route.name === 'stats';
+      route.name === 'offbeat' || route.name === 'retro' || route.name === 'imax' ||
+      route.name === 'alerts' || route.name === 'trending' || route.name === 'stats';
     var filters = document.getElementById('filters');
     if (filters) filters.hidden = flat;
     var nearbar = document.getElementById('nearbar');
@@ -1183,16 +1696,20 @@
     S.activeRouteKey = routeKey;
     var rail = document.getElementById('rail');
     if (rail) rail.hidden = route.name === 'film' || route.name === 'trending' ||
-      route.name === 'stats' || route.name === 'offbeat';
+      route.name === 'stats' || route.name === 'offbeat' || route.name === 'retro' ||
+      route.name === 'alerts';
     if (route.name === 'film') renderFilm(main, route.film, route.time, route.history);
     else if (route.name === 'search') renderSearch(main, route.q, route.history);
     else if (route.name === 'trending') renderTrending(main, route.view);
     else if (route.name === 'offbeat') renderOffbeat(main);
+    else if (route.name === 'retro') renderRetro(main);
     else if (route.name === 'stats') renderStats(main, route.window);
     else if (route.name === 'cinemas') renderCinemas(main);
     else if (route.name === 'cinema') renderCinema(main, route.cinema, route.date);
     else if (route.name === 'imax') renderImax(main);
+    else if (route.name === 'alerts') renderAlerts(main);
     else renderDay(main, route.date, route.cinema);
+    updateAlertBadge();
 
     S.routeKey = routeKey;
     // A new route starts at the top; Back/Forward returns to the list position
@@ -1360,6 +1877,9 @@
     if (h.indexOf('/offbeat') === 0) {
       return { name: 'offbeat', film: null, date: null, q: null };
     }
+    if (h.indexOf('/retro') === 0) {
+      return { name: 'retro', film: null, date: null, q: null };
+    }
     if (h.indexOf('/cinemas') === 0) {
       return { name: 'cinemas', film: null, date: null, q: null };
     }
@@ -1376,6 +1896,9 @@
     }
     if (h.indexOf('/imax') === 0) {
       return { name: 'imax', film: null, date: null, q: null };
+    }
+    if (h === '/alerts' || h.indexOf('/alerts?') === 0 || h.indexOf('/alerts/') === 0) {
+      return { name: 'alerts', film: null, date: null, q: null };
     }
     return { name: 'day', date: null, film: null, q: null };
   }
@@ -2313,45 +2836,53 @@
   }
 
   /* --------------------------------------------------------------- offbeat */
-  /* Independent rooms are the venues the export tags "independent". Each
-     card carries its own cinema tone and a seven-day programme built from the
-     bundle, so quiet or renamed venues still render honestly. */
+  /* Independent rooms are the venues the export tags "independent". The
+     page is film-first: a small tone-marked strip previews every room, then
+     one poster card per film showing the next session. Each room carries its
+     own cinema tone, and rooms missing from the table still render honestly. */
   var OFFBEAT_ROOMS = [
-    { name: 'Astor Theatre St Kilda', tone: 'astor',
+    { name: 'Astor Theatre St Kilda', short: 'Astor', tone: 'astor',
       eyebrow: 'St Kilda \u00b7 35mm & 70mm' },
-    { name: 'Sun Theatre Yarraville', tone: 'sun',
+    { name: 'Sun Theatre Yarraville', short: 'Sun', tone: 'sun',
       eyebrow: 'Yarraville \u00b7 heritage picture palace' },
-    { name: 'Classic Elsternwick', tone: 'classic',
+    { name: 'Classic Elsternwick', short: 'Classic', tone: 'classic',
       eyebrow: 'Elsternwick \u00b7 repertory & new cinema' },
-    { name: 'Lido Cinemas Hawthorn', tone: 'lido',
+    { name: 'Lido Cinemas Hawthorn', short: 'Lido', tone: 'lido',
       eyebrow: 'Hawthorn \u00b7 rooftop & late sessions' },
-    { name: 'Cinema Nova Melbourne', tone: 'nova',
+    { name: 'Cinema Nova Melbourne', short: 'Nova', tone: 'nova',
       eyebrow: 'Carlton \u00b7 arthouse engine room' },
-    { name: 'Thornbury Picture House', tone: 'thornbury',
+    { name: 'Thornbury Picture House', short: 'Thornbury', tone: 'thornbury',
       eyebrow: 'Thornbury \u00b7 single screen' },
-    { name: 'Brunswick Picture House', tone: 'brunswick',
+    { name: 'Brunswick Picture House', short: 'Brunswick', tone: 'brunswick',
       eyebrow: 'Brunswick \u00b7 single screen' },
-    { name: 'Cameo Cinemas', tone: 'cameo',
+    { name: 'Cameo Cinemas', short: 'Cameo', tone: 'cameo',
       eyebrow: 'Belgrave \u00b7 outdoor & arthouse' },
-    { name: 'ACMI (Australia Centre for the Moving Image)', tone: 'acmi',
+    { name: 'ACMI (Australia Centre for the Moving Image)', short: 'ACMI', tone: 'acmi',
       eyebrow: 'Melbourne \u00b7 moving image & festivals' },
-    { name: 'Chinatown Cinema Melbourne', tone: 'chinatown',
+    { name: 'Chinatown Cinema Melbourne', short: 'Chinatown', tone: 'chinatown',
       eyebrow: 'Melbourne \u00b7 Chinese-language cinema' },
-    { name: 'Eclipse Cinema', tone: 'eclipse',
+    { name: 'Eclipse Cinema', short: 'Eclipse', tone: 'eclipse',
       eyebrow: 'Collingwood \u00b7 single screen' },
-    { name: 'FoMo Cinemas East Brunswick', tone: 'fomo',
+    { name: 'FoMo Cinemas East Brunswick', short: 'FoMo', tone: 'fomo',
       eyebrow: 'Brunswick East \u00b7 boutique single screen' },
-    { name: 'Metro Boronia', tone: 'metro',
+    { name: 'Metro Boronia', short: 'Metro', tone: 'metro',
       eyebrow: 'Boronia \u00b7 local independent' },
-    { name: 'Moonlight Cinema Melbourne', tone: 'moonlight',
+    { name: 'Moonlight Cinema Melbourne', short: 'Moonlight', tone: 'moonlight',
       eyebrow: 'South Yarra \u00b7 outdoor cinema' },
-    { name: 'Pentridge Cinema', tone: 'pentridge',
+    { name: 'Pentridge Cinema', short: 'Pentridge', tone: 'pentridge',
       eyebrow: 'Coburg \u00b7 boutique arthouse' },
-    { name: 'United Craigieburn', tone: 'united',
+    { name: 'United Craigieburn', short: 'Craigieburn', tone: 'united',
       eyebrow: 'Craigieburn \u00b7 local independent' },
-    { name: 'Waverley Cinemas', tone: 'waverley',
+    { name: 'Waverley Cinemas', short: 'Waverley', tone: 'waverley',
       eyebrow: 'Mount Waverley \u00b7 local independent' }
   ];
+
+  function venueProfile(name) {
+    for (var i = 0; i < OFFBEAT_ROOMS.length; i++) {
+      if (OFFBEAT_ROOMS[i].name === name) return OFFBEAT_ROOMS[i];
+    }
+    return null;
+  }
 
   function initialsFor(name) {
     var words = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/);
@@ -2364,104 +2895,94 @@
     return out || 'O';
   }
 
-  function venueTagList(tags, limit) {
-    var out = '', shown = 0;
-    for (var i = 0; i < tags.length && shown < limit; i++) {
-      if (tags[i] === 'independent') continue;
-      out += '<span class="offbeat-tag">' + esc(String(tags[i]).replace(/-/g, ' ')) + '</span>';
-      shown++;
-    }
-    return out;
+  function shortVenueName(name) {
+    var prof = venueProfile(name);
+    if (prof && prof.short) return prof.short;
+    return String(name || '').replace(/\s*\([^)]*\)/g, '');
   }
 
-  function oldFilmPicks(limit) {
-    var seen = Object.create(null), picks = [];
-    for (var i = 0; i < S.rowFilm.length; i++) {
+  /* Retro is decided at export time (bundle flag); the year and programme-tag
+     rule mirrors the catalog builder for bundles without the flag. */
+  function isRetroFilm(film) {
+    if (!film) return false;
+    if (typeof film[16] === 'boolean') return film[16];
+    var year = parseInt(film[2], 10);
+    var genres = film[5] || [];
+    return (year > 1900 && year <= 2005) ||
+      genres.indexOf('Retrospective') >= 0 || genres.indexOf('Classic') >= 0;
+  }
+
+  /* Upcoming rows grouped by film, earliest first, with per-cinema counts.
+     `accept(row, cinemaIndex, film, cinema)` selects which bookings belong
+     to the view. */
+  function groupUpcoming(accept) {
+    var byKey = {}, list = [], i;
+    for (i = 0; i < S.rowFilm.length; i++) {
       if (S.rowDate[i] < S.today || isPast(i)) continue;
       var ci = S.rowCinema[i], c = S.cinemas[ci];
-      if (!c || (c[5] || []).indexOf('independent') < 0) continue;
-      var fi = S.rowFilm[i], f = S.films[fi];
-      if (!f) continue;
-      var year = parseInt(f[2], 10);
-      var oldByYear = year > 1900 && year <= 2005;
-      var genres = f[5] || [];
-      var oldByTag = genres.indexOf('Retrospective') >= 0 || genres.indexOf('Classic') >= 0;
-      if (!oldByYear && !oldByTag) continue;
-      var key = f[0];
-      if (!seen[key]) {
-        seen[key] = 1;
-        picks.push({ film: f, year: oldByYear ? year : 0, row: i, cinema: c });
+      var f = S.films[S.rowFilm[i]];
+      if (!c || !f || !accept(i, ci, f, c)) continue;
+      var entry = byKey[f[0]];
+      if (!entry) {
+        entry = byKey[f[0]] = { film: f, rows: [], cinemas: {} };
+        list.push(entry);
       }
+      entry.rows.push(i);
+      entry.cinemas[ci] = (entry.cinemas[ci] || 0) + 1;
     }
-    picks.sort(function (a, b) {
-      return S.rowDate[a.row] - S.rowDate[b.row] ||
-        S.rowMinute[a.row] - S.rowMinute[b.row];
+    for (i = 0; i < list.length; i++) {
+      list[i].rows.sort(function (a, b) {
+        return S.rowDate[a] - S.rowDate[b] ||
+          S.rowMinute[a] - S.rowMinute[b] ||
+          S.rowCinema[a] - S.rowCinema[b];
+      });
+    }
+    list.sort(function (a, b) {
+      var ra = a.rows[0], rb = b.rows[0];
+      return S.rowDate[ra] - S.rowDate[rb] ||
+        S.rowMinute[ra] - S.rowMinute[rb] ||
+        a.film[1].localeCompare(b.film[1]) ||
+        a.film[0].localeCompare(b.film[0]);
     });
-    return picks.slice(0, limit);
+    return list;
+  }
+
+  /* One film card for the Offbeat and Retro grids: poster, title, scores and
+     the next session (day, time and cinema). */
+  function filmCardTile(entry, extraClass) {
+    var film = entry.film, next = entry.rows[0];
+    var cinema = S.cinemas[S.rowCinema[next]];
+    var nCin = 0;
+    for (var k in entry.cinemas) {
+      if (Object.prototype.hasOwnProperty.call(entry.cinemas, k)) nCin++;
+    }
+    var iso = S.bundle.dates[S.rowDate[next]];
+    var day = relative(iso) || shortDay(iso);
+    var time = clock(S.rowMinute[next]);
+    var year = parseInt(film[2], 10);
+    var where = nCin > 1 ? nCin + ' cinemas' : shortVenueName(cinema[0]);
+    var bits = scoreBits(film);
+    var meta = (year > 1800 ? esc(String(year)) + ' \u00b7 ' : '') +
+      esc(where) + ' \u00b7 ' + esc(day) + ', ' + esc(time);
+    return '<a class="tile ' + extraClass + '" href="#/film/' + encodeURIComponent(film[0]) + '"' +
+      ' aria-label="' + esc(film[1] + ' \u2014 next ' + day + ' at ' + time + ' at ' + cinema[0]) + '">' +
+      posterTile(film, 'tile-poster') +
+      '<span class="tile-body">' +
+        '<span class="tile-title">' + esc(film[1]) + '</span>' +
+        (bits.length
+          ? '<span class="tile-scores">' + bits.join(' <span class="msep">\u00b7</span> ') + '</span>'
+          : '') +
+        '<span class="tile-meta">' + meta + '</span>' +
+      '</span></a>';
   }
 
   function renderOffbeat(main) {
-    var i, j, ci, c, tags, rows;
-    var week = {}, weekEnd = Math.min(S.today + 7, S.bundle.dates.length);
+    var i, j, ci, c, tags, weekEnd = Math.min(S.today + 7, S.bundle.dates.length);
+    var weekRows = {};
     for (i = 0; i < S.rowFilm.length; i++) {
       if (S.rowDate[i] < S.today || S.rowDate[i] >= weekEnd || isPast(i)) continue;
       ci = S.rowCinema[i];
-      var list = week[ci] || (week[ci] = []);
-      list.push(i);
-    }
-    for (ci in week) {
-      if (!Object.prototype.hasOwnProperty.call(week, ci)) continue;
-      week[ci].sort(function (a, b) {
-        return S.rowDate[a] - S.rowDate[b] ||
-          S.rowMinute[a] - S.rowMinute[b] ||
-          S.rowFilm[a] - S.rowFilm[b];
-      });
-    }
-
-    function programmeHtml(idx) {
-      var rowList = week[idx] || [];
-      if (!rowList.length) {
-        return '<div class="offbeat-week">' +
-          '<p class="offbeat-week-title">Programme \u00b7 next 7 days</p>' +
-          '<p class="offbeat-empty">No sessions listed for the next seven days.</p>' +
-        '</div>';
-      }
-      var out = '<div class="offbeat-week">' +
-        '<p class="offbeat-week-title">Programme \u00b7 next 7 days</p>' +
-        '<ol class="offbeat-days">';
-      var k = 0;
-      while (k < rowList.length) {
-        var dayIdx = S.rowDate[rowList[k]];
-        var dayRows = [];
-        while (k < rowList.length && S.rowDate[rowList[k]] === dayIdx) {
-          dayRows.push(rowList[k]);
-          k++;
-        }
-        var iso = S.bundle.dates[dayIdx];
-        var parts = dayParts(iso);
-        var label = relative(iso) || (parts.dow + ' ' + parts.day);
-        var dayHref = '#/cinema/' + encodeURIComponent(S.cinemas[idx][0]) + '/' + iso;
-        var shown = Math.min(dayRows.length, 2);
-        out += '<li class="offbeat-day" data-date="' + esc(iso) + '">' +
-          '<span class="offbeat-day-label" title="' + esc(longDay(iso)) + '">' +
-            esc(label) + '</span>' +
-          '<span class="offbeat-day-items">';
-        for (j = 0; j < shown; j++) {
-          var row = dayRows[j], film = S.films[S.rowFilm[row]];
-          if (!film) continue;
-          out += '<a class="offbeat-session" href="#/film/' + encodeURIComponent(film[0]) + '">' +
-            '<span class="offbeat-time">' + esc(clock(S.rowMinute[row])) + '</span>' +
-            '<span class="offbeat-film">' + esc(film[1]) + '</span>' +
-          '</a>';
-        }
-        if (dayRows.length > shown) {
-          out += '<a class="offbeat-more" href="' + esc(safeHref(dayHref)) + '">+' +
-            (dayRows.length - shown) + ' more</a>';
-        }
-        out += '</span></li>';
-      }
-      out += '</ol></div>';
-      return out;
+      (weekRows[ci] || (weekRows[ci] = [])).push(i);
     }
 
     var venues = [], profilesByName = {}, used = {};
@@ -2489,67 +3010,97 @@
     });
     venues = venues.concat(leftovers);
 
+    var films = groupUpcoming(function (row, ri, f, cinema) {
+      return S.rowDate[row] < weekEnd && (cinema[5] || []).indexOf('independent') >= 0;
+    });
+
     var html = '<div class="offbeat-page">' +
       '<section class="offbeat-hero">' +
         '<p class="offbeat-kicker">Independent \u00b7 repertory \u00b7 cult</p>' +
         '<h1>Offbeat</h1>' +
-        '<p class="offbeat-hero-lede">Melbourne\u2019s independent cinemas, with what\u2019s on ' +
-        'over the next seven days.</p>' +
+        '<p class="offbeat-hero-lede">Melbourne\u2019s independent cinemas, film first: every ' +
+        'film on over the next seven days, and the rooms showing it.</p>' +
       '</section>' +
       '<div class="offbeat-zig" aria-hidden="true"></div>';
 
     if (venues.length) {
-      html += '<section class="offbeat-section" aria-labelledby="offbeat-rooms-title">' +
-        '<div class="offbeat-sec-head"><h2 id="offbeat-rooms-title">Independent cinemas</h2>' +
-        '<p>What\u2019s on over the next seven days.</p></div>' +
-        '<div class="offbeat-grid">';
+      html += '<section class="offbeat-rooms" aria-labelledby="offbeat-rooms-title">' +
+        '<div class="offbeat-rooms-head"><h2 id="offbeat-rooms-title">Independent cinemas</h2>' +
+        '<span>' + venues.length + ' rooms \u00b7 next 7 days</span></div>' +
+        '<div class="offbeat-room-grid">';
       for (i = 0; i < venues.length; i++) {
         var item = venues[i], prof = item.profile, venue = item.cinema;
+        var rowList = weekRows[item.ci] || [];
+        var seenF = {}, filmCount = 0;
+        for (j = 0; j < rowList.length; j++) {
+          var fk = S.rowFilm[rowList[j]];
+          if (!seenF[fk]) { seenF[fk] = 1; filmCount++; }
+        }
+        var meta = rowList.length
+          ? filmCount + ' film' + (filmCount === 1 ? '' : 's') + ' \u00b7 ' +
+            rowList.length + ' session' + (rowList.length === 1 ? '' : 's')
+          : 'Nothing in the next 7 days';
         var href = '#/cinema/' + encodeURIComponent(venue[0]);
-        html += '<article class="offbeat-card cine-' + esc(prof.tone) + '">' +
-          '<div class="offbeat-card-top">' +
-            '<span class="offbeat-mono" aria-hidden="true">' + esc(initialsFor(venue[0])) + '</span>' +
-            '<p class="offbeat-eyebrow">' + esc(prof.eyebrow || venue[2] || 'Melbourne') + '</p>' +
-          '</div>' +
-          '<h3 class="offbeat-name"><a href="' + esc(safeHref(href)) + '">' + esc(venue[0]) + '</a></h3>' +
-          programmeHtml(item.ci) +
-          '<div class="offbeat-card-foot">' +
-            '<div class="offbeat-tags">' + venueTagList(venue[5] || [], 2) + '</div>' +
-            '<a class="offbeat-go" href="' + esc(safeHref(href)) +
-              '" aria-label="' + esc('See sessions at ' + venue[0]) + '">Programme \u2192</a>' +
-          '</div>' +
-        '</article>';
+        html += '<a class="offbeat-room cine-' + esc(prof.tone) +
+          (rowList.length ? '' : ' is-quiet') + '" href="' + esc(safeHref(href)) + '"' +
+          ' aria-label="' + esc(venue[0] + ' \u2014 ' + meta) + '">' +
+          '<span class="offbeat-room-mark" aria-hidden="true">' + esc(initialsFor(venue[0])) + '</span>' +
+          '<span class="offbeat-room-body">' +
+            '<span class="offbeat-room-name">' + esc(prof.short || venue[0]) + '</span>' +
+            '<span class="offbeat-room-meta">' + esc(meta) + '</span>' +
+          '</span></a>';
       }
       html += '</div></section>';
     }
 
-    var olds = oldFilmPicks(6);
-    if (olds.length) {
-      html += '<section class="offbeat-section" aria-labelledby="offbeat-old-title">' +
-        '<div class="offbeat-sec-head"><h2 id="offbeat-old-title">Old souls on the big screen</h2>' +
-        '<p>Pre-2006 and retrospective films coming up.</p></div>' +
-        '<ol class="offbeat-olds">';
-      for (i = 0; i < olds.length; i++) {
-        var pick = olds[i];
-        var row = pick.row;
-        html += '<li class="offbeat-old">' +
-          '<span class="offbeat-old-year">' + esc(pick.year ? String(pick.year) : 'Retro') + '</span>' +
-          '<span class="offbeat-old-body">' +
-            '<a class="offbeat-old-title" href="#/film/' + encodeURIComponent(pick.film[0]) + '">' +
-              esc(pick.film[1]) + '</a>' +
-            '<span class="offbeat-old-meta">' +
-              esc(shortDay(S.bundle.dates[S.rowDate[row]]) + ' \u00b7 ' +
-                  clock(S.rowMinute[row]) + ' \u00b7 ' + pick.cinema[0]) +
-            '</span>' +
-          '</span>' +
-        '</li>';
-      }
-      html += '</ol></section>';
+    if (films.length) {
+      html += '<section class="offbeat-section" aria-labelledby="offbeat-films-title">' +
+        '<div class="offbeat-sec-head"><h2 id="offbeat-films-title">On the screens this week</h2>' +
+        '<p>' + films.length + ' film' + (films.length === 1 ? '' : 's') +
+        ' at Melbourne\u2019s independent cinemas over the next seven days.</p></div>' +
+        '<div class="poster-grid offbeat-films">';
+      for (i = 0; i < films.length; i++) html += filmCardTile(films[i], 'offbeat-film');
+      html += '</div></section>';
+    } else {
+      html += '<div class="empty"><h2>No independent screenings</h2>' +
+        '<p>No sessions are listed at independent cinemas over the next seven days.</p></div>';
     }
 
     html += '</div>';
     main.innerHTML = html;
     document.title = 'Offbeat \u2014 cinemelb';
+  }
+
+  /* --------------------------------------------------------------- retro */
+  /* Retro films: pre-2006 releases plus retrospective/classic season titles,
+     in every Melbourne cinema, ordered by their next session. */
+  function renderRetro(main) {
+    var films = groupUpcoming(function (row, ci, f) {
+      return isRetroFilm(f);
+    });
+    var html = '<div class="offbeat-page retro-page">' +
+      '<section class="offbeat-hero">' +
+        '<p class="offbeat-kicker">Classics \u00b7 repertory \u00b7 revival</p>' +
+        '<h1>Retro</h1>' +
+        '<p class="offbeat-hero-lede">Films from 2005 and earlier, plus retrospective and ' +
+        'classic seasons, with upcoming screenings across Melbourne.</p>' +
+      '</section>' +
+      '<div class="offbeat-zig" aria-hidden="true"></div>';
+    if (films.length) {
+      html += '<section class="offbeat-section" aria-labelledby="retro-films-title">' +
+        '<div class="offbeat-sec-head"><h2 id="retro-films-title">Classics on the big screen</h2>' +
+        '<p>' + films.length + ' film' + (films.length === 1 ? '' : 's') +
+        ' with upcoming screenings.</p></div>' +
+        '<div class="poster-grid offbeat-films retro-grid">';
+      for (var i = 0; i < films.length; i++) html += filmCardTile(films[i], 'retro-film');
+      html += '</div></section>';
+    } else {
+      html += '<div class="empty"><h2>No retro screenings</h2>' +
+        '<p>No classic or retrospective sessions are listed in this build.</p></div>';
+    }
+    html += '</div>';
+    main.innerHTML = html;
+    document.title = 'Retro \u2014 cinemelb';
   }
 
   function stampText(value) {
@@ -4800,6 +5351,7 @@
           if (savedInput) savedInput.value = p.name || '';
         }
       }
+      loadAlerts();
       var savedView = JSON.parse(localStorage.getItem('cinemelb-view') || 'null');
       if (savedView) {
         if (savedView.group) S.group = savedView.group;
@@ -4921,6 +5473,8 @@
 
     document.getElementById('filters').addEventListener('click', onChip);
     document.getElementById('filters').addEventListener('change', onSelect);
+    document.getElementById('main').addEventListener('click', onAlertsClick);
+    document.getElementById('main').addEventListener('submit', onAlertSubmit);
     document.getElementById('main').addEventListener('click', onChip);
     document.getElementById('main').addEventListener('click', onView);
     document.getElementById('main').addEventListener('click', onSearchHistory);
@@ -5002,6 +5556,8 @@
         trending: renderTrending,
         stats: renderStats,
         offbeat: renderOffbeat,
+        retro: renderRetro,
+        alerts: renderAlerts,
         freshness: freshnessBar,
         usage: usageSection,
         chainBadge: chainBadge,

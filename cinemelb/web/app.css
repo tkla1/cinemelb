@@ -1327,6 +1327,106 @@ details[data-lazy-key]:not([open]) > .time-head::after { content: '\25B8'; }
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 
+/* ------------------------------------------------------------------ alerts */
+
+.alert-btn { position: relative; text-decoration: none; }
+.alert-btn[aria-current="page"] {
+  border-color: var(--accent); background: var(--accent-dim); color: var(--accent-2);
+}
+.alert-btn:hover { color: var(--accent); border-color: var(--line-2); }
+.alert-badge {
+  position: absolute; top: -5px; right: -5px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--bg);
+  font-size: 10px; font-weight: 700; line-height: 18px;
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.alert-badge[hidden] { display: none; }
+
+.alert-perm {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px; margin: 0 0 14px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel);
+}
+.alert-perm:focus { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.alert-perm.is-on { border-color: var(--accent); background: var(--accent-dim); }
+.alert-perm-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.alert-perm-title { font-size: 13px; font-weight: 650; color: var(--text); }
+.alert-perm-note { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.alert-perm .btn { min-height: 36px; }
+
+.alert-form { margin: 0 0 4px; }
+.alert-fields {
+  display: grid; grid-template-columns: 160px minmax(0, 1fr) auto;
+  gap: 8px; align-items: end;
+}
+.alert-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.alert-label {
+  font-size: 11px; font-weight: 620; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--text-3);
+}
+.alert-input {
+  width: 100%; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text);
+  font: inherit; font-size: 16px; appearance: none;
+}
+.alert-input::placeholder { color: var(--text-3); }
+.alert-input:focus {
+  outline: none; border-color: var(--accent); background: var(--card);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.alert-form .select { width: 100%; max-width: none; height: 40px; border-radius: var(--radius-sm); }
+.alert-add {
+  min-height: 40px; justify-content: center;
+  border-color: var(--accent); background: var(--accent-dim); color: var(--accent-2);
+}
+.alert-add:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.alert-error { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
+.alert-error[hidden] { display: none; }
+
+.alert-samples { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+.alert-samples-label { font-size: 12px; color: var(--text-3); }
+.alert-empty { padding: 34px 16px; }
+
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.alert-card {
+  padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card);
+}
+.alert-card-head { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.alert-card-title { flex: 1 1 160px; min-width: 0; }
+.alert-kind {
+  display: inline-block;
+  font-size: 10.5px; font-weight: 650; text-transform: uppercase;
+  letter-spacing: .07em; color: var(--accent-2);
+}
+.alert-card h2 {
+  margin: 2px 0 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.alert-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+.alert-summary { margin: 6px 0 0; font-size: 12.5px; color: var(--text-3); }
+.alert-matches { list-style: none; margin: 10px 0 0; padding: 0; }
+.alert-matches > li { margin: 0; }
+.alert-match {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  min-height: var(--tap); padding: 7px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text); text-decoration: none;
+}
+.alert-match:hover .alert-match-title { color: var(--accent-2); text-decoration: underline; }
+.alert-match-title { font-size: 13.5px; font-weight: 600; }
+.alert-match-meta { font-size: 12px; color: var(--text-3); }
+.alert-more {
+  padding: 8px 0 0; border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--text-3);
+}
+
 /* ------------------------------------------------------------------ footer */
 
 .foot {
@@ -1477,8 +1577,9 @@ a.stat-name:hover { color: var(--accent); }
 .stat-bar > span { display: block; height: 100%; background: var(--accent); }
 
 /* ------------------------------------------------------------------ offbeat */
-/* A red-curtain stage for independent rooms. Each card takes its own --cine
-   tone from a token and frames its seven-day programme with velvet curtains. */
+/* A red-curtain stage for independent rooms and retro seasons. The hero sets
+   the scene, a small tone-marked strip previews every room, and the film
+   grids reuse the site's poster tiles. */
 
 .offbeat-page { max-width: 980px; margin: 0 auto; }
 .offbeat-hero {
@@ -1513,145 +1614,84 @@ a.stat-name:hover { color: var(--accent); }
   background: linear-gradient(90deg, var(--velvet), var(--accent) 22%,
     var(--velvet-2) 50%, var(--accent) 78%, var(--velvet));
 }
-.offbeat-section { margin-top: 26px; }
+.offbeat-section { margin-top: 24px; }
 .offbeat-sec-head { margin-bottom: 12px; }
 .offbeat-sec-head h2 {
   margin: 0 0 4px; font: 600 25px/1.15 Georgia, serif;
   letter-spacing: -.01em; color: var(--text);
 }
 .offbeat-sec-head p { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.45; }
-.offbeat-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(285px, 1fr));
-  gap: 16px; align-items: start;
+
+.offbeat-rooms {
+  margin-top: 20px; padding: 14px 16px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel);
 }
-.offbeat-card {
-  --cine: var(--velvet);
-  position: relative; isolation: isolate; overflow: hidden;
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 20px 28px 14px;
-  border: 1px solid color-mix(in srgb, var(--cine) 45%, var(--cream));
-  border-radius: var(--radius);
-  color: var(--cream);
-  background:
-    radial-gradient(circle at 82% 0%, color-mix(in srgb, var(--cine) 45%, var(--velvet-2)) 0, transparent 52%),
-    linear-gradient(160deg, var(--cine),
-      color-mix(in srgb, var(--cine) 62%, var(--curtain-deep)) 72%, var(--curtain-deep));
-  box-shadow: var(--shadow);
+.offbeat-rooms-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px 14px; margin-bottom: 10px;
 }
-.offbeat-card.cine-astor { --cine: var(--cine-astor); }
-.offbeat-card.cine-sun { --cine: var(--cine-sun); }
-.offbeat-card.cine-classic { --cine: var(--cine-classic); }
-.offbeat-card.cine-lido { --cine: var(--cine-lido); }
-.offbeat-card.cine-nova { --cine: var(--cine-nova); }
-.offbeat-card.cine-thornbury { --cine: var(--cine-thornbury); }
-.offbeat-card.cine-brunswick { --cine: var(--cine-brunswick); }
-.offbeat-card.cine-cameo { --cine: var(--cine-cameo); }
-.offbeat-card.cine-acmi { --cine: var(--cine-acmi); }
-.offbeat-card.cine-chinatown { --cine: var(--cine-chinatown); }
-.offbeat-card.cine-eclipse { --cine: var(--cine-eclipse); }
-.offbeat-card.cine-fomo { --cine: var(--cine-fomo); }
-.offbeat-card.cine-metro { --cine: var(--cine-metro); }
-.offbeat-card.cine-moonlight { --cine: var(--cine-moonlight); }
-.offbeat-card.cine-pentridge { --cine: var(--cine-pentridge); }
-.offbeat-card.cine-united { --cine: var(--cine-united); }
-.offbeat-card.cine-waverley { --cine: var(--cine-waverley); }
-.offbeat-card::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background-image:
-    repeating-linear-gradient(90deg, var(--velvet-2) 0 5px, var(--velvet) 5px 11px,
-      var(--curtain-deep) 11px 16px),
-    repeating-linear-gradient(90deg, var(--velvet-2) 0 5px, var(--velvet) 5px 11px,
-      var(--curtain-deep) 11px 16px);
-  background-size: 16px 100%, 16px 100%;
-  background-position: left top, right top;
-  background-repeat: no-repeat;
+.offbeat-rooms-head h2 {
+  margin: 0; font: 600 15px/1.3 Georgia, serif; letter-spacing: -.005em;
 }
-.offbeat-card > * { position: relative; z-index: 1; }
-.offbeat-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.offbeat-mono {
+.offbeat-rooms-head span {
+  font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.offbeat-room-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: 6px;
+}
+.offbeat-room { --cine: var(--velvet); }
+.cine-astor { --cine: var(--cine-astor); }
+.cine-sun { --cine: var(--cine-sun); }
+.cine-classic { --cine: var(--cine-classic); }
+.cine-lido { --cine: var(--cine-lido); }
+.cine-nova { --cine: var(--cine-nova); }
+.cine-thornbury { --cine: var(--cine-thornbury); }
+.cine-brunswick { --cine: var(--cine-brunswick); }
+.cine-cameo { --cine: var(--cine-cameo); }
+.cine-acmi { --cine: var(--cine-acmi); }
+.cine-chinatown { --cine: var(--cine-chinatown); }
+.cine-eclipse { --cine: var(--cine-eclipse); }
+.cine-fomo { --cine: var(--cine-fomo); }
+.cine-metro { --cine: var(--cine-metro); }
+.cine-moonlight { --cine: var(--cine-moonlight); }
+.cine-pentridge { --cine: var(--cine-pentridge); }
+.cine-united { --cine: var(--cine-united); }
+.cine-waverley { --cine: var(--cine-waverley); }
+.offbeat-room {
+  display: flex; align-items: center; gap: 8px; min-height: var(--tap);
+  min-width: 0; padding: 5px 9px 5px 8px;
+  border: 1px solid var(--line); border-left: 3px solid var(--cine);
+  border-radius: 10px; color: var(--text); text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.offbeat-room:hover { border-color: var(--line-2); border-left-color: var(--cine); }
+.offbeat-room:hover .offbeat-room-name { color: var(--accent-2); }
+.offbeat-room:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.offbeat-room-mark {
   display: grid; place-items: center; flex: 0 0 auto;
-  width: 42px; height: 42px; border: 1px solid var(--cream); border-radius: 50%;
-  background: color-mix(in srgb, var(--cine) 70%, var(--curtain-deep));
-  font: 600 15px/1 Georgia, serif; letter-spacing: .06em;
+  width: 26px; height: 26px; border-radius: 50%;
+  color: var(--cream); font: 600 10px/1 Georgia, serif; letter-spacing: .03em;
+  background: color-mix(in srgb, var(--cine) 78%, var(--velvet));
 }
-.offbeat-eyebrow {
-  flex: 1; margin: 4px 0 0; text-align: right; font-size: 10px; font-weight: 650;
-  line-height: 1.45; letter-spacing: .09em; text-transform: uppercase;
-  overflow-wrap: anywhere;
+.offbeat-room-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.offbeat-room-name {
+  font-size: 12px; font-weight: 650; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.offbeat-name {
-  margin: 0; font: 600 21px/1.15 Georgia, serif; letter-spacing: -.01em;
-  overflow-wrap: anywhere;
+.offbeat-room-meta {
+  font-size: 10.5px; line-height: 1.25; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.offbeat-name a { color: inherit; text-decoration: none; }
-.offbeat-name a:hover, .offbeat-go:hover { text-decoration: underline; text-underline-offset: 3px; }
-.offbeat-week {
-  display: flex; flex-direction: column; gap: 6px; padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--cream) 35%, transparent);
+.offbeat-room.is-quiet .offbeat-room-mark {
+  background: transparent; border: 1px solid var(--line); color: var(--text-3);
 }
-.offbeat-week-title {
-  margin: 0; font-size: 10px; font-weight: 650; letter-spacing: .12em;
-  text-transform: uppercase; color: var(--cream);
-}
-.offbeat-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.offbeat-day { display: grid; grid-template-columns: 8.5ch 1fr; gap: 8px; align-items: start; }
-.offbeat-day-label {
-  font-size: 11px; font-weight: 700; line-height: 1.35;
-  color: var(--cream); white-space: nowrap;
-}
-.offbeat-day-items { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.offbeat-session {
-  display: flex; align-items: baseline; gap: 6px; min-height: 22px;
-  color: var(--cream); font-size: 12px; line-height: 1.35; text-decoration: none;
-}
-.offbeat-session:hover .offbeat-film { text-decoration: underline; text-underline-offset: 2px; }
-.offbeat-time {
-  flex: 0 0 auto; font-size: 11px; font-weight: 650;
-  font-variant-numeric: tabular-nums; color: var(--cream);
-}
-.offbeat-film { min-width: 0; overflow-wrap: anywhere; color: var(--cream); }
-.offbeat-more {
-  display: inline-flex; align-items: center; align-self: flex-start; min-height: 22px;
-  color: var(--cream); font-size: 11.5px; font-weight: 600; text-decoration: none;
-}
-.offbeat-more:hover { text-decoration: underline; text-underline-offset: 2px; }
-.offbeat-empty { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--cream); }
-.offbeat-card-foot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 12px; margin-top: auto; padding-top: 10px;
-  border-top: 1px dashed color-mix(in srgb, var(--cream) 45%, transparent);
-}
-.offbeat-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.offbeat-tag {
-  display: inline-flex; padding: 2px 8px; border: 1px solid var(--cream); border-radius: 999px;
-  font-size: 10px; font-weight: 600; line-height: 1.5; letter-spacing: .05em;
-  text-transform: uppercase; white-space: nowrap; color: var(--cream);
-}
-.offbeat-go {
-  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px;
-  color: inherit; font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap;
-}
-.offbeat-card a:focus-visible { outline-color: var(--cream); }
-.offbeat-olds {
-  list-style: none; margin: 0; padding: 0; overflow: hidden;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
-}
-.offbeat-old {
-  display: flex; align-items: baseline; gap: 12px;
-  padding: 12px 14px; border-bottom: 1px solid var(--line);
-}
-.offbeat-old:last-child { border-bottom: 0; }
-.offbeat-old-year {
-  flex: 0 0 3.2ch; font: 600 19px/1.2 Georgia, serif;
-  color: var(--accent-2); font-variant-numeric: tabular-nums;
-}
-.offbeat-old-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.offbeat-old-title {
-  color: var(--text); font-size: 13.5px; font-weight: 600; line-height: 1.35;
-  text-decoration: none; overflow-wrap: anywhere;
-}
-.offbeat-old-title:hover { color: var(--accent); text-decoration: underline; }
-.offbeat-old-meta { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
+.offbeat-room.is-quiet .offbeat-room-name { color: var(--text-2); font-weight: 600; }
+
+.offbeat-films { gap: 18px 12px; }
+.offbeat-films .tile-meta { color: var(--text-2); }
 
 
 /* ------------------------------------------------- freshness and usage */
@@ -1712,13 +1752,12 @@ a.stat-name:hover { color: var(--accent); }
   :root { --header-h: 53px; }
   .offbeat-hero { padding: 24px 18px; }
   .offbeat-hero h1 { font-size: 42px; }
-  .offbeat-grid { grid-template-columns: 1fr; gap: 12px; }
-  .offbeat-card { padding: 18px 24px 12px; }
   .offbeat-sec-head h2 { font-size: 22px; }
   .stats-grid, .usage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .top-inner { padding: 4px 12px; gap: 8px; }
   .brand-name { display: none; }
   .clock, .search-kbd { display: none; }
+  .top-meta { gap: 6px; }
   #q { padding-right: 12px; }
   .rail { padding: 4px 12px; }
   .rail-day { min-width: 48px; padding: 4px 8px; }
@@ -1775,6 +1814,12 @@ a.stat-name:hover { color: var(--accent); }
   }
   .chip-long { display: none; }
   .chip-short { display: inline; }
+  .alert-fields { grid-template-columns: 118px minmax(0, 1fr); }
+  .alert-add { grid-column: 1 / -1; }
+  .alert-input, .alert-form .select, .alert-add, .alert-perm .btn {
+    height: var(--tap); min-height: var(--tap);
+  }
+  .alert-card { padding: 10px 12px; }
   @keyframes nearReveal { from { opacity: 0; transform: translateY(-3px); } }
   @media (prefers-reduced-motion: reduce) {
     .controls .near-form:not(.is-closed) { animation: none; }

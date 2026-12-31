@@ -15,7 +15,7 @@ from harness import check, load_bundle, report, serve
 
 def main() -> int:
     bundle = load_bundle()
-    check(bundle.get("version") == 7, f"bundle is version 7 ({bundle.get('version')})")
+    check(bundle.get("version") == 9, f"bundle is version 9 ({bundle.get('version')})")
     aliases = bundle.get("aliases") or {}
     films = {row[0]: row for row in bundle["films"]}
     check(bool(aliases), f"bundle ships aliases for {len(aliases)} films")

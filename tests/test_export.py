@@ -39,10 +39,57 @@ class TestBundleAliases(unittest.TestCase):
 
     def test_bundle_v4_ships_aliases(self):
         bundle = build_bundle(self.store, buzz={"chart": [], "new": []})
-        self.assertEqual(bundle["version"], 7)
+        self.assertEqual(bundle["version"], 9)
+        self.assertIsInstance(film_directors := next(
+            row for row in bundle["films"] if row[0] == "parky")[15], list)
+        self.assertTrue(all(isinstance(d, str) for d in film_directors))
         self.assertEqual(bundle["aliases"], {"parky": ["BFF26 Parky"]})
         film = next(row for row in bundle["films"] if row[0] == "parky")
         self.assertEqual(film[1], "Parky")
+
+    def test_year_and_retro_come_from_catalog_or_film(self):
+        self.store.upsert_films([
+            Film(key="old", title="Old Film", year=1985),
+            Film(key="new", title="New Film", year=2024),
+            Film(key="tagged", title="Tagged Film", year=2024,
+                 genres=["Retrospective"]),
+        ])
+        self.store.replace_screenings("nova", [
+            Screening(
+                id=f"s-{key}", cinema_id="nova", film_key=key,
+                film_title=title,
+                starts_at=datetime(2026, 12, 28, 8, 30, tzinfo=timezone.utc),
+                local_date=date(2026, 12, 28), local_time=time(19, 30),
+                source="t",
+            )
+            for key, title in (
+                ("parky", "BFF26 Parky"),
+                ("old", "Old Film"),
+                ("new", "New Film"),
+                ("tagged", "Tagged Film"),
+                ("dune", "Dune: Part Three"),
+            )
+        ])
+        bundle = build_bundle(
+            self.store,
+            catalog={
+                "parky": {"genres": ["Drama"], "directors": [],
+                          "year": 1999, "retro": True},
+            },
+        )
+        rows = {row[0]: row for row in bundle["films"]}
+        self.assertEqual(rows["parky"][2], 1999)
+        self.assertIs(rows["parky"][16], True)
+        self.assertEqual(rows["old"][2], 1985)
+        self.assertIs(rows["old"][16], True)
+        self.assertIs(rows["new"][16], False)
+        self.assertIs(rows["tagged"][16], True)
+        self.assertIs(rows["dune"][16], False)
+        broken = dict(bundle)
+        broken["films"] = [list(row) for row in bundle["films"]]
+        broken["films"][0][16] = "yes"
+        with self.assertRaises(SystemExit):
+            _validate(broken)
 
     def test_alias_equal_to_title_is_dropped(self):
         self.store.upsert_films([Film(key="dune", title="Dune: Part Three",

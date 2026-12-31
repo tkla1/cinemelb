@@ -267,9 +267,17 @@ try {
   <section class="g-section" id="offbeat-page" data-component="offbeat-page">
     <h2>offbeat-page <code>#offbeat-page</code></h2>
     <p class="g-note">Independent cinema guide at <code>#/offbeat</code>:
-      a themed card per venue with its seven-day programme, plus upcoming
-      pre-2006 films. Rendered from the real bundle.</p>
+      a compact tone-marked strip previewing each independent room, then one
+      poster card per film on over the next seven days. Rendered from the real bundle.</p>
     <div class="g-stage"><main id="g-offbeat-page"></main></div>
+  </section>
+
+  <section class="g-section" id="retro-page" data-component="retro-page">
+    <h2>retro-page <code>#retro-page</code></h2>
+    <p class="g-note">Retro guide at <code>#/retro</code>: pre-2006 films plus
+      retrospective and classic seasons across every Melbourne cinema, as poster
+      cards ordered by next session. Rendered from the real bundle.</p>
+    <div class="g-stage"><main id="g-retro-page"></main></div>
   </section>
 
   <section class="g-section" id="freshness-bar" data-component="freshness-bar">
@@ -284,6 +292,14 @@ try {
     <p class="g-note">Recent repository activity: GitHub traffic, stars and
       commit counts from the build's usage snapshot, with an icon-only GitHub link.</p>
     <div class="g-stage"><div id="g-usage-panel"></div></div>
+  </section>
+
+  <section class="g-section" id="alerts-page" data-component="alerts-page">
+    <h2>alerts-page <code>#alerts-page</code></h2>
+    <p class="g-note">Saved director, genre and keyword alerts at
+      <code>#/alerts</code>: empty state, add form, notification permission card
+      and matching upcoming films; stored locally in the browser.</p>
+    <div class="g-stage"><main id="g-alerts-page"></main></div>
   </section>
 </div>
 
@@ -530,6 +546,8 @@ try {
       }
       var offbeatBox = document.getElementById('g-offbeat-page');
       if (offbeatBox) C.render.offbeat(offbeatBox);
+      var retroBox = document.getElementById('g-retro-page');
+      if (retroBox) C.render.retro(retroBox);
       var freshBox = document.getElementById('g-freshness-bar');
       if (freshBox) {
         freshBox.innerHTML = C.render.freshness(S.bundle.generated, null);
@@ -540,6 +558,8 @@ try {
           ? C.render.usage(S.bundle.usage)
           : '<p class="g-planned">No usage snapshot in this bundle.</p>';
       }
+      var alertsBox = document.getElementById('g-alerts-page');
+      if (alertsBox) C.render.alerts(alertsBox);
 
       // Rail + filters write into their own elements.
       C.render.rail();

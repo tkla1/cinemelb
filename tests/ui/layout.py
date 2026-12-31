@@ -737,6 +737,7 @@ def main() -> int:
                 ("#/stats?window=all", "Melbourne cinema stats \u2014 cinemelb",
                  "Melbourne cinema stats", "Stats", True),
                 ("#/offbeat", "Offbeat \u2014 cinemelb", "Offbeat", "Offbeat", True),
+                ("#/retro", "Retro \u2014 cinemelb", "Retro", "Retro", True),
                 ("#/cinemas", None, None, "Cinemas", False),
                 ("#/cinema/" + quote("IMAX Melbourne"), None, "IMAX Melbourne", "Cinemas", False),
                 ("#/imax", None, None, "IMAX", False),
@@ -776,8 +777,8 @@ def main() -> int:
                           f"{label} {hash_}: title is exact ({data['title']!r})")
                     check(bool(data["h1"]) and (exp_h1 is None or data["h1"] == exp_h1),
                           f"{label} {hash_}: h1 is exact ({data['h1']!r})")
-                    check(data["nav"] == nav_label and data["navCount"] == 6
-                          and data["navIcons"] == 6,
+                    check(data["nav"] == nav_label and data["navCount"] == 7
+                          and data["navIcons"] == 7,
                           f"{label} {hash_}: nav marks {nav_label} ({data['nav']!r}, {data['navCount']} links, "
                           f"{data['navIcons']} icons)")
                     check(data["focus"] and data["focus"]["isH1"]

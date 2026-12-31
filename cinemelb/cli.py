@@ -990,6 +990,7 @@ def export(
         buzz=_buzz() if buzz else None,
         availability=_availability_for(),
         usage=_usage_for(),
+        catalog=_catalog(),
     )
     path = write_site(bundle, out, force=force)
 
@@ -1019,6 +1020,19 @@ def _availability_for() -> dict | None:
         return None
     fresh["generated_at"] = cache.get("generated_at") or ""
     return fresh
+
+
+def _catalog() -> dict[str, dict]:
+    """Committed film metadata catalogue (canonical genres + directors)."""
+    path = Path("data/catalog.json")
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    films = data.get("films") if isinstance(data, dict) else None
+    return films if isinstance(films, dict) else {}
 
 
 def _usage_for() -> dict | None:

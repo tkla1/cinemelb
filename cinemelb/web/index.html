@@ -59,6 +59,13 @@ try {
 
     <div class="top-meta">
       <span class="clock" id="clock" title="Time in Melbourne"></span>
+      <a class="icon-btn alert-btn" id="alerts-btn" href="#/alerts" aria-label="Alerts" title="Alerts">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+             fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z"/><path d="M10 21h4"/>
+        </svg>
+        <span class="alert-badge" id="alert-badge" aria-hidden="true" hidden></span>
+      </a>
       <button class="icon-btn" id="theme" type="button" aria-label="Switch to light theme" title="Switch to light theme">
         <svg class="theme-ico theme-sun" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
           <circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
@@ -78,6 +85,7 @@ try {
   <a class="nav-label" href="#/" data-nav="today" aria-current="page"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Films</span></a>
   <a class="nav-label" href="#/cinemas" data-nav="cinemas"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span>Cinemas</span></a>
   <a class="nav-label" href="#/offbeat" data-nav="offbeat"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18M5 3v18M19 3v18M5 3c4 4 5 11 2 18M19 3c-4 4-5 11-2 18"/></svg><span>Offbeat</span></a>
+  <a class="nav-label" href="#/retro" data-nav="retro"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Retro</span></a>
   <a class="nav-label" href="#/imax" data-nav="imax"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>IMAX</span></a>
   <a class="nav-icon" href="#/trending" data-nav="trending" aria-label="Trending"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.6 3.4 4.5 5.4 4.5 9.4a4.5 4.5 0 0 1-9 0c0-1.6.6-2.9 1.6-4 .2 1.4.9 2.4 1.9 2.9C10.5 8.2 11.1 5.5 12 3z"/></svg><span class="sr-only">Trending</span></a>
   <a class="nav-icon" href="#/stats" data-nav="stats" aria-label="Stats"><svg class="ui-icon nav-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></svg><span class="sr-only">Stats</span></a>

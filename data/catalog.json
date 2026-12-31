@@ -1,0 +1,2591 @@
+{
+ "version": 2,
+ "source": "IMDb bulk datasets + venue feeds",
+ "films": {
+  "2001-a-space-odyssey": {
+   "genres": [
+    "Adventure",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Stanley Kubrick"
+   ],
+   "year": 1968,
+   "retro": true
+  },
+  "9-to-5": {
+   "genres": [
+    "Comedy"
+   ],
+   "directors": [
+    "Colin Higgins"
+   ],
+   "year": 1980,
+   "retro": true
+  },
+  "after-blue": {
+   "genres": [
+    "Fantasy",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Bertrand Mandico"
+   ],
+   "year": 2021,
+   "retro": false
+  },
+  "akira": {
+   "genres": [
+    "Action",
+    "Animation",
+    "Drama"
+   ],
+   "directors": [
+    "Katsuhiro Ōtomo"
+   ],
+   "year": 1988,
+   "retro": true
+  },
+  "akira-ninja-scroll": {
+   "genres": [
+    "Action",
+    "Animation",
+    "Drama"
+   ],
+   "directors": [
+    "Katsuhiro Ōtomo"
+   ],
+   "year": 1988,
+   "retro": true
+  },
+  "all-of-a-sudden": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Ryūsuke Hamaguchi"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "alphabet-lane": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "James Litchfield"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "amadeus": {
+   "genres": [
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Miloš Forman"
+   ],
+   "year": 1984,
+   "retro": true
+  },
+  "american-werewolf-in-london-1982": {
+   "genres": [
+    "Comedy",
+    "Horror"
+   ],
+   "directors": [
+    "John Landis"
+   ],
+   "year": 1981,
+   "retro": true
+  },
+  "angel-s-egg": {
+   "genres": [
+    "Animation",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Mamoru Oshii"
+   ],
+   "year": 1985,
+   "retro": true
+  },
+  "angel-s-egg-4k": {
+   "genres": [
+    "Animation",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Mamoru Oshii"
+   ],
+   "year": 1985,
+   "retro": true
+  },
+  "angry-birds-movie-3": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Animation",
+    "Family"
+   ],
+   "directors": [
+    "John Rice"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "apocalypse-now-final-cut": {
+   "genres": [
+    "Drama",
+    "Mystery",
+    "War"
+   ],
+   "directors": [
+    "Francis Ford Coppola"
+   ],
+   "year": 1979,
+   "retro": true
+  },
+  "artificial": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Luca Guadagnino"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "athimanoharam": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Crime",
+    "Drama",
+    "Family"
+   ],
+   "directors": [
+    "Tharun Moorthy",
+    "Binu Pappu"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "athimanoharam-malayalam-eng-sub": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Crime",
+    "Drama",
+    "Family"
+   ],
+   "directors": [
+    "Tharun Moorthy",
+    "Binu Pappu"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "avengers-doomsday": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Anthony Russo",
+    "Joe Russo"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "avengers-doomsday-chinese-simplifed-subtitled": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Anthony Russo",
+    "Joe Russo"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "bad-apples": {
+   "genres": [
+    "Comedy",
+    "Mystery",
+    "Thriller"
+   ],
+   "directors": [
+    "Jonatan Etzler"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "beekeeper-2": {
+   "genres": [
+    "Action",
+    "Crime",
+    "Thriller"
+   ],
+   "directors": [
+    "Timo Tjahjanto"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "behemoth": {
+   "genres": [
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Tony Gilroy"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "big-girls-don-t-cry": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Paloma Schneideman"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "bitter-christmas": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Pedro Almodóvar"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "bling-ring": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Sofia Coppola"
+   ],
+   "year": 2013,
+   "retro": false
+  },
+  "blue-heron": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Sophy Romvari"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "blue-is-the-warmest-colour": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Abdellatif Kechiche"
+   ],
+   "year": 2013,
+   "retro": false
+  },
+  "blue-velvet": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery",
+    "Thriller"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "body-blow": {
+   "genres": [
+    "Action",
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "Dean Francis"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "bridget-jones-s-diary-25th-anniversary": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Sharon Maguire"
+   ],
+   "year": 2001,
+   "retro": true
+  },
+  "bts-world-tour-arirang-in-jakarta": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "bts-world-tour-arirang-in-jakarta-live-viewing": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Jungjae Ha"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "buena-vista-social-club": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Wim Wenders"
+   ],
+   "year": 1999,
+   "retro": true
+  },
+  "but-i-m-a-cheerleader": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Jamie Babbit"
+   ],
+   "year": 1999,
+   "retro": true
+  },
+  "cat-in-the-hat": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy",
+    "Family"
+   ],
+   "directors": [
+    "Bo Welch"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "chain-reaction": {
+   "genres": [
+    "Action",
+    "Drama",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Andrew Davis"
+   ],
+   "year": 1996,
+   "retro": true
+  },
+  "children-of-blood-and-bone": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Gina Prince-Bythewood"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "chopin": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Luciano Odorisio"
+   ],
+   "year": 1982,
+   "retro": true
+  },
+  "club-kid": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Jordan Firstman"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "clueless": {
+   "genres": [
+    "Comedy",
+    "Romance"
+   ],
+   "directors": [
+    "Amy Heckerling"
+   ],
+   "year": 1995,
+   "retro": true
+  },
+  "coward": {
+   "genres": [
+    "Drama",
+    "Romance",
+    "War"
+   ],
+   "directors": [
+    "Satyajit Ray"
+   ],
+   "year": 1965,
+   "retro": true
+  },
+  "coyote-vs-acme": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy"
+   ],
+   "directors": [
+    "Dave Green"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "crash-1996": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "David Cronenberg"
+   ],
+   "year": 1996,
+   "retro": true
+  },
+  "d-e-b-s-2004": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Romance"
+   ],
+   "directors": [
+    "Angela Robinson"
+   ],
+   "year": 2004,
+   "retro": true
+  },
+  "dada": {
+   "genres": [
+    "Action",
+    "Crime",
+    "Drama",
+    "Family",
+    "Romance"
+   ],
+   "directors": [
+    "Ganesh K. Babu"
+   ],
+   "year": 2023,
+   "retro": false
+  },
+  "dada-telugu": {
+   "genres": [
+    "Action",
+    "Crime",
+    "Drama",
+    "Family",
+    "Romance"
+   ],
+   "directors": [
+    "Ganesh K. Babu"
+   ],
+   "year": 2023,
+   "retro": false
+  },
+  "dead-lover": {
+   "genres": [
+    "Comedy",
+    "Horror",
+    "Romance"
+   ],
+   "directors": [
+    "Grace Glowicki"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "death-in-brunswick": {
+   "genres": [
+    "Comedy",
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "John Ruane"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "debut": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Jesse Eisenberg"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "devil-wears-prada": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "David Frankel"
+   ],
+   "year": 2006,
+   "retro": false
+  },
+  "devils": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Ken Russell"
+   ],
+   "year": 1971,
+   "retro": true
+  },
+  "digger": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Alejandro G. Iñárritu"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "disney-s-hexed": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy",
+    "Family"
+   ],
+   "directors": [
+    "Jason Hand",
+    "Fawn Veerasunthorn",
+    "Josie Trinidad"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "dubquake-20-years-and-still-shaking": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "duke-of-burgundy": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Peter Strickland"
+   ],
+   "year": 2014,
+   "retro": false
+  },
+  "dune-part-three": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Denis Villeneuve"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "elephant-man": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 1980,
+   "retro": true
+  },
+  "elsinore": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Simon Stone"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "elsinore-advance-screening": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Simon Stone"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "eraserhead": {
+   "genres": [
+    "Fantasy",
+    "Horror"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 1977,
+   "retro": true
+  },
+  "exhibition-on-screen-monet": {
+   "genres": [
+    "Documentary"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "exhibition-on-screen-renoir-and-love": {
+   "genres": [
+    "Documentary"
+   ],
+   "directors": [
+    "Ali Ray"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "exorcist": {
+   "genres": [
+    "Horror"
+   ],
+   "directors": [
+    "William Friedkin"
+   ],
+   "year": 1973,
+   "retro": true
+  },
+  "fanny-and-alexander-theatrical-cut": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Ingmar Bergman"
+   ],
+   "year": 1982,
+   "retro": true
+  },
+  "fantastic-woman-2017": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Sebastián Lelio"
+   ],
+   "year": 2017,
+   "retro": false
+  },
+  "fatherland": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Paweł Pawlikowski"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "fence": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "William Stone"
+   ],
+   "year": 2022,
+   "retro": false
+  },
+  "festive-fun-with-peppa-cinema-experience": {
+   "genres": [
+    "Animation",
+    "Family"
+   ],
+   "directors": [],
+   "year": 2026,
+   "retro": false
+  },
+  "fjord": {
+   "genres": [
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "Cristian Mungiu"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "focker-in-law": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "John Hamburg"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "fox": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Fantasy",
+    "War"
+   ],
+   "directors": [
+    "Adrian Goiginger"
+   ],
+   "year": 2022,
+   "retro": false
+  },
+  "further-mis-adventures-of-cliff-booth": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Crime"
+   ],
+   "directors": [
+    "David Fincher"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "georgia-brooks-swing-quartet": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "girls-just-want-to-have-fun": {
+   "genres": [
+    "Comedy",
+    "Music & Stage",
+    "Romance"
+   ],
+   "directors": [
+    "Alan Metter"
+   ],
+   "year": 1985,
+   "retro": true
+  },
+  "going-down": {
+   "genres": [
+    "Comedy"
+   ],
+   "directors": [
+    "Alfonso Pineda Ulloa"
+   ],
+   "year": 2003,
+   "retro": true
+  },
+  "goodfellas": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Martin Scorsese"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "grease": {
+   "genres": [
+    "Comedy",
+    "Music & Stage",
+    "Romance"
+   ],
+   "directors": [
+    "Randal Kleiser"
+   ],
+   "year": 1978,
+   "retro": true
+  },
+  "grey-gardens": {
+   "genres": [
+    "Comedy",
+    "Documentary",
+    "Drama"
+   ],
+   "directors": [
+    "Ellen Hovde",
+    "Albert Maysles",
+    "David Maysles",
+    "Muffie Meyer"
+   ],
+   "year": 1975,
+   "retro": true
+  },
+  "ha-chan-shake-your-booty": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Josef Kubota Wladyka"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "happiest-cell": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Nguyen Nhat Trung"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "heat": {
+   "genres": [
+    "Action",
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Michael Mann"
+   ],
+   "year": 1995,
+   "retro": true
+  },
+  "heated-rivalry": {
+   "genres": [
+    "Drama",
+    "Romance",
+    "Sport"
+   ],
+   "directors": [],
+   "year": 2019,
+   "retro": false
+  },
+  "hedwig-and-the-angry-inch-2001": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [
+    "John Cameron Mitchell"
+   ],
+   "year": 2001,
+   "retro": true
+  },
+  "hexed": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy",
+    "Family",
+    "Fantasy"
+   ],
+   "directors": [
+    "Jason Hand",
+    "Fawn Veerasunthorn",
+    "Josie Trinidad"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "history-of-concrete": {
+   "genres": [
+    "Comedy",
+    "Documentary",
+    "Drama"
+   ],
+   "directors": [
+    "John Wilson"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "hololive-records-music-stage-2027-live-viewing": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "hope": {
+   "genres": [
+    "Action",
+    "Horror",
+    "Mystery"
+   ],
+   "directors": [
+    "Na Hong-jin"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "howl-s-moving-castle-2004": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Family"
+   ],
+   "directors": [
+    "Hayao Miyazaki"
+   ],
+   "year": 2004,
+   "retro": true
+  },
+  "hunger-games-sunrise-on-the-reaping": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "directors": [
+    "Francis Lawrence"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "i-love-boosters": {
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Crime",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Boots Riley"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "i-play-rocky": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Peter Farrelly"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "i-play-rocky-boxing-day-previews": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Peter Farrelly"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "incomer": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Louis Paxton"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "ink": {
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Jamin Winans"
+   ],
+   "year": 2009,
+   "retro": false
+  },
+  "inland-empire": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Mystery"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 2006,
+   "retro": true
+  },
+  "interview-with-the-vampire-1994": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Horror"
+   ],
+   "directors": [
+    "Neil Jordan"
+   ],
+   "year": 1994,
+   "retro": true
+  },
+  "invite": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Olivia Wilde"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "irandu-vaanam": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Romance"
+   ],
+   "directors": [
+    "Ram Kumar"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "ju-on-the-grudge-2002-subbed": {
+   "genres": [
+    "Horror"
+   ],
+   "directors": [
+    "Takashi Shimizu"
+   ],
+   "year": 2002,
+   "retro": true
+  },
+  "jumanji-open-world": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy"
+   ],
+   "directors": [
+    "Jake Kasdan"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "jurassic-park": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Steven Spielberg"
+   ],
+   "year": 1993,
+   "retro": true
+  },
+  "king": {
+   "genres": [
+    "Action",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "David Michôd"
+   ],
+   "year": 2019,
+   "retro": false
+  },
+  "king-hindi": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "David Michôd"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "king-hindi-eng-sub": {
+   "genres": [
+    "Action",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "David Michôd"
+   ],
+   "year": 2019,
+   "retro": false
+  },
+  "kneecap": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Rich Peppiatt"
+   ],
+   "year": 2024,
+   "retro": false
+  },
+  "la-bola-negra": {
+   "genres": [
+    "Drama",
+    "Romance",
+    "War"
+   ],
+   "directors": [
+    "Javier Ambrossi",
+    "Javier Calvo"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "la-scala-ballet-giselle": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "la-scala-otello": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "la-scala-requiem-mass": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "la-scala-the-force-of-destiny": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Anissa Bonnefont"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "labyrinth": {
+   "genres": [
+    "Adventure",
+    "Family",
+    "Fantasy"
+   ],
+   "directors": [
+    "Jim Henson"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "labyrinth-1986": {
+   "genres": [
+    "Adventure",
+    "Family",
+    "Fantasy"
+   ],
+   "directors": [
+    "Jim Henson"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "lawrence-of-arabia": {
+   "genres": [
+    "Adventure",
+    "Drama"
+   ],
+   "directors": [
+    "David Lean"
+   ],
+   "year": 1962,
+   "retro": true
+  },
+  "little-monsters-2": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "little-shop-of-horrors": {
+   "genres": [
+    "Comedy",
+    "Horror",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Frank Oz"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "look-back": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Hirokazu Koreeda"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "looking-for-alibrandi-4k": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Kate Woods"
+   ],
+   "year": 2000,
+   "retro": true
+  },
+  "lord-of-the-rings-marathon-extended-editions": {
+   "genres": [
+    "Adventure",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Peter Jackson"
+   ],
+   "year": 2001,
+   "retro": true
+  },
+  "lord-of-the-rings-the-fellowship-of-the-ring": {
+   "genres": [
+    "Adventure",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Peter Jackson"
+   ],
+   "year": 2001,
+   "retro": true
+  },
+  "mamma-mia": {
+   "genres": [
+    "Comedy",
+    "Music & Stage",
+    "Romance"
+   ],
+   "directors": [
+    "Phyllida Lloyd"
+   ],
+   "year": 2008,
+   "retro": false
+  },
+  "matrix": {
+   "genres": [
+    "Action",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Lana Wachowski",
+    "Lilly Wachowski"
+   ],
+   "year": 1999,
+   "retro": true
+  },
+  "matrix-1999": {
+   "genres": [
+    "Action",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Lana Wachowski",
+    "Lilly Wachowski"
+   ],
+   "year": 1999,
+   "retro": true
+  },
+  "mermaids-1990": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Richard Benjamin"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "met-opera-2026-27-la-fanciulla-del-west": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "met-opera-2026-27-manon": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "met-opera-2026-27-otello": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "met-opera-2026-27-parsifal": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "met-opera-2026-27-samson-et-dalila": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [
+    "Darko Tresnjak"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "met-opera-2026-27-silent-night": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "michael": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Antoine Fuqua"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "minotaur": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "Andrey Zvyagintsev"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "miss-congeniality": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Crime"
+   ],
+   "directors": [
+    "Donald Petrie"
+   ],
+   "year": 2000,
+   "retro": true
+  },
+  "mulholland-drive": {
+   "genres": [
+    "Drama",
+    "Mystery",
+    "Thriller"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 2001,
+   "retro": true
+  },
+  "muriel-s-wedding": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "P.J. Hogan"
+   ],
+   "year": 1994,
+   "retro": true
+  },
+  "my-big-fat-greek-wedding": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Joel Zwick"
+   ],
+   "year": 2002,
+   "retro": true
+  },
+  "mysaa": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "directors": [
+    "Rawindra Pulle"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "mystery-movie-07-01-27": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "naked-lunch-1991": {
+   "genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "directors": [
+    "David Cronenberg"
+   ],
+   "year": 1991,
+   "retro": true
+  },
+  "night-porter": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Liliana Cavani"
+   ],
+   "year": 1974,
+   "retro": true
+  },
+  "notting-hill": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Roger Michell"
+   ],
+   "year": 1999,
+   "retro": true
+  },
+  "nt-live-hay-fever": {
+   "genres": [
+    "Drama",
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "obsession": {
+   "genres": [
+    "Fantasy",
+    "Horror",
+    "Thriller"
+   ],
+   "directors": [
+    "Curry Barker"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "odyssey": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "directors": [
+    "Christopher Nolan"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "odyssey-70mm": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama"
+   ],
+   "directors": [
+    "Christopher Nolan"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "on-her-majesty-s-secret-service": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Thriller"
+   ],
+   "directors": [
+    "Peter R. Hunt"
+   ],
+   "year": 1969,
+   "retro": true
+  },
+  "only-living-pickpocket-in-new-york": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Noah Segan"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "open-air-akira": {
+   "genres": [
+    "Action",
+    "Animation",
+    "Drama"
+   ],
+   "directors": [
+    "Katsuhiro Ōtomo"
+   ],
+   "year": 1988,
+   "retro": true
+  },
+  "opera-de-paris-don-giovanni": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "opera-de-paris-eugene-onegin": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "opera-di-roma-falstaff": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "opera-di-roma-the-rake-s-progress": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "outwaters": {
+   "genres": [
+    "Horror",
+    "Sci-Fi",
+    "Thriller"
+   ],
+   "directors": [
+    "Robbie Banfitch"
+   ],
+   "year": 2022,
+   "retro": false
+  },
+  "pans-labyrinth-20th-anniversary": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "War"
+   ],
+   "directors": [
+    "Guillermo del Toro"
+   ],
+   "year": 2006,
+   "retro": false
+  },
+  "paper-tiger": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "James Gray"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "paris-opera-ballet-la-bayadere": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "paris-opera-ballet-notre-dame-de-paris": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "paris-opera-ballet-swan-lake": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "penguin-island-3d": {
+   "genres": [
+    "Documentary"
+   ],
+   "directors": [],
+   "year": 2026,
+   "retro": false
+  },
+  "people-s-joker": {
+   "genres": [
+    "Comedy"
+   ],
+   "directors": [
+    "Vera Drew"
+   ],
+   "year": 2022,
+   "retro": false
+  },
+  "perfect-blue-1997-subbed": {
+   "genres": [
+    "Animation",
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Satoshi Kon"
+   ],
+   "year": 1997,
+   "retro": true
+  },
+  "perfect-days": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Wim Wenders"
+   ],
+   "year": 2023,
+   "retro": false
+  },
+  "phantom-thread": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Paul Thomas Anderson"
+   ],
+   "year": 2017,
+   "retro": true
+  },
+  "portrait-of-a-lady-on-fire-2019": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Céline Sciamma"
+   ],
+   "year": 2019,
+   "retro": false
+  },
+  "possible-love": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Lee Chang-dong"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "pressure": {
+   "genres": [
+    "Drama",
+    "Thriller",
+    "War"
+   ],
+   "directors": [
+    "Anthony Maras"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "pretty-in-pink": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Howard Deutch"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "prima-facie": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Susanna White"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "primetime": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Lance Oppenheim"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "princess-bride": {
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Family"
+   ],
+   "directors": [
+    "Rob Reiner"
+   ],
+   "year": 1987,
+   "retro": true
+  },
+  "princess-bride-1987": {
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Drama",
+    "Family",
+    "Fantasy",
+    "Romance"
+   ],
+   "directors": [
+    "Rob Reiner"
+   ],
+   "year": 1987,
+   "retro": true
+  },
+  "prometheus-2012": {
+   "genres": [
+    "Adventure",
+    "Mystery",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Ridley Scott"
+   ],
+   "year": 2012,
+   "retro": false
+  },
+  "racetrack": {
+   "genres": [
+    "Documentary"
+   ],
+   "directors": [
+    "Frederick Wiseman"
+   ],
+   "year": 1985,
+   "retro": true
+  },
+  "rage-in-placid-lake": {
+   "genres": [
+    "Comedy"
+   ],
+   "directors": [
+    "Tony McNamara"
+   ],
+   "year": 2003,
+   "retro": true
+  },
+  "ray-gunn": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Animation"
+   ],
+   "directors": [
+    "Brad Bird"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "reality": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Tina Satter"
+   ],
+   "year": 2023,
+   "retro": false
+  },
+  "rear-window": {
+   "genres": [
+    "Drama",
+    "Mystery",
+    "Thriller"
+   ],
+   "directors": [
+    "Alfred Hitchcock"
+   ],
+   "year": 1954,
+   "retro": true
+  },
+  "richard-pavlidis-presents-100-years-of-coltrane": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "rocky-1976-50th-anniversary": {
+   "genres": [
+    "Action",
+    "Drama",
+    "Sport"
+   ],
+   "directors": [
+    "John G. Avildsen"
+   ],
+   "year": 1976,
+   "retro": true
+  },
+  "rocky-horror-picture-show-50th-anniversary": {
+   "genres": [
+    "Comedy",
+    "Horror",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Jim Sharman"
+   ],
+   "year": 1975,
+   "retro": true
+  },
+  "rosemary-s-baby": {
+   "genres": [
+    "Drama",
+    "Horror"
+   ],
+   "directors": [
+    "Roman Polanski"
+   ],
+   "year": 1968,
+   "retro": true
+  },
+  "royal-ballet-alice-s-adventures-in-wonderland": {
+   "genres": [
+    "Family",
+    "Fantasy",
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": 2024,
+   "retro": false
+  },
+  "royal-ballet-romeo-and-juliet": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [
+    "Kenneth MacMillan"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "royal-ballet-swan-lake": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [
+    "Liam Scarlett"
+   ],
+   "year": 2024,
+   "retro": false
+  },
+  "royal-opera-cosi-fan-tutte": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [
+    "Netia Jones"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "royal-opera-gotterdammerung": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [
+    "Barrie Kosky"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "royal-opera-tosca": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "samurai-cop-1991": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Crime",
+    "Thriller"
+   ],
+   "directors": [
+    "Amir Shervan"
+   ],
+   "year": 1991,
+   "retro": true
+  },
+  "sanctuary": {
+   "genres": [
+    "Drama",
+    "Romance",
+    "Thriller"
+   ],
+   "directors": [
+    "Zachary Wigon"
+   ],
+   "year": 2022,
+   "retro": false
+  },
+  "scott-pilgrim-vs-the-world": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "directors": [
+    "Edgar Wright"
+   ],
+   "year": 2010,
+   "retro": true
+  },
+  "scott-pilgrim-vs-the-world-2010": {
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy",
+    "Romance"
+   ],
+   "directors": [
+    "Edgar Wright"
+   ],
+   "year": 2010,
+   "retro": true
+  },
+  "secret-agent": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "directors": [
+    "Kleber Mendonça Filho"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "sense-and-sensibility": {
+   "genres": [
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Georgia Oakley"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "serial-mom": {
+   "genres": [
+    "Comedy",
+    "Crime",
+    "Thriller"
+   ],
+   "directors": [
+    "John Waters"
+   ],
+   "year": 1994,
+   "retro": true
+  },
+  "seven-samurai-4k-restoration": {
+   "genres": [
+    "Action",
+    "Drama"
+   ],
+   "directors": [
+    "Akira Kurosawa"
+   ],
+   "year": 1954,
+   "retro": true
+  },
+  "sherlock-albazi-quartet": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "singapore-sling": {
+   "genres": [
+    "Drama",
+    "Horror"
+   ],
+   "directors": [
+    "Nikos Nikolaidis"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "southside-film-trivia": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "stand-by-me": {
+   "genres": [
+    "Adventure",
+    "Drama"
+   ],
+   "directors": [
+    "Rob Reiner"
+   ],
+   "year": 1986,
+   "retro": true
+  },
+  "stop-making-sense-1984": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Jonathan Demme"
+   ],
+   "year": 1984,
+   "retro": true
+  },
+  "stop-making-sense-4k-remaster": {
+   "genres": [
+    "Documentary",
+    "Music & Stage"
+   ],
+   "directors": [
+    "Jonathan Demme"
+   ],
+   "year": 1984,
+   "retro": true
+  },
+  "suspiria-1977": {
+   "genres": [
+    "Horror"
+   ],
+   "directors": [
+    "Dario Argento"
+   ],
+   "year": 1977,
+   "retro": true
+  },
+  "talent-for-murder": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Anton Corbijn"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "teatro-di-san-carlo-luisa-miller": {
+   "genres": [
+    "Music & Stage"
+   ],
+   "directors": [],
+   "year": null,
+   "retro": false
+  },
+  "tender-loving-care": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Mike Leigh"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "terminator-2-judgement-day-35th-anniversary": {
+   "genres": [
+    "Action",
+    "Adventure",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "James Cameron"
+   ],
+   "year": 1991,
+   "retro": true
+  },
+  "thesis": {
+   "genres": [
+    "Crime",
+    "Horror",
+    "Mystery"
+   ],
+   "directors": [
+    "Alejandro Amenábar"
+   ],
+   "year": 1996,
+   "retro": true
+  },
+  "thing": {
+   "genres": [
+    "Horror",
+    "Mystery",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "John Carpenter"
+   ],
+   "year": 1982,
+   "retro": true
+  },
+  "toy-story": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Comedy"
+   ],
+   "directors": [
+    "John Lasseter"
+   ],
+   "year": 1995,
+   "retro": true
+  },
+  "trainspotting-1996": {
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Danny Boyle"
+   ],
+   "year": 1996,
+   "retro": true
+  },
+  "twilight": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Romance"
+   ],
+   "directors": [
+    "Catherine Hardwicke"
+   ],
+   "year": 2008,
+   "retro": false
+  },
+  "twin-peaks-fire-walk-with-me": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 1989,
+   "retro": true
+  },
+  "twin-peaks-the-return-ep-1-9": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "directors": [
+    "David Lynch",
+    "Lesli Linka Glatter",
+    "Caleb Deschanel",
+    "Duwayne Dunham",
+    "Tim Hunter",
+    "Todd Holland",
+    "Tina Rathborne",
+    "Graeme Clifford",
+    "Mark Frost",
+    "Uli Edel",
+    "James Foley",
+    "Stephen Gyllenhaal",
+    "Diane Keaton",
+    "Jonathan Sanger"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "twin-peaks-the-return-eps-10-18": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Mystery"
+   ],
+   "directors": [
+    "David Lynch",
+    "Lesli Linka Glatter",
+    "Caleb Deschanel",
+    "Duwayne Dunham",
+    "Tim Hunter",
+    "Todd Holland",
+    "Tina Rathborne",
+    "Graeme Clifford",
+    "Mark Frost",
+    "Uli Edel",
+    "James Foley",
+    "Stephen Gyllenhaal",
+    "Diane Keaton",
+    "Jonathan Sanger"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "unforgiven": {
+   "genres": [
+    "Drama",
+    "Western"
+   ],
+   "directors": [
+    "Clint Eastwood"
+   ],
+   "year": 1992,
+   "retro": true
+  },
+  "werwulf": {
+   "genres": [
+    "Horror",
+    "Thriller"
+   ],
+   "directors": [
+    "Robert Eggers"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "wheatley-series-a-field-in-england": {
+   "genres": [
+    "Drama",
+    "Horror"
+   ],
+   "directors": [
+    "Ben Wheatley"
+   ],
+   "year": 2013,
+   "retro": false
+  },
+  "wheatley-series-bulk": {
+   "genres": [
+    "Action",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Ben Wheatley"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "wheatley-series-down-terrace": {
+   "genres": [
+    "Comedy",
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Ben Wheatley"
+   ],
+   "year": 2009,
+   "retro": false
+  },
+  "when-harry-met-sally": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Romance"
+   ],
+   "directors": [
+    "Rob Reiner"
+   ],
+   "year": 1989,
+   "retro": true
+  },
+  "wicker": {
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Fantasy",
+    "Romance"
+   ],
+   "directors": [
+    "Alex Huston Fischer",
+    "Eleanor Wilson"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "wild-asia-3d": {
+   "genres": [
+    "Documentary"
+   ],
+   "directors": [],
+   "year": 2026,
+   "retro": false
+  },
+  "wild-at-heart": {
+   "genres": [
+    "Crime",
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "David Lynch"
+   ],
+   "year": 1990,
+   "retro": true
+  },
+  "wild-horse-nine": {
+   "genres": [
+    "Comedy",
+    "Crime",
+    "Drama"
+   ],
+   "directors": [
+    "Martin McDonagh"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "wildwood": {
+   "genres": [
+    "Adventure",
+    "Animation",
+    "Drama",
+    "Fantasy"
+   ],
+   "directors": [
+    "Travis Knight"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "witch-2016": {
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Horror"
+   ],
+   "directors": [
+    "Robert Eggers"
+   ],
+   "year": 2015,
+   "retro": false
+  },
+  "yellow-letters": {
+   "genres": [
+    "Drama"
+   ],
+   "directors": [
+    "Ilker Çatak"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "yesterday-island": {
+   "genres": [
+    "Comedy",
+    "Fantasy",
+    "Sci-Fi"
+   ],
+   "directors": [
+    "Sam Voutas"
+   ],
+   "year": 2025,
+   "retro": false
+  },
+  "you-can-see-everything": {
+   "genres": [
+    "Comedy",
+    "Crime",
+    "Documentary",
+    "Drama"
+   ],
+   "directors": [
+    "Nathan Fielder",
+    "Lance Oppenheim"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "zac-power": {
+   "genres": [
+    "Action",
+    "Animation",
+    "Comedy"
+   ],
+   "directors": [
+    "David Webster",
+    "Alexs Stadermann"
+   ],
+   "year": 2027,
+   "retro": false
+  },
+  "zero-a-d-the-birth-of-christ": {
+   "genres": [
+    "Drama",
+    "Thriller"
+   ],
+   "directors": [
+    "Alejandro Monteverde"
+   ],
+   "year": 2026,
+   "retro": false
+  }
+ }
+}

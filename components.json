@@ -1144,14 +1144,25 @@
       "gallery": "cinemelb/web/gallery.html#offbeat-page",
       "props": [],
       "states": [
-        "programme",
-        "old-films",
+        "with-films",
         "empty"
       ],
       "tokens": [
         "--velvet",
         "--velvet-2",
         "--curtain-deep",
+        "--cream",
+        "--accent",
+        "--accent-2",
+        "--radius",
+        "--line",
+        "--line-2",
+        "--panel",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--tap",
+        "--focus-ring",
         "--cine",
         "--cine-astor",
         "--cine-sun",
@@ -1169,30 +1180,16 @@
         "--cine-moonlight",
         "--cine-pentridge",
         "--cine-united",
-        "--cine-waverley",
-        "--cream",
-        "--shadow",
-        "--radius",
-        "--radius-sm",
-        "--text",
-        "--text-2",
-        "--text-3",
-        "--line",
-        "--line-2",
-        "--panel",
-        "--card-2",
-        "--accent",
-        "--accent-2",
-        "--tap"
+        "--cine-waverley"
       ],
       "a11y": {
         "element": "div.offbeat-page",
         "heading": "h1 Offbeat",
         "focusVisible": true,
-        "palette": "cream text on red curtain and dark per-cinema tones only"
+        "palette": "cream text on red curtain hero; room tones on marks and left rules; film cards reuse the poster-tile contrast"
       },
       "examples": [
-        "gallery/offbeat-page--programme"
+        "gallery/offbeat-page--with-films"
       ],
       "since": "2026-12-29"
     },
@@ -1239,6 +1236,59 @@
       "since": "2026-12-29"
     },
     {
+      "id": "alerts-page",
+      "name": "Alerts page",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.alerts",
+      "gallery": "cinemelb/web/gallery.html#alerts-page",
+      "props": [
+        {
+          "name": "main",
+          "type": "element",
+          "required": true
+        }
+      ],
+      "states": [
+        "empty",
+        "permission-default",
+        "permission-granted",
+        "permission-denied",
+        "permission-unsupported",
+        "match",
+        "no-match",
+        "error"
+      ],
+      "tokens": [
+        "--bg",
+        "--panel",
+        "--card",
+        "--line",
+        "--line-2",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--accent",
+        "--accent-2",
+        "--accent-dim",
+        "--accent-ink",
+        "--warn",
+        "--focus-ring",
+        "--radius",
+        "--radius-sm",
+        "--tap"
+      ],
+      "a11y": {
+        "element": "main with h1#alerts-title [tabindex=-1]",
+        "label": "alert kind select and value input have labels; form error is role=alert; #alert-status is a sr-only live region",
+        "actions": "remove/toggle are native buttons; permission toggle has aria-pressed and updates in place"
+      },
+      "examples": [
+        "gallery/alerts-page--empty"
+      ],
+      "since": "2026-12-30"
+    },
+    {
       "id": "usage-panel",
       "name": "Usage panel",
       "status": "stable",
@@ -1279,6 +1329,51 @@
         "gallery/usage-panel--snapshot"
       ],
       "since": "2026-12-29"
+    },
+    {
+      "id": "retro-page",
+      "name": "Retro page",
+      "status": "stable",
+      "source": "cinemelb/web/app.js",
+      "render": "window.CINEMELB.render.retro",
+      "gallery": "cinemelb/web/gallery.html#retro-page",
+      "props": [
+        {
+          "name": "main",
+          "type": "element",
+          "required": true
+        }
+      ],
+      "states": [
+        "with-films",
+        "empty"
+      ],
+      "tokens": [
+        "--velvet",
+        "--velvet-2",
+        "--curtain-deep",
+        "--cream",
+        "--accent",
+        "--accent-2",
+        "--radius",
+        "--line",
+        "--line-2",
+        "--panel",
+        "--text",
+        "--text-2",
+        "--text-3",
+        "--focus-ring"
+      ],
+      "a11y": {
+        "element": "div.offbeat-page.retro-page",
+        "heading": "h1 Retro",
+        "focusVisible": true,
+        "palette": "cream text on red curtain hero; film cards reuse the poster-tile contrast"
+      },
+      "examples": [
+        "gallery/retro-page--with-films"
+      ],
+      "since": "2026-12-30"
     }
   ]
 }

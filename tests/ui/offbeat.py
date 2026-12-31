@@ -49,6 +49,72 @@ def main() -> int:
         for entries in days.values():
             entries.sort()
 
+    # Expected film-first views at the fixed noon clock: Offbeat covers the
+    # next seven days at independent cinemas; Retro covers every upcoming
+    # screening of a film whose bundle retro flag is set.
+    def expected_films(accept):
+        rows_by_film = defaultdict(list)
+        for row in bundle["screenings"]:
+            date_idx, film_idx, minute, venue_idx = row[0], row[1], row[2], row[3]
+            if date_idx < today_idx:
+                continue
+            if date_idx == today_idx and minute < 12 * 60:
+                continue
+            film = bundle["films"][film_idx]
+            cinema = bundle["cinemas"][venue_idx]
+            if not accept(date_idx, film, cinema):
+                continue
+            rows_by_film[film_idx].append((date_idx, minute, venue_idx, cinema[0]))
+        out = {}
+        for film_idx, rows in rows_by_film.items():
+            rows.sort()
+            film = bundle["films"][film_idx]
+            out[film_idx] = {
+                "title": film[1],
+                "key": film[0],
+                "year": film[2],
+                "next": rows[0],
+                "cinemas": {r[3] for r in rows},
+                "rows": rows,
+            }
+        return out
+
+    def clock_label(minute):
+        hour, mins = divmod(minute, 60)
+        suffix = "am" if hour < 12 else "pm"
+        hour12 = hour % 12 or 12
+        return f"{hour12}{suffix}" if mins == 0 else f"{hour12}:{mins:02d}{suffix}"
+
+    def day_label(date_idx):
+        if date_idx == today_idx:
+            return "Today"
+        if date_idx == today_idx + 1:
+            return "Tomorrow"
+        d = date.fromisoformat(bundle["dates"][date_idx])
+        return f"{d:%a} {d.day} {d:%b}"
+
+    def expected_label(entry):
+        next_date, next_minute, _, cinema = entry["next"]
+        return (f"{entry['title']} — next {day_label(next_date)} "
+                f"at {clock_label(next_minute)} at {cinema}")
+
+    expected_offbeat = expected_films(
+        lambda date_idx, film, cinema:
+            "independent" in cinema[5] and date_idx <= today_idx + 6)
+    expected_retro = expected_films(
+        lambda date_idx, film, cinema: film[16] is True)
+    check(len(expected_offbeat) > 0 and len(expected_retro) > 0,
+          f"fixture: upcoming films exist ({len(expected_offbeat)} offbeat, "
+          f"{len(expected_retro)} retro)")
+
+    expected_rooms = defaultdict(lambda: {"films": set(), "sessions": 0})
+    for days in expected_week.items():
+        name = days[0]
+        for entries in days[1].values():
+            for _minute, film_idx, _title in entries:
+                expected_rooms[name]["films"].add(film_idx)
+                expected_rooms[name]["sessions"] += 1
+
     server, base = serve()
     try:
         with sync_playwright() as pw:
@@ -100,16 +166,16 @@ def main() -> int:
                 "    iconVisible: !!(box && box.width > 8 && box.height > 8),"
                 "    labelVisible: !!(lbox && lbox.width > 2),"
                 "    width: r.width, height: r.height}; })")
-            check(len(nav) == 6
+            check(len(nav) == 7
                   and [n["name"] for n in nav] ==
-                      ["Films", "Cinemas", "Offbeat", "IMAX", "Trending", "Stats"]
+                      ["Films", "Cinemas", "Offbeat", "Retro", "IMAX", "Trending", "Stats"]
                   and [n["visible"] for n in nav] ==
-                      ["Films", "Cinemas", "Offbeat", "IMAX", "", ""]
+                      ["Films", "Cinemas", "Offbeat", "Retro", "IMAX", "", ""]
                   and all(n["title"] == "" and n["iconVisible"]
                           and not n["labelVisible"] and n["height"] >= 44
                           and n["after"] in ("none", "normal", '""') for n in nav)
                   and all(n["srOnly"] and n["label"] and n["width"] >= 44
-                          for n in nav[4:]),
+                          for n in nav[5:]),
                   f"nav: named sections show labels, Trending/Stats stay symbols ({nav})")
             chips = page.evaluate(
                 "() => [...document.querySelectorAll('#filters .chip')].map(c => ({"
@@ -227,96 +293,94 @@ def main() -> int:
                           for a in trend["subnav"]),
                   f"trending: view tabs show only symbols with accessible names ({trend['subnav']})")
 
-            # Offbeat: every independent venue appears once, each card has its
-            # own theme and a seven-day programme captured from the bundle.
+            # Offbeat: film-first. A small strip previews every independent
+            # room once, then one poster card per film on in the next seven
+            # days, each with its next session captured from the bundle.
             page.goto(base + "#/offbeat", wait_until="networkidle")
-            page.wait_for_selector(".offbeat-card")
+            page.wait_for_selector(".offbeat-film")
             off = page.evaluate(
                 "() => { const main = document.getElementById('main');"
                 " return {title: document.title, h1: main.querySelector('h1')?.textContent.trim(),"
                 "   pine: getComputedStyle(document.documentElement)"
                 "     .getPropertyValue('--pine').trim(),"
+                "   sections: [...main.querySelectorAll('.offbeat-sec-head h2,"
+                "     .offbeat-rooms-head h2')].map(h => h.textContent.trim()),"
                 "   legacy: main.querySelectorAll("
-                "     '.offbeat-mini, .offbeat-blurb, .offbeat-line').length,"
-                "   cards: [...main.querySelectorAll('.offbeat-card')].map(c => ({"
-                "     name: c.querySelector('.offbeat-name')?.textContent.trim() || '',"
-                "     href: c.querySelector('.offbeat-name a')?.getAttribute('href') || '',"
-                "     go: c.querySelector('.offbeat-go')?.getAttribute('href') || '',"
-                "     tone: [...c.classList].find(x => x.startsWith('cine-')) || '',"
-                "     toneValue: getComputedStyle(c).getPropertyValue('--cine').trim(),"
-                "     empty: c.querySelector('.offbeat-empty')?.textContent.trim() || '',"
-                "     days: [...c.querySelectorAll('.offbeat-day')].map(d => ({"
-                "       date: d.getAttribute('data-date') || '',"
-                "       label: d.querySelector('.offbeat-day-label')?.textContent.trim() || '',"
-                "       films: [...d.querySelectorAll('.offbeat-film')]"
-                "         .map(f => f.textContent.trim()),"
-                "       times: [...d.querySelectorAll('.offbeat-time')]"
-                "         .map(f => f.textContent.trim()),"
-                "       sessionHrefs: [...d.querySelectorAll('.offbeat-session')]"
-                "         .map(a => a.getAttribute('href') || ''),"
-                "       more: d.querySelector('.offbeat-more')?.textContent.trim() || '',"
-                "       moreHref: d.querySelector('.offbeat-more')?.getAttribute('href') || ''"
-                "     }))})),"
-                "   olds: [...main.querySelectorAll('.offbeat-old')].map(o => ({"
-                "     year: o.querySelector('.offbeat-old-year')?.textContent.trim() || '',"
-                "     title: o.querySelector('.offbeat-old-title')?.textContent.trim() || '',"
-                "     href: o.querySelector('.offbeat-old-title')?.getAttribute('href') || ''})),"
+                "     '.offbeat-card, .offbeat-old, .offbeat-olds, .offbeat-week,"
+                "      .offbeat-grid, .offbeat-mini, .offbeat-blurb').length,"
+                "   rooms: [...main.querySelectorAll('.offbeat-room')].map(a => ({"
+                "     href: a.getAttribute('href') || '',"
+                "     label: a.getAttribute('aria-label') || '',"
+                "     short: a.querySelector('.offbeat-room-name')?.textContent.trim() || '',"
+                "     meta: a.querySelector('.offbeat-room-meta')?.textContent.trim() || '',"
+                "     tone: [...a.classList].find(x => x.startsWith('cine-')) || '',"
+                "     toneValue: getComputedStyle(a).getPropertyValue('--cine').trim(),"
+                "     height: a.getBoundingClientRect().height})),"
+                "   films: [...main.querySelectorAll('.offbeat-film')].map(a => ({"
+                "     href: a.getAttribute('href') || '',"
+                "     label: a.getAttribute('aria-label') || '',"
+                "     title: a.querySelector('.tile-title')?.textContent.trim() || '',"
+                "     meta: a.querySelector('.tile-meta')?.textContent.trim() || '',"
+                "     poster: !!a.querySelector('.tile-poster'),"
+                "     scores: a.querySelector('.tile-scores')?.textContent.trim() || ''})),"
                 "   scroll: document.documentElement.scrollWidth"
                 "     <= document.documentElement.clientWidth + 1}; }")
             check(off["title"] == "Offbeat \u2014 cinemelb" and off["h1"] == "Offbeat",
                   f"offbeat: exact title and h1 ({off['title']!r}, {off['h1']!r})")
             check(off["pine"] == "" and off["legacy"] == 0,
-                  f"offbeat: green tokens, blurbs, quotes and minis are gone ({off['pine']!r}, {off['legacy']})")
-            names = [c["name"] for c in off["cards"]]
-            check(len(names) == len(set(names)) and set(names) == independent,
-                  f"offbeat: every independent venue appears once ({len(names)}/{len(independent)})")
-            check(all(c["href"] == c["go"] and c["href"].startswith("#/cinema/")
-                      for c in off["cards"]),
-                  "offbeat: each themed card links to its venue page")
-            tones = [(c["tone"], c["toneValue"]) for c in off["cards"]]
+                  f"offbeat: old cards, old-soul list and green tokens are gone "
+                  f"({off['pine']!r}, {off['legacy']})")
+            check(off["sections"] == ["Independent cinemas", "On the screens this week"],
+                  f"offbeat: room strip and film grid headings ({off['sections']})")
+            room_hrefs = {unquote(r["href"]) for r in off["rooms"]}
+            check(len(off["rooms"]) == len(independent)
+                  and room_hrefs == {f"#/cinema/{name}" for name in independent},
+                  f"offbeat: every independent venue is previewed once "
+                  f"({len(off['rooms'])}/{len(independent)})")
+            room_meta_ok = True
+            for r in off["rooms"]:
+                name = unquote(r["href"])[len("#/cinema/"):]
+                exp = expected_rooms.get(name, {"films": set(), "sessions": 0})
+                n_f, n_s = len(exp["films"]), exp["sessions"]
+                want = (f"{n_f} film{'s' if n_f != 1 else ''} \u00b7 "
+                        f"{n_s} session{'s' if n_s != 1 else ''}") if n_s \
+                    else "Nothing in the next 7 days"
+                if r["meta"] != want or r["label"] != f"{name} \u2014 {want}":
+                    room_meta_ok = False
+                if n_s and r["short"] == name:
+                    room_meta_ok = False
+            check(room_meta_ok,
+                  "offbeat: room previews carry film and session counts for the next seven days")
+            tones = [(r["tone"], r["toneValue"]) for r in off["rooms"]]
             check(all(t.startswith("cine-") and v for t, v in tones)
-                  and len({v for _, v in tones}) == len(tones),
-                  f"offbeat: each card carries its own cinema tone ({len(set(tones))}/{len(tones)})")
-            programme_ok = True
-            day_checks = 0
-            for card in off["cards"]:
-                expected = expected_week.get(card["name"], {})
-                shown_dates = [d["date"] for d in card["days"]]
-                if shown_dates != sorted(expected):
-                    programme_ok = False
-                    break
-                if not expected and not card["empty"]:
-                    programme_ok = False
-                    break
-                for day in card["days"]:
-                    entries = expected[day["date"]]
-                    if day["label"] != ("Today" if day["date"] == today else
-                                        "Tomorrow" if day["date"] == bundle["dates"][today_idx + 1]
-                                        else day["label"]):
-                        programme_ok = False
-                    if day["films"] != [e[2] for e in entries[:2]]:
-                        programme_ok = False
-                    if len(day["times"]) != len(day["films"]) or not all(
-                            any(t.endswith(s) for s in ("am", "pm")) for t in day["times"]):
-                        programme_ok = False
-                    if len(day["sessionHrefs"]) != len(day["films"]) or not all(
-                            h.startswith("#/film/") for h in day["sessionHrefs"]):
-                        programme_ok = False
-                    extra = max(0, len(entries) - 2)
-                    if extra and (day["more"] != f"+{extra} more"
-                                  or unquote(day["moreHref"]) !=
-                                  f"#/cinema/{card['name']}/{day['date']}"):
-                        programme_ok = False
-                    if not extra and day["more"]:
-                        programme_ok = False
-                    day_checks += 1
-            check(programme_ok and day_checks > 0,
-                  f"offbeat: seven-day programmes match the bundle ({day_checks} venue-days)")
-            check(len(off["olds"]) <= 6 and all(
-                ((o["year"] == "Retro" or 1900 < int(o["year"]) <= 2005))
-                and o["title"] and o["href"].startswith("#/film/")
-                for o in off["olds"]),
-                f"offbeat: old-soul picks are pre-2006 or retrospective films ({len(off['olds'])})")
+                  and all(r["height"] >= 44 for r in off["rooms"]),
+                  f"offbeat: rooms keep their tone marks and tap targets ({len(tones)})")
+            films_by_href = {unquote(f["href"]): f for f in off["films"]}
+            check(len(off["films"]) == len(expected_offbeat) == len(films_by_href)
+                  and set(films_by_href) ==
+                      {f"#/film/{e['key']}" for e in expected_offbeat.values()},
+                  f"offbeat: every film on at the independents appears once "
+                  f"({len(off['films'])}/{len(expected_offbeat)})")
+            offbeat_meta_ok = True
+            for entry in expected_offbeat.values():
+                card = films_by_href.get(f"#/film/{entry['key']}")
+                if not card or not card["poster"]:
+                    offbeat_meta_ok = False
+                    continue
+                if card["label"] != expected_label(entry):
+                    offbeat_meta_ok = False
+                next_date, next_minute, _, _ = entry["next"]
+                tail = f" \u00b7 {day_label(next_date)}, {clock_label(next_minute)}"
+                if not card["meta"].endswith(tail):
+                    offbeat_meta_ok = False
+                if isinstance(entry["year"], int) and not card["meta"].startswith(
+                        f"{entry['year']} \u00b7 "):
+                    offbeat_meta_ok = False
+                if len(entry["cinemas"]) > 1 and f"{len(entry['cinemas'])} cinemas" not in card["meta"]:
+                    offbeat_meta_ok = False
+            check(offbeat_meta_ok,
+                  f"offbeat: film cards name the next session for all "
+                  f"{len(expected_offbeat)} films")
             check(off["scroll"], "offbeat: page fits 390px")
             page.set_viewport_size({"width": 320, "height": 800})
             page.wait_for_timeout(60)
@@ -324,6 +388,67 @@ def main() -> int:
                 "() => document.documentElement.scrollWidth"
                 " <= document.documentElement.clientWidth + 1"),
                 "offbeat: page fits 320px")
+            page.set_viewport_size({"width": 390, "height": 844})
+
+            # Retro: every upcoming retro film in every cinema, ordered by its
+            # next session, with the same poster-card treatment.
+            page.goto(base + "#/retro", wait_until="networkidle")
+            page.wait_for_selector(".retro-film")
+            retro = page.evaluate(
+                "() => { const main = document.getElementById('main');"
+                " return {title: document.title, h1: main.querySelector('h1')?.textContent.trim(),"
+                "   navCurrent: document.querySelector('#page-nav [aria-current=\"page\"]')"
+                "     ?.textContent.trim() || '',"
+                "   heading: main.querySelector('.offbeat-sec-head h2')?.textContent.trim() || '',"
+                "   rooms: main.querySelectorAll('.offbeat-room').length,"
+                "   films: [...main.querySelectorAll('.retro-film')].map(a => ({"
+                "     href: a.getAttribute('href') || '',"
+                "     label: a.getAttribute('aria-label') || '',"
+                "     title: a.querySelector('.tile-title')?.textContent.trim() || '',"
+                "     meta: a.querySelector('.tile-meta')?.textContent.trim() || '',"
+                "     poster: !!a.querySelector('.tile-poster')})),"
+                "   scroll: document.documentElement.scrollWidth"
+                "     <= document.documentElement.clientWidth + 1}; }")
+            check(retro["title"] == "Retro \u2014 cinemelb" and retro["h1"] == "Retro"
+                  and retro["navCurrent"] == "Retro",
+                  f"retro: exact title, h1 and active nav ({retro['title']!r}, {retro['h1']!r})")
+            check(retro["heading"] == "Classics on the big screen" and retro["rooms"] == 0,
+                  f"retro: film grid heading without the room strip ({retro['heading']!r})")
+            retro_by_href = {unquote(f["href"]): f for f in retro["films"]}
+            check(len(retro["films"]) == len(expected_retro) == len(retro_by_href)
+                  and set(retro_by_href) ==
+                      {f"#/film/{e['key']}" for e in expected_retro.values()},
+                  f"retro: every upcoming retro film appears once "
+                  f"({len(retro['films'])}/{len(expected_retro)})")
+            retro_ok = True
+            previous = None
+            for card in retro["films"]:
+                entry = next((e for e in expected_retro.values()
+                              if f"#/film/{e['key']}" == unquote(card["href"])), None)
+                if not entry or not card["poster"] or card["label"] != expected_label(entry):
+                    retro_ok = False
+                    continue
+                next_date, next_minute, _, _ = entry["next"]
+                stamp = (next_date, next_minute)
+                if previous is not None and stamp < previous:
+                    retro_ok = False
+                previous = stamp
+                tail = f" \u00b7 {day_label(next_date)}, {clock_label(next_minute)}"
+                if not card["meta"].endswith(tail):
+                    retro_ok = False
+                if len(entry["cinemas"]) > 1 and f"{len(entry['cinemas'])} cinemas" not in card["meta"]:
+                    retro_ok = False
+            check(retro_ok,
+                  f"retro: cards match the bundle and lead with the next session "
+                  f"({len(expected_retro)} films)")
+            check(retro["scroll"], "retro: page fits 390px")
+            page.set_viewport_size({"width": 320, "height": 800})
+            page.wait_for_timeout(60)
+            check(page.evaluate(
+                "() => document.documentElement.scrollWidth"
+                " <= document.documentElement.clientWidth + 1"),
+                "retro: page fits 320px")
+            page.set_viewport_size({"width": 390, "height": 844})
 
             # A bundle without a usage snapshot degrades to the stats page
             # without the repository section, not an error.
