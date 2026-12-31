@@ -87,6 +87,9 @@ jobs:
           restore-keys: |
             cinemelb-avail-v1-
 
+      - name: Merge committed metadata seed
+        run: uv run python scripts/merge_metadata.py
+
       - name: Check cached state
         id: state
         run: |

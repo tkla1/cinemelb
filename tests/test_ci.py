@@ -238,6 +238,88 @@ class CiHelperTests(unittest.TestCase):
         self.assertIn("CINEMELB_EGRESS_URL: ${{ vars.CINEMELB_EGRESS_URL }}", text)
 
 
+class MetadataSeedTests(unittest.TestCase):
+    def test_resolved_seed_beats_fresh_unresolved_cache(self):
+        from scripts.merge_metadata import merge_posters, merge_ratings
+
+        seed_rating = {
+            "imdb": 8.1,
+            "imdb_id": "tt0000001",
+            "mc": 90,
+            "confidence": "high",
+            "fetched_at": "2026-12-20T00:00:00Z",
+        }
+        miss = {"confidence": "low", "fetched_at": "2026-12-31T00:00:00Z"}
+        newer_good = {
+            "imdb": 8.2,
+            "imdb_id": "tt0000001",
+            "mc": 91,
+            "confidence": "high",
+            "fetched_at": "2026-12-31T00:00:00Z",
+        }
+        merged = merge_ratings({"film": seed_rating}, {"film": miss, "extra": miss})
+        self.assertEqual(merged["film"], seed_rating)
+        self.assertIn("extra", merged)
+        merged = merge_ratings({"film": seed_rating}, {"film": newer_good})
+        self.assertEqual(merged["film"], newer_good)
+
+        seed_poster = {
+            "url": "https://example.test/seed.jpg",
+            "status": "ok",
+            "confidence": "high",
+            "match_method": "ratings-id",
+            "resolver_version": 2,
+            "fetched_at": "2026-12-20T00:00:00Z",
+        }
+        poster_miss = {
+            "status": "missing",
+            "url": "",
+            "confidence": "low",
+            "fetched_at": "2026-12-31T00:00:00Z",
+        }
+        poster_newer = dict(seed_poster, fetched_at="2026-12-31T00:00:00Z")
+        merged = merge_posters(
+            {"film": seed_poster}, {"film": poster_miss, "extra": poster_miss}
+        )
+        self.assertEqual(merged["film"], seed_poster)
+        self.assertIn("extra", merged)
+        merged = merge_posters({"film": seed_poster}, {"film": poster_newer})
+        self.assertEqual(merged["film"], poster_newer)
+
+    def test_ci_workflows_merge_metadata_seed_before_export(self):
+        for name in ("refresh.yml", "availability.yml", "deploy.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("scripts/merge_metadata.py", text)
+            self.assertLess(
+                text.index("Restore refresh state cache"),
+                text.index("scripts/merge_metadata.py"),
+            )
+            self.assertLess(
+                text.index("scripts/merge_metadata.py"),
+                text.index("python -m cinemelb export"),
+            )
+
+    def test_committed_metadata_seeds_are_usable(self):
+        ratings = json.loads(
+            (ROOT / "data" / "ratings.seed.json").read_text(encoding="utf-8")
+        )
+        posters = json.loads(
+            (ROOT / "data" / "posters.seed.json").read_text(encoding="utf-8")
+        )
+        scored = sum(
+            1
+            for entry in ratings.values()
+            if any(entry.get(key) is not None for key in ("imdb", "rt", "mc"))
+        )
+        covers = sum(
+            1
+            for entry in posters.values()
+            if entry.get("status") == "ok" and entry.get("url")
+        )
+        self.assertGreaterEqual(scored, 100)
+        self.assertGreaterEqual(covers, 150)
+
+
 class _Resp:
     ok = True
     status_code = 200

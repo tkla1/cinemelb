@@ -3220,6 +3220,35 @@ are refreshed by the normal pipeline.
 No bundle schema, UI or token change. Rollback reverts those modules and rebuilds
 the cached ratings, posters and catalog.
 
+### D-072 Committed metadata seeds overlay restored CI caches (2026-12-31)
+
+Context: the deployed bundle after refresh run `52920080932` still had `rated: 0`
+of 224 films and only 100 covers, while the local caches held 153 scored films and
+174 resolved covers. The GitHub Actions state cache had filled with fresh
+unresolved misses from earlier runs; export hides low-confidence rows and
+unverified resolver covers, and the 60-lookup OMDb limit plus fresh-miss caching
+kept the live site bare across days of green refresh runs.
+
+Decision: commit the validated snapshots as `data/ratings.seed.json` and
+`data/posters.seed.json` (the live `data/ratings.json`/`data/posters.json` stay
+gitignored). `scripts/merge_metadata.py` overlays a seed onto the restored cache:
+per key it keeps the entry with stronger resolved evidence — ratings count scores,
+a known IMDb id, no review flag, confidence; posters prefer ok URLs, confidence,
+ratings-id matches and newer resolver versions — with newer `fetched_at` breaking
+ties; cache-only keys are preserved. `refresh.yml`, `availability.yml` and
+`deploy.yml` run the merge after restoring the state cache and before enriching
+or exporting, and the refresh job saves the merged caches onward.
+
+Rejected: tracking the live cache files directly (a cache restore overwrites them
+before export); merging only in the refresh job (the push deploy and hourly
+availability exports could still publish the stale cache); a manual refresh
+dispatch (slow, flaky coverage gate, and does not fix push deploys).
+
+Consequences: AC-009 and AC-062; `scripts/merge_metadata.py`,
+`tests/test_ci.py`, the three workflows, `docs/reference.md`, and the committed
+seed files. No UI, bundle schema or token change. Rollback deletes the seed files
+and workflow steps; the restored Actions cache continues to work as before.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |
@@ -3268,11 +3297,12 @@ the cached ratings, posters and catalog.
 | 41 (complete 2026-12-30) | Rename the `#/` top-level section label to **Films** (D-067): `pageNav` and static `index.html` show Films; internal `data-nav="today"`, route, calendar symbol and date badges unchanged | AC-073/081 green via `tests/ui/offbeat.py` (visible nav labels Films/Cinemas/Offbeat/IMAX), `tests/ui/layout.py`; all 8 UI suites, static, budget, security, bundle and 246 unit tests pass | Revert the two visible labels and test/doc assertions back to Today; no token, bundle, CSS or route change |
 | 42 (complete 2026-12-30) | Mobile controls row (D-069): GPS symbol button, pin/address disclosure, compact chips ("In time"), Filters disclosure with 2-column selects; desktop unchanged | AC-025/077 green via `tests/ui/layout.py`; all UI suites, static, budget, security, bundle and unit tests pass | Revert `#controls` markup, disclosure JS/CSS, icons and test clicks; restore chip and inline address rows |
 | 43 (complete 2026-12-30) | Film-centric Offbeat and Retro page (D-070): Offbeat shows a compact tone preview per independent venue then a poster grid of upcoming films; new `#/retro` page and Retro nav item; film rows carry catalog-backed year and `retro` flag (bundle v9) | AC-009/073/078/081/082 green via `tests/ui/offbeat.py`, `tests/ui/layout.py`, `tests/test_export.py`; full ladder passes | Revert Offbeat/Retro renderers, CSS, nav item, gallery/manifest entry, bundle `retro` flag/year fallback and tests; restore venue-card Offbeat |
+| 44 (complete 2026-12-31) | Committed metadata seeds overlay restored CI caches (D-072): `ratings.seed.json` / `posters.seed.json` merged by `scripts/merge_metadata.py` in refresh, availability and deploy before enrich/export | AC-009/062 green via `tests/test_ci.py`, full unit suite, static checks, bundle/security/budget gates; live bundle `rated` and `posters` counts restored after deploy | Revert workflow merge steps and seed files; restored Actions cache resumes its old behavior |
 
 Rules: no phase starts before its decision exists; phase 1 is the substrate; each phase
 names its AC ids; budgets (`check_budget.py`) run in every phase, not at the end.
 
-State 2026-12-30: phases 1–43 are all complete; no phase is open, and the next one is
+State 2026-12-31: phases 1–44 are all complete; no phase is open, and the next one is
 appended together with its decision. Each row records the checks and budget figures **as
 measured in that phase**, so the older numbers (260/100/12/6 KB caps, 22–27 components,
 25 tokens) are history, not current values — §8, §9 and §13 carry those. Two numbering

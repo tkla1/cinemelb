@@ -312,6 +312,12 @@ its score to the original. No request touches RT's robots-disallowed `/search`.
 That path is against RT/MC's terms and stays opt-in — see
 `docs/api-reference/rt-metacritic.md`. Everything lands in `data/ratings.json`
 (gitignored); `export` bakes it in, and `--no-ratings` leaves the fields null.
+The validated cache is also committed as `data/ratings.seed.json`. Every workflow
+that restores the state cache runs `scripts/merge_metadata.py` before enriching or
+exporting: it overlays the seed onto the restored cache, preferring resolved
+evidence (scores, a known IMDb id, no review flag) and newer resolved updates,
+while preserving extra cache-only keys. The refresh job saves the merged cache,
+so a stale unresolved CI cache cannot hide scores.
 
 ## Posters — resolve a real cover for every film
 
@@ -337,7 +343,10 @@ Films with no confident match keep their venue's poster if it is real (Palace's
 `/poster/` endpoint is always its logo, so it is treated as a placeholder), and
 otherwise render a typographic tile. Venue posters are exempt from the rating-id
 check. Cached URLs are requested at 300×444 from the IMDb image CDN, roughly
-16 KB per cover.
+16 KB per cover. The committed `data/posters.seed.json` is merged into the
+restored CI poster cache by the same `scripts/merge_metadata.py` step, preferring
+ok URLs, higher confidence, ratings-id matches and newer resolver versions or
+timestamps so a fresh CI miss cannot replace a validated cover.
 
 ## Automation (GitHub Actions)
 
@@ -348,9 +357,11 @@ periodic data workflows and a push-triggered deploy-only workflow:
   Saturday 16:00 for weekend listings) scrapes all venues with a single
   `run_id`, retries failed venues once, gates coverage (every active venue
   attempted, no missing programme, non-zero sessions, no emptied programme),
-  refreshes ratings/posters/availability, exports,
+  merges the committed metadata seeds, refreshes ratings/posters/availability, exports,
   runs the T1 checks, deploys with pinned Wrangler 4.166.0, and writes
-  `data/refresh-status.json` from the write-scoped `record` job.
+  `data/refresh-status.json` from the write-scoped `record` job. `refresh.yml`,
+  `availability.yml` and `deploy.yml` all run `scripts/merge_metadata.py` after
+  restoring the state cache and before enriching or exporting.
 - **`.github/workflows/availability.yml`** (hourly 11:17–23:17 Melbourne, off the top of the hour) shares
   concurrency group `refresh`, restores the refresh state cache read-only plus
   its own `data/availability.json` cache, runs `cinemelb availability`,
