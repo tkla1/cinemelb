@@ -3189,6 +3189,33 @@ Consequences: AC-009, AC-073, AC-078, AC-081 updated, AC-082 added; bundle v9;
 gallery, `tests/test_export.py`, `tests/ui/{offbeat,layout,alias}.py`, docs. No token
 change. Check `tests/ui/offbeat.py` (rooms, films, retro route) and full ladder.
 
+### D-071 Verified poster reuse, legacy OMDb retry and catalog-year truth (2026-12-31)
+
+Context: metadata audits found three stale-cache defects. Old exact-title covers
+could disagree with a known rating id; fresh OMDb-only rows could still lack
+Metacritic chips because caches predating OMDb were skipped; a stripped programme
+prefix (`La Scala: ...`) could tie with an older namesake; and venue listing
+years disagreed with canonical IMDb years.
+
+Decision: when ratings names an accepted IMDb id, posters resolve through IMDb's
+suggestion-by-id endpoint and accept only that id (no title lookalike fallback);
+a cached cover with a different id is stale and re-resolved. Fresh high-confidence
+rows with no `omdb` source, no Metacritic score and no review flag are retried
+when an OMDb key exists. In the confidence gate, candidates whose raw IMDb title
+matches the raw listing title (case/whitespace folded, prefixes kept) win before
+vote sorting. Catalog build and export prefer the IMDb year over the venue year.
+
+Rejected: keeping title-matched posters alongside a verified id (borrows a
+remake's cover); accepting stale fresh caches until TTL (leaves chips missing);
+stripping prefixes during the tie-break (reintroduces the La Scala namesake);
+venue year first (mis-years recent films and can flip the Retro flag).
+
+Consequences: AC-062 and `tests/test_{ratings,posters,export}.py`; `ratings.py`,
+`posters.py`, `export.py`, `scripts/build_catalog.py`, `data/catalog.json`;
+`data/ratings.json` and `data/posters.json` are refreshed by the normal pipeline.
+No bundle schema, UI or token change. Rollback reverts those modules and rebuilds
+the cached ratings, posters and catalog.
+
 ## 11. Phase plan
 
 | Phase | Scope (<=1 component or surface) | Acceptance check | Rollback boundary |

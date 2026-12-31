@@ -75,6 +75,8 @@ class TestBundleAliases(unittest.TestCase):
             catalog={
                 "parky": {"genres": ["Drama"], "directors": [],
                           "year": 1999, "retro": True},
+                "new": {"genres": [], "directors": [],
+                        "year": 2004, "retro": True},
             },
         )
         rows = {row[0]: row for row in bundle["films"]}
@@ -82,7 +84,9 @@ class TestBundleAliases(unittest.TestCase):
         self.assertIs(rows["parky"][16], True)
         self.assertEqual(rows["old"][2], 1985)
         self.assertIs(rows["old"][16], True)
-        self.assertIs(rows["new"][16], False)
+        # The catalog's canonical IMDb year outranks the venue's listing year.
+        self.assertEqual(rows["new"][2], 2004)
+        self.assertIs(rows["new"][16], True)
         self.assertIs(rows["tagged"][16], True)
         self.assertIs(rows["dune"][16], False)
         broken = dict(bundle)

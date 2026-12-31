@@ -344,7 +344,11 @@ contribute no score, source link or IMDb id, so a wrong guess stays hidden even
 if an older cache held one. The matcher uses a ±10-minute runtime window for
 2025+ releases (±5 for older titles), prefers a compatible recent release over
 an older vote leader, and marks a vote-leading candidate with a mismatched known
-runtime for review. Scores are printed on the collapsed film card
+runtime for review. When the listing keeps a programme prefix such as
+`La Scala:`, a candidate whose raw IMDb title matches the raw listing title
+wins before vote sorting, so a short older namesake cannot take its place. A
+fresh cached row that predates OMDb enrichment (`source` lacks `omdb`, no
+Metacritic score, no review flag) is retried when an OMDb key is available. Scores are printed on the collapsed film card
 (`IMDb 7.5 · RT 83% · MC 55`) as well as in its expanded body and on the film
 page, so the Top rated sort has something visible to order by. A missing score
 is not rendered — never a dash or a zero — and each chip links to its source.
@@ -354,11 +358,12 @@ source.
 **Covers.** Posters are resolved at build time by `python -m cinemelb posters`
 and cached in `data/posters.json`. Venue feeds were the original source, but
 Palace answers every `/poster/<name>` request with the same Palace Cinemas logo,
-so a third of the catalogue was wearing the house advert as a cover. The
-resolver asks IMDb's public search-suggestion endpoint and accepts only an
-exact normalised-title match, a near-exact match with a year within one, or a
-candidate whose id matches the accepted high-confidence rating. A resolver
-cover with a mismatched `ratings-id` is ignored and re-resolved; a hidden rating
+so a third of the catalogue was wearing the house advert as a cover. When the
+accepted rating names an IMDb id, the resolver asks IMDb's suggestion endpoint
+for that exact id and accepts only it; if that id has no result, no title
+lookalike stands in. Without a rating id, it accepts only an exact normalised
+title match or a near-exact match with a year within one. A cached cover whose
+id disagrees with the accepted rating is stale and re-resolved; a hidden rating
 never exposes a resolver cover. A film with no confident match keeps its venue
 poster when that poster is real (venue posters are exempt from the rating-id
 check), and otherwise gets a typographic tile in the UI. The image is requested
@@ -380,8 +385,9 @@ several). It hides the day rail.
 grid lists every film with the bundle's `retro` flag and upcoming screenings,
 ordered by next session, with year badge, next session time and venue; the flag
 is the catalog override when set, otherwise true for a 1901–2005 year or a
-`Retrospective`/`Classic` genre. Film rows carry the catalog year as a fallback,
-and the bundle is version 9. Retro has its own labelled nav item between Offbeat
+`Retrospective`/`Classic` genre. Catalog years come from IMDb when matched and
+take precedence over venue listing years; film rows fall back to the catalog
+year, and the bundle is version 9. Retro has its own labelled nav item between Offbeat
 and IMAX and hides the day rail.
 
 **Data freshness** appears in two places. The footer meta names `sessions

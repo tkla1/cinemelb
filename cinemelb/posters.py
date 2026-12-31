@@ -256,6 +256,23 @@ def suggest(title: str, session: requests.Session,
     return _normalise_candidates(reply.json())
 
 
+def suggest_id(imdb_id: str, session: requests.Session,
+               timeout: float = 20.0) -> list[dict]:
+    """Ask the same endpoint for one exact IMDb title id.
+
+    The id lookup avoids the title-search ambiguity that lets a re-release or
+    repertory title borrow a remake's cover: the suggestion endpoint returns
+    the row for that exact tconst, poster included.
+    """
+    imdb_id = str(imdb_id or "").strip()
+    if not re.fullmatch(r"tt\d+", imdb_id):
+        return []
+    url = f"{SUGGEST}/t/{quote(imdb_id)}.json"
+    reply = session.get(url, timeout=timeout)
+    reply.raise_for_status()
+    return _normalise_candidates(reply.json())
+
+
 def choose(candidates: Iterable[dict], title: str, year: int | None,
            imdb_id: str = "") -> dict | None:
     """Pick the candidate that is the same film, or nothing.
@@ -276,12 +293,22 @@ def choose(candidates: Iterable[dict], title: str, year: int | None,
             continue
         if not candidate.get("url"):
             continue
+        if imdb_id and candidate.get("id") == imdb_id:
+            return {**candidate, "confidence": "high", "method": "ratings-id"}
+    if imdb_id:
+        # The ratings pass named one exact film. If the suggestion answer does
+        # not contain that id, no title lookalike may stand in for its cover.
+        return None
+
+    for candidate in candidates:
+        if candidate.get("kind") not in _FILM_KINDS:
+            continue
+        if not candidate.get("url"):
+            continue
         key = _match_key(candidate.get("title") or "")
         if not key:
             continue
         cand_year = candidate.get("year")
-        if imdb_id and candidate.get("id") == imdb_id:
-            return {**candidate, "confidence": "high", "method": "ratings-id"}
         if key == wanted:
             distance = abs(int(cand_year) - year) if (year and cand_year) else 0
             exact.append((distance, candidate))
@@ -320,7 +347,10 @@ def resolve(film: Mapping[str, Any], session: requests.Session,
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     try:
-        candidates = suggest(title, session)
+        if imdb_id:
+            candidates = suggest_id(imdb_id, session)
+        else:
+            candidates = suggest(title, session)
     except Exception as exc:                                     # noqa: BLE001
         entry["error"] = f"{type(exc).__name__}: {exc}"[:200]
         return entry
@@ -347,12 +377,14 @@ def resolve(film: Mapping[str, Any], session: requests.Session,
 
 def is_stale_cover(entry: Mapping[str, Any] | None,
                    verified_imdb_id: str) -> bool:
-    """True when a ratings-derived cover points at a rejected rating id."""
+    """True when a resolved cover disagrees with the accepted IMDb id."""
     if not isinstance(entry, Mapping) or entry.get("status") != "ok":
         return False
-    if entry.get("match_method") != "ratings-id":
-        return False
-    return str(entry.get("imdb_id") or "") != str(verified_imdb_id or "")
+    entry_id = str(entry.get("imdb_id") or "")
+    verified = str(verified_imdb_id or "")
+    if entry.get("match_method") == "ratings-id":
+        return entry_id != verified
+    return bool(verified) and entry_id != verified
 
 
 def enrich(

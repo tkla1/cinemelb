@@ -599,6 +599,21 @@ class TestMetadataRegressions(unittest.TestCase):
         )
         self.assertIsNone(match)
 
+    def test_raw_prefixed_title_beats_stripped_namesake(self):
+        older = self._candidate("tt3359868", 2015, 92)
+        older["title"] = "Force of Destiny"
+        newer = self._candidate("tt38265114", 2025, 92)
+        newer["title"] = "La Scala: The Force of Destiny"
+        match = ratings._gate(
+            [older, newer], year=None, runtime=92,
+            ratings={"tt3359868": (5.9, 800), "tt38265114": (7.5, 12)},
+            arthouse=True, title="La Scala: The Force of Destiny",
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(match.imdb_id, "tt38265114")
+        self.assertEqual(match.candidate_year, 2025)
+        self.assertFalse(match.needs_review)
+
     def test_eugene_onegin_old_vote_leader_needs_review(self):
         match = ratings._gate(
             [
@@ -1041,6 +1056,107 @@ class TestEnrich(unittest.TestCase):
             self.assertIsNone(entry["imdb_votes"])
             self.assertEqual(entry["rt_url"], "")
             self.assertEqual(entry["mc_url"], "")
+
+    def test_fresh_cached_row_without_omdb_is_retried_for_scores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _tiny_imdb_dir(root)
+            cache_path = root / "ratings.json"
+            key = ratings.cache_key("The Matrix", 1999)
+            old = {
+                "imdb_id": "tt0133093",
+                "imdb": 8.7,
+                "imdb_votes": 2100000,
+                "rt": None,
+                "rt_url": "",
+                "mc": None,
+                "mc_url": "",
+                "confidence": "high",
+                "source": ["imdb-basics", "imdb-bulk"],
+                "fetched_at": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"),
+                "match_method": "exact",
+                "match_score": 1.0,
+                "match_margin": 1.0,
+                "needs_review": False,
+            }
+            cache_path.write_text(json.dumps({key: old}), encoding="utf-8")
+
+            def handler(url, kw):
+                if "omdbapi.com" in url:
+                    return {
+                        "Response": "True",
+                        "imdbRating": "8.7",
+                        "Ratings": [
+                            {"Source": "Rotten Tomatoes", "Value": "88%"},
+                            {"Source": "Metacritic", "Value": "73/100"},
+                        ],
+                    }
+                return {}
+
+            session = FakeSession(handler)
+            result = ratings.enrich(
+                [{
+                    "key": "matrix",
+                    "title": "The Matrix",
+                    "year": 1999,
+                    "runtime_minutes": 136,
+                    "arthouse": True,
+                }],
+                cache_path=cache_path,
+                omdb_key="test-key",
+                session=session,
+                pace=0,
+            )
+            entry = result["cache"][key]
+            self.assertEqual(result["stats"]["cached"], 0)
+            self.assertEqual(entry["mc"], 73)
+            self.assertEqual(entry["rt"], 88)
+            self.assertIn("omdb", entry["source"])
+            self.assertTrue(any("omdbapi.com" in url for url, _ in session.calls))
+
+    def test_cached_row_already_using_omdb_is_not_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _tiny_imdb_dir(root)
+            cache_path = root / "ratings.json"
+            key = ratings.cache_key("The Matrix", 1999)
+            old = {
+                "imdb_id": "tt0133093",
+                "imdb": 8.7,
+                "imdb_votes": 2100000,
+                "rt": 88,
+                "rt_url": "",
+                "mc": 73,
+                "mc_url": "",
+                "confidence": "high",
+                "source": ["imdb-basics", "imdb-bulk", "omdb"],
+                "fetched_at": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"),
+                "match_method": "exact",
+                "match_score": 1.0,
+                "match_margin": 1.0,
+                "needs_review": False,
+            }
+            cache_path.write_text(json.dumps({key: old}), encoding="utf-8")
+            session = FakeSession(lambda url, kw: {})
+            result = ratings.enrich(
+                [{
+                    "key": "matrix",
+                    "title": "The Matrix",
+                    "year": 1999,
+                    "runtime_minutes": 136,
+                    "arthouse": True,
+                }],
+                cache_path=cache_path,
+                omdb_key="test-key",
+                session=session,
+                pace=0,
+            )
+            self.assertEqual(result["stats"]["cached"], 1)
+            self.assertFalse(
+                any("omdbapi.com" in url for url, _ in session.calls)
+            )
 
     def test_empty_title_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:

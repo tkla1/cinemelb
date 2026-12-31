@@ -63,6 +63,12 @@ class TestChoose(unittest.TestCase):
         self.assertEqual(pick["id"], "tt0094625")
         self.assertEqual(pick["method"], "ratings-id")
 
+    def test_imdb_id_must_match_or_nothing_is_borrowed(self) -> None:
+        candidates = [candidate("tt9999999", "Akira", 1988)]
+        self.assertIsNone(
+            posters.choose(candidates, "Akira", 1988, imdb_id="tt0094625")
+        )
+
     def test_short_title_does_not_borrow_a_longer_title(self) -> None:
         # The real failure that motivated the strict gate: "BFF26 Hill" was
         # being given Notting Hill's poster.
@@ -89,6 +95,47 @@ class TestChoose(unittest.TestCase):
     def test_ignores_candidates_without_an_image(self) -> None:
         candidates = [dict(candidate("tt1", "Akira", 1988), url="")]
         self.assertIsNone(posters.choose(candidates, "Akira", 1988))
+
+
+class _SuggestionSession:
+    def __init__(self, payload: dict) -> None:
+        self.payload = payload
+        self.urls: list[str] = []
+
+    def get(self, url, **kwargs):
+        self.urls.append(url)
+        outer = self
+
+        class Reply:
+            def raise_for_status(self) -> None:
+                pass
+
+            def json(self):
+                return outer.payload
+
+        return Reply()
+
+
+class TestResolveById(unittest.TestCase):
+    def test_resolve_uses_the_id_endpoint_when_ratings_resolved_one(self) -> None:
+        payload = {
+            "d": [{
+                "id": "tt0094625", "l": "Akira", "y": 1988, "qid": "movie",
+                "i": {"imageUrl": "https://m.media-amazon.com/images/M/A@._V1_.jpg"},
+            }]
+        }
+        session = _SuggestionSession(payload)
+        entry = posters.resolve({"title": "Akira", "year": 2026}, session,
+                                imdb_id="tt0094625")
+        self.assertEqual(entry["status"], "ok")
+        self.assertEqual(entry["imdb_id"], "tt0094625")
+        self.assertEqual(entry["match_method"], "ratings-id")
+        self.assertTrue(session.urls[0].endswith("/suggestion/t/tt0094625.json"))
+
+    def test_malformed_id_never_calls_the_endpoint(self) -> None:
+        session = _SuggestionSession({"d": []})
+        self.assertEqual(posters.suggest_id("not-an-id", session), [])
+        self.assertEqual(session.urls, [])
 
 
 class TestPosterUrl(unittest.TestCase):
@@ -136,6 +183,13 @@ class TestPosterFor(unittest.TestCase):
         self.assertTrue(posters.is_stale_cover(old, "tt37118301"))
         self.assertTrue(posters.is_stale_cover(old, ""))
         self.assertFalse(posters.is_stale_cover(old, "tt0415160"))
+
+    def test_title_matched_cover_is_stale_once_a_different_id_is_known(self) -> None:
+        old = {"status": "ok", "match_method": "exact",
+               "imdb_id": "tt0415160", "url": "https://img/old.jpg"}
+        self.assertTrue(posters.is_stale_cover(old, "tt37118301"))
+        self.assertFalse(posters.is_stale_cover(old, "tt0415160"))
+        self.assertFalse(posters.is_stale_cover(old, ""))
 
     def test_rejects_mismatched_resolver_cover_and_keeps_venue(self) -> None:
         film = {"key": "minotaur",

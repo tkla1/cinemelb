@@ -1051,7 +1051,7 @@ class ImdbIndex:
             if exact:
                 return _gate(
                     exact, year=year, runtime=runtime, ratings=self.ratings,
-                    arthouse=arthouse,
+                    arthouse=arthouse, title=title,
                 )
 
         for key in keys:
@@ -1059,14 +1059,14 @@ class ImdbIndex:
             if aka:
                 return _gate(
                     aka, year=year, runtime=runtime, ratings=self.ratings,
-                    arthouse=arthouse,
+                    arthouse=arthouse, title=title,
                 )
 
         fuzzy = self._fuzzy(info.loose)
         if fuzzy:
             return _gate(
                 fuzzy, year=year, runtime=runtime, ratings=self.ratings,
-                arthouse=arthouse,
+                arthouse=arthouse, title=title,
             )
         return None
 
@@ -1114,6 +1114,7 @@ def _as_candidates(rows: Iterable[Mapping[str, Any]], method: str) -> list[dict[
     return [
         {
             "tconst": row["tconst"],
+            "title": row.get("title", ""),
             "year": row.get("year"),
             "runtime": row.get("runtime"),
             "method": method,
@@ -1199,6 +1200,11 @@ def _uses_recent_runtime(candidate: Mapping[str, Any], year: int | None) -> bool
     return _runtime_tolerance(candidate.get("year"), year) == _RECENT_RUNTIME_TOLERANCE
 
 
+def _raw_title_key(value: Any) -> str:
+    """Case-folded raw title with whitespace collapsed, keeping prefixes."""
+    return re.sub(r"\s+", " ", _ascii_fold(str(value or ""))).strip().casefold()
+
+
 def _gate(
     candidates: list[dict[str, Any]],
     *,
@@ -1206,6 +1212,7 @@ def _gate(
     runtime: int | None,
     ratings: Mapping[str, tuple[float, int]],
     arthouse: bool | None,
+    title: str = "",
 ) -> Match | None:
     """Apply the A/B/C/D confidence gate.
 
@@ -1245,6 +1252,18 @@ def _gate(
         if not compatible:
             return None
         pool = compatible
+
+    # A venue prefix such as "La Scala:" is stripped by normalisation, which
+    # can make a short older film tie with the actual prefixed title.  When
+    # the raw listing matches an IMDb primary title exactly, trust that match.
+    raw_key = _raw_title_key(title)
+    if raw_key:
+        raw_matches = [
+            candidate for candidate in pool
+            if _raw_title_key(candidate.get("title")) == raw_key
+        ]
+        if raw_matches:
+            pool = raw_matches
 
     pool.sort(key=lambda c: (-c["score"], -c["votes"], c.get("year") or 9999))
     top = pool[0]
@@ -2777,6 +2796,14 @@ def enrich(
             and bool(old.get("imdb_id"))
             and old.get("rt") is None
         )
+        missing_omdb = (
+            bool(omdb_key)
+            and isinstance(old, dict)
+            and bool(old.get("imdb_id"))
+            and not old.get("needs_review")
+            and old.get("mc") is None
+            and "omdb" not in _as_list(old.get("source"))
+        )
         stale_review = (
             isinstance(old, dict)
             and bool(old.get("needs_review"))
@@ -2791,7 +2818,7 @@ def enrich(
             )
         )
         if (isinstance(old, dict) and _is_fresh(old, ttl_days)
-                and not missing_rt and not stale_review):
+                and not missing_rt and not missing_omdb and not stale_review):
             stats["cached"] += 1
             _count_scores(stats, old)
             emit(key or ck, old, "cached")

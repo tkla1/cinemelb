@@ -391,11 +391,11 @@
    "genres": [
     "Adventure",
     "Animation",
-    "Comedy",
-    "Family"
+    "Comedy"
    ],
    "directors": [
-    "Bo Welch"
+    "Alessandro Carloni",
+    "Erica Rivinoja"
    ],
    "year": 2026,
    "retro": false
@@ -508,28 +508,24 @@
    "genres": [
     "Action",
     "Crime",
-    "Drama",
-    "Family",
-    "Romance"
+    "Drama"
    ],
    "directors": [
-    "Ganesh K. Babu"
+    "Gopichand Malineni"
    ],
-   "year": 2023,
+   "year": 2026,
    "retro": false
   },
   "dada-telugu": {
    "genres": [
     "Action",
     "Crime",
-    "Drama",
-    "Family",
-    "Romance"
+    "Drama"
    ],
    "directors": [
-    "Ganesh K. Babu"
+    "Gopichand Malineni"
    ],
-   "year": 2023,
+   "year": 2026,
    "retro": false
   },
   "dead-lover": {
@@ -793,14 +789,13 @@
   "fox": {
    "genres": [
     "Comedy",
-    "Drama",
     "Fantasy",
-    "War"
+    "Sci-Fi"
    ],
    "directors": [
-    "Adrian Goiginger"
+    "Dario Russo"
    ],
-   "year": 2022,
+   "year": 2025,
    "retro": false
   },
   "further-mis-adventures-of-cliff-booth": {
@@ -1034,10 +1029,21 @@
    "directors": [
     "Peter Farrelly"
    ],
-   "year": 2027,
+   "year": 2026,
    "retro": false
   },
   "i-play-rocky-boxing-day-previews": {
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "directors": [
+    "Peter Farrelly"
+   ],
+   "year": 2026,
+   "retro": false
+  },
+  "i-play-rocky-in-35mm": {
    "genres": [
     "Comedy",
     "Drama"
@@ -1062,14 +1068,13 @@
   },
   "ink": {
    "genres": [
-    "Action",
     "Drama",
-    "Fantasy"
+    "Thriller"
    ],
    "directors": [
-    "Jamin Winans"
+    "Danny Boyle"
    ],
-   "year": 2009,
+   "year": 2026,
    "retro": false
   },
   "inland-empire": {
@@ -1156,21 +1161,24 @@
   "king": {
    "genres": [
     "Action",
+    "Crime",
     "Drama",
     "Thriller"
    ],
    "directors": [
-    "David Michôd"
+    "Siddharth Anand"
    ],
-   "year": 2019,
+   "year": 2026,
    "retro": false
   },
   "king-hindi": {
    "genres": [
+    "Action",
+    "Crime",
     "Drama"
    ],
    "directors": [
-    "David Michôd"
+    "Siddharth Anand"
    ],
    "year": 2026,
    "retro": false
@@ -1178,13 +1186,14 @@
   "king-hindi-eng-sub": {
    "genres": [
     "Action",
+    "Crime",
     "Drama",
     "Thriller"
    ],
    "directors": [
-    "David Michôd"
+    "Siddharth Anand"
    ],
-   "year": 2019,
+   "year": 2026,
    "retro": false
   },
   "kneecap": {
@@ -1288,8 +1297,10 @@
     "Animation",
     "Comedy"
    ],
-   "directors": [],
-   "year": null,
+   "directors": [
+    "Denis Chernov"
+   ],
+   "year": 2025,
    "retro": false
   },
   "little-shop-of-horrors": {
@@ -1940,9 +1951,9 @@
     "Drama"
    ],
    "directors": [
-    "Tina Satter"
+    "Kiran Abbavaram"
    ],
-   "year": 2023,
+   "year": 2026,
    "retro": false
   },
   "rear-window": {
@@ -2327,14 +2338,14 @@
   },
   "twin-peaks-fire-walk-with-me": {
    "genres": [
-    "Crime",
     "Drama",
+    "Horror",
     "Mystery"
    ],
    "directors": [
     "David Lynch"
    ],
-   "year": 1989,
+   "year": 1992,
    "retro": true
   },
   "twin-peaks-the-return-ep-1-9": {

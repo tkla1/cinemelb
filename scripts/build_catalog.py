@@ -271,7 +271,7 @@ def main() -> None:
             clean = " ".join(str(name).split())
             if clean and clean not in directors:
                 directors.append(clean)
-        year = db_year or imdb_years.get(tconst)
+        year = imdb_years.get(tconst) or db_year
         raw_retro = any(
             str(value).strip().lower() in ("retrospective", "classic")
             for value in db_genres

@@ -315,7 +315,7 @@ def build_bundle(
         enriched = catalog_map.get(f["key"]) or {}
         genres = enriched.get("genres") or f.get("genres") or []
         directors = enriched.get("directors") or f.get("directors") or []
-        year = f.get("year") or enriched.get("year")
+        year = enriched.get("year") or f.get("year")
         # Retro is decided once, in the catalog builder: a pre-2006 release or
         # a programme tag for retrospective/classic seasons. Older catalogs
         # without the flag fall back to the same rule here.

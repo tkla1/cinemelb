@@ -296,8 +296,11 @@ screening of *AKIRA* resolves to the 1988 film rather than the remake, while
 recent (2025+) releases use a ±10-minute runtime window (older titles ±5) and a
 2025+ candidate with at least 50 votes is accepted only when its known runtime
 is compatible. A chosen candidate whose known runtime is outside the window is
-marked for review instead of trusting its vote lead. Cached review rows are
-rechecked once via `match_version`.
+marked for review instead of trusting its vote lead. When a listing keeps a
+programme prefix (`La Scala: …`), a candidate whose raw IMDb title matches the
+raw listing title wins before vote sorting. Cached review rows are rechecked
+once via `match_version`; a fresh row with no `omdb` source, no Metacritic score
+and no review flag is retried when an OMDb key is available.
 
 IMDb scores come from `title.ratings.tsv.gz`. OMDb's free key (1,000
 requests/day) returns IMDb and Metacritic scores, but it stopped returning
@@ -319,11 +322,13 @@ python -m cinemelb posters --refresh        # ignore the cache
 ```
 
 Build-time only, like ratings. IMDb's public search-suggestion endpoint returns
-a poster URL with each candidate; the gate accepts an exact normalised title,
-a near-exact title with a release year within one, or the IMDb id the ratings
-pass resolved. A resolver cover is shown only when its cached `imdb_id` matches
-the accepted high-confidence rating id; a mismatched or stale `ratings-id` entry
-is re-resolved, and a hidden review/low rating never exposes a resolver cover.
+a poster URL with each candidate. When the accepted ratings row names an IMDb
+id, the poster lookup asks that endpoint for the exact id and accepts only it
+(no title-lookalike fallback); without a rating id the gate accepts an exact
+normalised title or a near-exact title with a release year within one. A
+cached cover whose id differs from the accepted high-confidence rating id —
+including an older title-matched cover — is stale and re-resolved; a hidden
+review/low rating never exposes a resolver cover.
 Films with no confident match keep their venue's poster if it is real (Palace's
 `/poster/` endpoint is always its logo, so it is treated as a placeholder), and
 otherwise render a typographic tile. Venue posters are exempt from the rating-id
