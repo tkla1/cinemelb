@@ -382,35 +382,37 @@ periodic data workflows and a push-triggered deploy-only workflow:
   `master` to publish without re-checking sessions or tickets; the scheduled
   refresh's heartbeat commits use `GITHUB_TOKEN`, so they do not retrigger it.
 
-- **Egress proxy (`egress/`).** Reading (CloudFront/WAF) answers non-Australian
-  IPs with 403, so GitHub's US runners cannot fetch it directly.
-  `cinemelb-egress` is a small Cloudflare Worker whose Durable Object is pinned
-  to the Oceania location hint (`oc`) so it runs in an Australian colo for any
-  caller. `cinemelb/http.py` rewrites `prod-api.readingcinemas.com.au` to
-  `https://cinemelb-egress.thomasklash.workers.dev/reading/…` when
-  `CINEMELB_EGRESS_URL` (environment variable) and `CINEMELB_EGRESS_KEY`
-  (production secret) are set; local runs without them go direct. Deploy with
+- **Egress proxy (`egress/`).** Reading (CloudFront/WAF) and FoMo's API
+  (Imunify360) answer non-Australian IPs with 403, so GitHub's US runners
+  cannot fetch them directly. `cinemelb-egress` is a small Cloudflare Worker
+  whose Durable Object is pinned to the Oceania location hint (`oc`) so it runs
+  in an Australian colo for any caller. `cinemelb/http.py` rewrites
+  `prod-api.readingcinemas.com.au` to
+  `https://cinemelb-egress.thomasklash.workers.dev/reading/…` and
+  `api.fomocinemas.com.au` to `.../fomo/…` when `CINEMELB_EGRESS_URL`
+  (environment variable) and `CINEMELB_EGRESS_KEY` (production secret) are set;
+  local runs without them go direct. Deploy with
   `cd egress && npx wrangler@4.166.0 deploy`; set the `EGRESS_KEY` secret with
   `wrangler secret put EGRESS_KEY`. Village is not proxied: its Cloudflare WAF
   still 403s the worker because the visitor-country signal follows the caller.
-- **Flicks fallback (`cinemelb/adapters/flicks.py`).** GitHub's US runners are
-  also refused by FoMo's API (Imunify360 403) and sometimes receive Sun's
-  wp-cinema pages with no bookable sessions. `VillageAdapter`, `SunAdapter`
-  and the FoMo strategy in `generic_html`, plus the dedicated `FlicksAdapter`
-  for four venues whose own sites are not parsed, therefore share a Flicks public
-  timetable reader (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`)
-  for the next 14 days from today (Melbourne) whenever the venue's own feed
-  fails or returns zero sessions. Flicks lists the same sessions, format labels
-  and ticket links, plus film title/rating/director/poster, but has no
-  accessibility labels or sold-out flags. A day page that fails marks the venue
-  `partial`; if every day fails the venue reports an error, combining the
-  primary feed failure with the fallback failure. The fallback request goes
-  direct (Flicks is not on the egress allowlist). A run that uses Flicks
-  records `covered_through` as Melbourne today + 13 days on its `scrape_runs`
-  row; the coverage gate ignores baseline dates after that horizon, while
-  still failing if a date inside it disappears. This keeps a shorter fallback
-  window (FoMo's direct API was publishing dates months ahead) from looking
-  like a lost programme.
+- **Flicks fallback (`cinemelb/adapters/flicks.py`).** Sometimes GitHub's US
+  runners receive Sun's wp-cinema pages with no bookable sessions, and a feed
+  can still be unavailable when the egress proxy is not reachable. `VillageAdapter`,
+  `SunAdapter` and the FoMo strategy in `generic_html`, plus the dedicated
+  `FlicksAdapter` for four venues whose own sites are not parsed, therefore
+  share a Flicks public timetable reader
+  (`https://www.flicks.com.au/cinema/sessions/<flicks_slug>/<date>/`) for the
+  next 14 days from today (Melbourne) whenever the venue's own feed fails or
+  returns zero sessions. Flicks lists the same sessions, format labels and
+  ticket links, plus film title/rating/director/poster, but has no accessibility
+  labels or sold-out flags. A day page that fails marks the venue `partial`; if
+  every day fails the venue reports an error, combining the primary feed failure
+  with the fallback failure. The fallback request goes direct (Flicks is not on
+  the egress allowlist). A run that uses Flicks records `covered_through` as
+  Melbourne today + 13 days on its `scrape_runs` row; the coverage gate ignores
+  baseline dates after that horizon, while still failing if a date inside it
+  disappears. This keeps a shorter fallback window (FoMo's direct API publishes
+  dates months ahead) from looking like a lost programme.
 
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare

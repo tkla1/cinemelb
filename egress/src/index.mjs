@@ -4,7 +4,8 @@
 // answers them 403 while Australian clients get 200. A Durable Object pinned
 // to the Oceania location hint ("oc") executes in an Australian colo
 // regardless of where the caller runs, so CI reaches Reading through an
-// Australian egress path.
+// Australian egress path. FoMo's API (Imunify360) similarly 403s GitHub
+// runners and answers 200 through the same Australian egress path.
 //
 // Village is deliberately absent: its Cloudflare WAF still returns 403 to this
 // worker because the visitor-country signal follows the caller, so the Village
@@ -13,10 +14,12 @@
 //
 // Routes: GET /<source>/<path>?<query>
 //   reading -> https://prod-api.readingcinemas.com.au
+//   fomo    -> https://api.fomocinemas.com.au
 // Every request must carry X-Egress-Key matching the EGRESS_KEY secret.
 
 const HOSTS = {
   reading: "https://prod-api.readingcinemas.com.au",
+  fomo: "https://api.fomocinemas.com.au",
 };
 
 const UA =

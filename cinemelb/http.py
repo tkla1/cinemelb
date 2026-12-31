@@ -38,11 +38,13 @@ KEYED_HEADERS = ("is-ajax-call", "accept")
 #: Hosts that refuse non-Australian clients, mapped to their egress-proxy path
 #: prefix (see ``egress/``). Only used when ``CINEMELB_EGRESS_URL`` and
 #: ``CINEMELB_EGRESS_KEY`` are set; otherwise the request goes direct.
-#: Village is absent on purpose: its WAF still 403s the proxy because the
-#: visitor-country signal follows the caller, so the Village adapter falls back
-#: to Flicks when the index is blocked.
+#: FoMo's API (Imunify360) rejects GitHub's US runners but answers the
+#: Australian-pinned proxy with 200. Village is absent on purpose: its WAF
+#: still 403s the proxy because the visitor-country signal follows the caller,
+#: so the Village adapter falls back to Flicks when the index is blocked.
 EGRESS_HOSTS = {
     "prod-api.readingcinemas.com.au": "reading",
+    "api.fomocinemas.com.au": "fomo",
 }
 
 

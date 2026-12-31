@@ -376,17 +376,24 @@ class EgressTests(unittest.TestCase):
                 http.get("https://prod-api.readingcinemas.com.au/settings/1")
                 self.assertEqual(len(http.session.calls), 2)
 
+                http.get("https://api.fomocinemas.com.au/api/front/film/with-show")
+                url, headers = http.session.calls[2]
+                self.assertEqual(
+                    url, "https://egress.example/fomo/api/front/film/with-show"
+                )
+                self.assertEqual(headers.get("X-Egress-Key"), "test-key")
+
                 http.get("https://example.com/x", fresh=True)
-                self.assertEqual(http.session.calls[2][0], "https://example.com/x")
-                self.assertNotIn("X-Egress-Key", http.session.calls[2][1])
+                self.assertEqual(http.session.calls[3][0], "https://example.com/x")
+                self.assertNotIn("X-Egress-Key", http.session.calls[3][1])
 
                 os.environ.pop("CINEMELB_EGRESS_URL")
                 http.get("https://prod-api.readingcinemas.com.au/settings/1", fresh=True)
                 self.assertEqual(
-                    http.session.calls[3][0],
+                    http.session.calls[4][0],
                     "https://prod-api.readingcinemas.com.au/settings/1",
                 )
-                self.assertNotIn("X-Egress-Key", http.session.calls[3][1])
+                self.assertNotIn("X-Egress-Key", http.session.calls[4][1])
         finally:
             for name, value in old.items():
                 if value is None:
