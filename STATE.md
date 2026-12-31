@@ -28,6 +28,21 @@ for each, and expose a tool that answers:
 | Verification | `uv run python scripts/security_gate.py` + the SPEC §9 ladder |
 | Docs | `README.md` is the product page; CLI/data in `docs/reference.md`, site in `docs/site.md`, venues in `docs/cinemas.md` (SPEC D-028) |
 
+### Refresh gate respects fallback coverage horizon (2026-12-31)
+
+- FoMo East Brunswick's direct API is blocked from GitHub runners (Imunify360
+  403), so it is scraped through Flicks, which publishes only a 14-day window.
+  The committed baseline still held future dates from an earlier direct FoMo
+  scrape, so the coverage gate flagged those far dates as `emptied` even though
+  the fallback had every date it offers.
+- Flicks fallback results now set `AdapterOutput.covered_through` (today + 13
+  days); `scrape_runs` stores it (`covered_through`, migrated in place), and
+  `scripts/refresh_status.py gate` ignores baseline dates after that horizon
+  while still failing when a date within the horizon disappears. `record`
+  keeps per-date baselines and only updates them after a deployed run.
+- Covered by `tests/test_flicks_fallback.py` and `tests/test_ci.py`; docs in
+  `docs/reference.md`.
+
 ### Seating catalogue and in-site seat maps (2026-12-28, D-049/D-050, phases 28–29)
 
 - `cinemelb/seating.py` maps published session formats, canonical attribute badges

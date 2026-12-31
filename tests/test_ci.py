@@ -23,6 +23,79 @@ class CiHelperTests(unittest.TestCase):
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed.tzinfo, timezone.utc)
 
+    def test_baseline_changes_respect_fallback_horizon(self):
+        from scripts.refresh_status import _baseline_changes
+        prev = {"2027-01-01": 2, "2027-03-01": 1}
+        cur = {"2027-01-01": 2}
+        lost, shrank = _baseline_changes(prev, cur, "2027-01-01", "2027-01-14")
+        self.assertEqual(lost, [])
+        self.assertFalse(shrank)
+        lost, _ = _baseline_changes(prev, cur, "2027-01-01")
+        self.assertEqual(lost, ["2027-03-01"])
+
+    def _gate_status(self, current_dates):
+        from datetime import datetime as dt, timedelta
+        from cinemelb.models import make_screening
+        from cinemelb.store import Store
+        from scripts.refresh_status import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            from zoneinfo import ZoneInfo
+            today = dt.now(ZoneInfo("Australia/Melbourne")).date()
+            registry = root / "cinemas.json"
+            registry.write_text(json.dumps([{"id": "venue", "active": True}]))
+            db = root / "state.sqlite3"
+            with Store(db) as store:
+                store.conn.execute(
+                    "INSERT INTO cinemas (id,name,active) VALUES ('venue','Venue',1)"
+                )
+                rows = [
+                    make_screening(
+                        cinema_id="venue", film_title=f"Film {i}",
+                        local_naive=dt.combine(day, dt.min.time()).replace(hour=19),
+                        source="flicks",
+                    )
+                    for day, n in current_dates(today).items() for i in range(n)
+                ]
+                store.replace_screenings("venue", rows)
+                started = dt.now(timezone.utc) - timedelta(seconds=2)
+                store.log_run(
+                    source="flicks", cinema_id="venue", ok=True, detail="fallback",
+                    n_screenings=len(rows), started_at=started, run_id="ci-test",
+                    covered_through=today + timedelta(days=13),
+                )
+            previous = root / "previous.json"
+            previous.write_text(json.dumps({"venues": {"venue": {"dates": {
+                today.isoformat(): 1,
+                (today + timedelta(days=60)).isoformat(): 1,
+            }}}}))
+            out = root / "status.json"
+            since = (dt.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rc = main([
+                "gate", "--out", str(out), "--since", since,
+                "--previous", str(previous), "--db", str(db),
+                "--registry", str(registry),
+            ])
+            return rc, json.loads(out.read_text())
+
+    def test_gate_ignores_baseline_dates_beyond_fallback_horizon(self):
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(ZoneInfo("Australia/Melbourne")).date()
+        rc, status = self._gate_status(lambda d: {d: 1})
+        self.assertEqual(rc, 0)
+        self.assertTrue(status["ok"])
+        self.assertEqual(status["emptied"], [])
+
+        # A date inside the Flicks horizon that genuinely vanished still fails.
+        rc, status = self._gate_status(
+            lambda d: {d + timedelta(days=1): 1}
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("venue", status["emptied"])
+
     def test_security_gate_publishes_github_output(self):
         from scripts.security_gate import _github_output
         with tempfile.TemporaryDirectory() as tmp:

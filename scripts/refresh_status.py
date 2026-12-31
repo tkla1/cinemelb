@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from contextlib import closing
 import re
 import sqlite3
 import sys
@@ -103,7 +104,7 @@ def cmd_failures(args: argparse.Namespace) -> int:
         print("invalid --since", file=sys.stderr)
         return 2
     active = [r["id"] for r in _registry(args.registry)]
-    with _connect(args.db) as conn:
+    with closing(_connect(args.db)) as conn:
         newest = _rows_since(conn, since)
     failed = [cid for cid in active if cid in newest and not newest[cid]["ok"]]
     Path(args.out).write_text("".join(f"{cid}\n" for cid in failed), encoding="utf-8")
@@ -169,6 +170,36 @@ def _streaks(groups: list[tuple[str, int, dict[str, bool]]]) -> dict[str, int]:
     return out
 
 
+def _row_value(row: sqlite3.Row, key: str):
+    """Read an optional column from a row (older test databases lack it)."""
+    try:
+        return row[key]
+    except (IndexError, KeyError):
+        return None
+
+
+def _baseline_changes(
+    prev_dates: dict, cur_dates: dict, today: str,
+    covered_through: str | None = None,
+) -> tuple[list[str], bool]:
+    """Dates lost since the baseline and whether the programme shrank.
+
+    A fallback feed with a shorter published horizon (Flicks covers 14 days)
+    cannot be held against baseline dates beyond that horizon: those dates
+    were not in the source's window, not cancelled by the venue.
+    """
+    common = [
+        d for d in prev_dates
+        if d >= today and int(prev_dates[d]) > 0
+        and (not covered_through or d <= covered_through)
+    ]
+    lost = [d for d in common if cur_dates.get(d, 0) == 0]
+    prev_sum = sum(int(prev_dates[d]) for d in common)
+    cur_sum = sum(int(cur_dates.get(d, 0)) for d in common)
+    shrank = prev_sum > 0 and (prev_sum - cur_sum) >= 10 and cur_sum <= 0.6 * prev_sum
+    return lost, shrank
+
+
 def cmd_gate(args: argparse.Namespace) -> int:
     since = _parse_dt(args.since)
     if since is None:
@@ -190,7 +221,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
     retried_set = set(retried)
 
     now = datetime.now(timezone.utc)
-    with _connect(args.db) as conn:
+    with closing(_connect(args.db)) as conn:
         has_run_id = _has_run_id(conn)
         newest = _rows_since(conn, since)
         groups = _groups(conn, has_run_id) if not args.dry else []
@@ -252,19 +283,20 @@ def cmd_gate(args: argparse.Namespace) -> int:
             has_baseline = bool(baseline and baseline.get("dates"))
             if not dry and attempted and ok and not has_baseline:
                 new.append(cid)
+            covered = _row_value(row, "covered_through") if row is not None else None
+            covered = str(covered) if covered else None
             if not dry and attempted and ok and has_baseline and cid not in seasonal:
                 prev_dates = baseline.get("dates") or {}
-                today = _today()
                 cur_dates = m["dates"]
                 # Baseline dates that are still in the future must not vanish:
                 # a date that had sessions and now has none is a lost programme.
-                common = [d for d in prev_dates if d >= today and int(prev_dates[d]) > 0]
-                lost = [d for d in common if cur_dates.get(d, 0) == 0]
+                # A shorter fallback horizon only judges dates it covers.
+                lost, shrank = _baseline_changes(
+                    prev_dates, cur_dates, _today(), covered
+                )
                 if lost:
                     emptied.append(cid)
-                prev_sum = sum(int(prev_dates[d]) for d in common)
-                cur_sum = sum(int(cur_dates.get(d, 0)) for d in common)
-                if prev_sum > 0 and (prev_sum - cur_sum) >= 10 and cur_sum <= 0.6 * prev_sum:
+                if shrank:
                     shrunk.append(cid)
 
             venues[cid] = {
@@ -278,6 +310,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
                 "last_ok_at": last_ok_at,
                 "last_ok_count": int(last_ok["n_screenings"] or 0) if last_ok else 0,
                 "last_future_date": m["last_future_date"],
+                "covered_through": covered,
                 "stale_streak": streaks.get(cid, 0),
                 "seasonal": cid in seasonal,
             }

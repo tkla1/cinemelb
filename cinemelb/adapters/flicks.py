@@ -184,6 +184,9 @@ def collect_flicks(
     if out is None:
         out = AdapterOutput()
     today = datetime.now(MELBOURNE_TZ).date()
+    # Flicks publishes a finite day window; callers use this to avoid treating
+    # dates outside the fallback's horizon as vanished from the venue.
+    out.covered_through = today + timedelta(days=FLICKS_DAYS - 1)
     films: dict[str, Film] = {}
     failures: list[str] = []
     for offset in range(FLICKS_DAYS):

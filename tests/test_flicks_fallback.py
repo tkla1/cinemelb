@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import unittest
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 from cinemelb.adapters.flicks import FLICKS_DAYS, FlicksAdapter
 from cinemelb.adapters.generic_html import GenericHtmlAdapter
 from cinemelb.adapters.sun import SunAdapter
+from cinemelb.models import MELBOURNE_TZ
 
 PAGE = """
 <article class="timetable__article js--timesCard cinema-times__article">
@@ -86,6 +88,8 @@ class FlicksAdapterTests(unittest.TestCase):
         self.assertEqual(len(out.screenings), FLICKS_DAYS * 2)
         self.assertEqual(out.screenings[0].source, "flicks")
         self.assertEqual(out.screenings[0].cinema_id, "dromana-drive-in")
+        today = datetime.now(MELBOURNE_TZ).date()
+        self.assertEqual(out.covered_through, today + timedelta(days=FLICKS_DAYS - 1))
 
     def test_missing_slug_is_an_error_without_requests(self):
         http = FakeHttp()
@@ -153,6 +157,7 @@ class FomoFallbackTests(unittest.TestCase):
         self.assertEqual(out.error, "")
         self.assertIn("FoMo API unavailable", out.note)
         self.assertIn("sessions from Flicks fallback", out.note)
+        self.assertIsNotNone(out.covered_through)
         self.assertIn("/cinema/sessions/fomo-cinemas-east-brunswick/", http.flicks_urls[0])
         self.assertEqual(len(out.screenings), FLICKS_DAYS * 2)
         self.assertEqual(out.screenings[0].source, "generic_html")

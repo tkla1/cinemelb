@@ -263,6 +263,7 @@ def refresh(
                 store.log_run(
                     source=source, cinema_id=cid, ok=ok, detail=detail,
                     n_screenings=len(out.screenings), run_id=run_id,
+                    covered_through=out.covered_through,
                 )
                 if progress:
                     progress(report.venues[-1])

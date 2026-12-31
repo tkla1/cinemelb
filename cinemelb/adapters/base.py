@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import date
 
 from ..http import Http
 from ..models import Film, Screening
@@ -41,6 +42,8 @@ class AdapterOutput:
     error: str = ""
     #: some day pages failed; screenings are a subset
     partial: bool = False
+    #: last date the source's listing covers; None means no known horizon
+    covered_through: date | None = None
 
 
 class Adapter(ABC):

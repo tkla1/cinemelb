@@ -89,7 +89,8 @@ CREATE TABLE IF NOT EXISTS scrape_runs (
     ok          INTEGER,
     detail      TEXT,
     n_screenings INTEGER,
-    run_id      TEXT
+    run_id      TEXT,
+    covered_through TEXT
 );
 """
 
@@ -120,6 +121,8 @@ class Store:
                 self.conn.execute("PRAGMA table_info(scrape_runs)").fetchall()}
         if "run_id" not in runs:
             self.conn.execute("ALTER TABLE scrape_runs ADD COLUMN run_id TEXT")
+        if "covered_through" not in runs:
+            self.conn.execute("ALTER TABLE scrape_runs ADD COLUMN covered_through TEXT")
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_scrape_runs_run ON scrape_runs(run_id)"
         )
@@ -393,18 +396,21 @@ class Store:
     def log_run(
         self, *, source: str, cinema_id: str, ok: bool, detail: str = "",
         n_screenings: int = 0, started_at: datetime | None = None,
-        run_id: str | None = None,
+        run_id: str | None = None, covered_through: date | str | None = None,
     ) -> None:
         with self.transaction() as conn:
             conn.execute(
                 """INSERT INTO scrape_runs
-                   (started_at,finished_at,source,cinema_id,ok,detail,n_screenings,run_id)
-                   VALUES (?,?,?,?,?,?,?,?)""",
+                   (started_at,finished_at,source,cinema_id,ok,detail,n_screenings,run_id,
+                    covered_through)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
                 (
                     (started_at or datetime.now(timezone.utc)).isoformat(),
                     datetime.now(timezone.utc).isoformat(),
                     source, cinema_id, 1 if ok else 0, detail[:500], n_screenings,
                     run_id,
+                    covered_through.isoformat() if isinstance(covered_through, date)
+                    else covered_through,
                 ),
             )
 
