@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
 
 from cinemelb import posters
 
@@ -222,6 +227,85 @@ class TestPosterFor(unittest.TestCase):
         film = {"key": "palace-film",
                 "poster_url": "https://www.palacecinemas.com.au/poster/x.jpg"}
         self.assertEqual(posters.poster_for(film, {}), ("", False))
+
+
+class TestRetryMisses(unittest.TestCase):
+    def _entry(self, *, age_days: float = 0.0, version: int | None = None) -> dict:
+        entry = {
+            "url": "",
+            "source": "",
+            "imdb_id": "",
+            "matched_title": "",
+            "matched_year": None,
+            "confidence": "",
+            "match_method": "",
+            "status": "miss",
+            "fetched_at": (
+                datetime.now(timezone.utc) - timedelta(days=age_days)
+            ).isoformat(timespec="seconds"),
+        }
+        if version is not None:
+            entry["resolver_version"] = version
+        return entry
+
+    def _enrich(self, entry: dict, *, retry_misses: bool):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "posters.json"
+            path.write_text(json.dumps({"film": entry}), encoding="utf-8")
+            calls: list[str] = []
+
+            def fake_resolve(film, session, imdb_id=""):
+                calls.append(film["key"])
+                return {
+                    **self._entry(version=posters.RESOLVER_VERSION),
+                    "status": "ok",
+                    "url": "https://img/cover.jpg",
+                }
+
+            class Session:
+                headers: dict = {}
+
+            with patch.object(posters, "resolve", side_effect=fake_resolve), \
+                    patch.object(posters.requests, "Session", return_value=Session()):
+                result = posters.enrich(
+                    [{"key": "film", "title": "Film", "year": 2020}],
+                    cache_path=path,
+                    ttl_days=30,
+                    pace=0,
+                    retry_misses=retry_misses,
+                )
+            return calls, result
+
+    def test_old_resolver_miss_is_retried_even_when_fresh(self) -> None:
+        calls, result = self._enrich(
+            self._entry(age_days=0, version=None), retry_misses=True
+        )
+        self.assertEqual(calls, ["film"])
+        self.assertEqual(result["stats"]["looked"], 1)
+
+    def test_current_resolver_fresh_miss_is_cached(self) -> None:
+        calls, result = self._enrich(
+            self._entry(age_days=0, version=posters.RESOLVER_VERSION),
+            retry_misses=True,
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(result["stats"]["cached"], 1)
+        self.assertEqual(result["stats"]["miss"], 1)
+
+    def test_current_resolver_stale_miss_is_retried(self) -> None:
+        calls, result = self._enrich(
+            self._entry(age_days=31, version=posters.RESOLVER_VERSION),
+            retry_misses=True,
+        )
+        self.assertEqual(calls, ["film"])
+        self.assertEqual(result["stats"]["looked"], 1)
+
+    def test_misses_are_not_retried_without_the_flag(self) -> None:
+        calls, result = self._enrich(
+            self._entry(age_days=0, version=None), retry_misses=False
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(result["stats"]["cached"], 1)
 
 
 if __name__ == "__main__":

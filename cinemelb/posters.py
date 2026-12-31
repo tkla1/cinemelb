@@ -44,6 +44,10 @@ POSTER_HEIGHT = 444
 #: wrong match is spotted.
 TTL_DAYS = 30.0
 
+#: Bump when resolution rules change; ``--retry-misses`` rechecks misses
+#: recorded by an older resolver once, even if still inside the TTL.
+RESOLVER_VERSION = 2
+
 #: Placeholder images that must never be presented as a film's cover.
 _PLACEHOLDER_PATTERNS = (
     re.compile(r"palacecinemas\.com\.au/poster/", re.I),
@@ -344,6 +348,7 @@ def resolve(film: Mapping[str, Any], session: requests.Session,
         "confidence": "",
         "match_method": "",
         "status": "miss",
+        "resolver_version": RESOLVER_VERSION,
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     try:
@@ -443,6 +448,7 @@ def enrich(
                 "confidence": "",
                 "match_method": "",
                 "status": "miss",
+                "resolver_version": RESOLVER_VERSION,
                 "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             }
             cache[key] = entry
@@ -451,8 +457,17 @@ def enrich(
             if progress:
                 progress(key, entry)
             continue
-        stale_miss = bool(retry_misses and entry and entry.get("status") != "ok")
-        if entry and _fresh(entry, ttl_days) and not stale_miss and not stale_cover:
+        fresh = bool(entry and _fresh(entry, ttl_days))
+        stale_miss = bool(
+            retry_misses
+            and entry
+            and entry.get("status") != "ok"
+            and (
+                not fresh
+                or entry.get("resolver_version") != RESOLVER_VERSION
+            )
+        )
+        if entry and fresh and not stale_miss and not stale_cover:
             stats["cached"] += 1
             if entry.get("status") == "ok":
                 stats["ok"] += 1

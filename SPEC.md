@@ -3199,7 +3199,10 @@ years disagreed with canonical IMDb years.
 
 Decision: when ratings names an accepted IMDb id, posters resolve through IMDb's
 suggestion-by-id endpoint and accept only that id (no title lookalike fallback);
-a cached cover with a different id is stale and re-resolved. Fresh high-confidence
+a cached cover with a different id is stale and re-resolved. Cache entries carry
+`resolver_version` (currently 2); the refresh workflow runs
+`posters --retry-misses --limit 120` so an older-resolver miss is rechecked once
+inside the TTL and a current miss is retried after the TTL. Fresh high-confidence
 rows with no `omdb` source, no Metacritic score and no review flag are retried
 when an OMDb key exists. In the confidence gate, candidates whose raw IMDb title
 matches the raw listing title (case/whitespace folded, prefixes kept) win before
@@ -3211,8 +3214,9 @@ stripping prefixes during the tie-break (reintroduces the La Scala namesake);
 venue year first (mis-years recent films and can flip the Retro flag).
 
 Consequences: AC-062 and `tests/test_{ratings,posters,export}.py`; `ratings.py`,
-`posters.py`, `export.py`, `scripts/build_catalog.py`, `data/catalog.json`;
-`data/ratings.json` and `data/posters.json` are refreshed by the normal pipeline.
+`posters.py`, `cli.py`, `export.py`, `scripts/build_catalog.py`, `data/catalog.json`,
+and the refresh workflow's poster step; `data/ratings.json` and `data/posters.json`
+are refreshed by the normal pipeline.
 No bundle schema, UI or token change. Rollback reverts those modules and rebuilds
 the cached ratings, posters and catalog.
 

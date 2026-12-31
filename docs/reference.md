@@ -328,7 +328,11 @@ id, the poster lookup asks that endpoint for the exact id and accepts only it
 normalised title or a near-exact title with a release year within one. A
 cached cover whose id differs from the accepted high-confidence rating id —
 including an older title-matched cover — is stale and re-resolved; a hidden
-review/low rating never exposes a resolver cover.
+review/low rating never exposes a resolver cover. Cache entries carry
+`resolver_version` (currently 2); the refresh workflow runs
+`posters --retry-misses --limit 120`, which rechecks a miss from an older
+resolver once even inside the 30-day TTL and retries a current-version miss
+when that TTL lapses.
 Films with no confident match keep their venue's poster if it is real (Palace's
 `/poster/` endpoint is always its logo, so it is treated as a placeholder), and
 otherwise render a typographic tile. Venue posters are exempt from the rating-id

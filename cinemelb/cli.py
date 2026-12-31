@@ -1091,7 +1091,7 @@ def posters(
         False, "--refresh", help="Ignore cached covers and look them up again"),
     retry_misses: bool = typer.Option(
         False, "--retry-misses",
-        help="Look up films that were cached as no-match, keeping resolved covers"),
+        help="Recheck stale or old-resolver no-match entries, keeping resolved covers"),
     pace: float = typer.Option(0.35, "--pace", help="Seconds between IMDb requests"),
     ttl: float = typer.Option(30.0, "--ttl", help="Days a cached cover stays fresh"),
 ) -> None:
