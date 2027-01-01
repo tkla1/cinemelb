@@ -409,11 +409,14 @@ periodic data workflows and a push-triggered deploy-only workflow:
   every day fails the venue reports an error, combining the primary feed failure
   with the fallback failure. The fallback request goes direct (Flicks is not on
   the egress allowlist). A run that uses Flicks records `covered_through` as
-  Melbourne today + 13 days on its `scrape_runs` row; the coverage gate ignores
-  today (its remaining sessions naturally expire through the day) and baseline
-  dates after that horizon, while still failing if a future date inside the
-  horizon disappears. This keeps a shorter fallback window (FoMo's direct API
-  publishes dates months ahead) from looking like a lost programme.
+  Melbourne today + 13 days on its `scrape_runs` row; Sun's primary wp-cinema
+  pages cover today plus six days and record today + 6 days. The coverage gate
+  ignores today (its remaining sessions naturally expire through the day) and
+  baseline dates after that horizon, while still failing if a future date
+  inside the horizon disappears. This keeps a shorter source window (FoMo's
+  direct API publishes months ahead; one-off Sun events picked up by an
+  earlier Flicks fallback sit beyond wp-cinema's seven-day tabs) from looking
+  like a lost programme when the primary feed returns.
 
 Concurrency is serialised (`cancel-in-progress: false`), actions are pinned to
 full commit SHAs, `permissions` is `{}` at workflow level, and Cloudflare

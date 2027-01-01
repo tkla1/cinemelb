@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -34,6 +35,15 @@ SUN_BLOCKED = (
     "<div style='clear:both;'></div></div></body></html>"
 )
 
+SUN_PAGE = (
+    "<div class='wpcinema_movie'>"
+    "<h3 class='movietitle'><a href='/movie'>Dune</a></h3>"
+    "<span title='Click to book for 7:00pm session [in Grand]' "
+    "class='wpcinema_session_available'><a href='https://www.movietkts.com.au/"
+    "Sun-Theatre-Yarraville/S26DUNE/2026-12-30/7:00pm/Grand'>7:00pm</a></span>"
+    "<div style='clear:both;'></div></div>"
+)
+
 
 class FakeHttp:
     """Sun/FoMo feed controlled by flags; Flicks serves PAGE when asked."""
@@ -42,12 +52,14 @@ class FakeHttp:
         self,
         *,
         sun_html: str = SUN_BLOCKED,
+        sun_pages: list[str] | None = None,
         sun_error: bool = False,
         fomo_error: Exception | None = None,
         fomo_payload: dict | None = None,
         flicks_error: bool = False,
     ):
         self.sun_html = sun_html
+        self.sun_pages = sun_pages
         self.sun_error = sun_error
         self.fomo_error = fomo_error
         self.fomo_payload = fomo_payload if fomo_payload is not None else {"data": []}
@@ -58,6 +70,9 @@ class FakeHttp:
         if "suntheatre.com.au" in url:
             if self.sun_error:
                 raise RuntimeError("sun blocked")
+            if self.sun_pages is not None:
+                m = re.search(r"wp-cinema-day=(\d+)", url)
+                return SimpleNamespace(text=self.sun_pages[int(m.group(1)) if m else 0])
             return SimpleNamespace(text=self.sun_html)
         if "flicks.com.au" in url:
             self.flicks_urls.append(url)
@@ -118,6 +133,16 @@ class SunFallbackTests(unittest.TestCase):
         self.assertEqual(out.screenings[0].source, "sun")
         self.assertEqual(out.screenings[0].cinema_id, "sun-theatre-yarraville")
         self.assertTrue(out.screenings[0].ticket_url.startswith("https://www.movietkts.com.au/"))
+        today = datetime.now(MELBOURNE_TZ).date()
+        self.assertEqual(out.covered_through, today + timedelta(days=FLICKS_DAYS - 1))
+
+    def test_primary_wpcinema_sets_seven_day_horizon(self):
+        http = FakeHttp(sun_pages=[SUN_PAGE, "", "", "", "", "", ""])
+        out = SunAdapter().fetch(self.cinema, http)
+        self.assertEqual(out.error, "")
+        self.assertEqual(len(out.screenings), 1)
+        today = datetime.now(MELBOURNE_TZ).date()
+        self.assertEqual(out.covered_through, today + timedelta(days=6))
 
     def test_unreadable_wpcinema_pages_fall_back_to_flicks(self):
         out = SunAdapter().fetch(self.cinema, FakeHttp(sun_error=True))

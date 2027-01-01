@@ -29,10 +29,10 @@ Times are wall-clock Melbourne ("7:00pm"), as the cinema advertises them.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from ..http import Http
-from ..models import Film, film_key, make_screening
+from ..models import MELBOURNE_TZ, Film, film_key, make_screening
 from .base import Adapter, AdapterOutput
 from .flicks import collect_flicks
 
@@ -76,6 +76,10 @@ class SunAdapter(Adapter):
         site = (cinema.get("website") or BASE).rstrip("/")
         cinema_id = self.venue_id(cinema)
         out = AdapterOutput()
+        # wp-cinema exposes today plus the six following day tabs.  Special
+        # events in an earlier Flicks fallback can sit beyond this window;
+        # they are not proof of a lost programme when the primary returns.
+        out.covered_through = datetime.now(MELBOURNE_TZ).date() + timedelta(days=6)
         films: dict[str, Film] = {}
         pages_read = 0
 

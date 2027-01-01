@@ -49,6 +49,11 @@ for each, and expose a tool that answers:
 - The gate now also excludes the in-progress Melbourne day from baseline
   comparisons: an evening run legitimately has fewer of today's sessions than a
   morning baseline and previously flagged 16 venues as `emptied`.
+- Sun's primary wp-cinema pages cover only today + 6 days and now record that
+  horizon in `covered_through` (the wider Flicks fallback still records today +
+  13). This prevents one-off Jan 9–10 sessions left in the baseline by an
+  earlier Flicks fallback from flagging Sun as emptied when the primary feed
+  recovers. Covered by `tests/test_flicks_fallback.py`.
 
 ### Seating catalogue and in-site seat maps (2026-12-28, D-049/D-050, phases 28–29)
 
