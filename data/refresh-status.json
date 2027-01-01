@@ -1,24 +1,26 @@
 {
   "aged": [],
   "attention": false,
-  "consecutive_gate_failures": 0,
-  "deploy_ok": true,
+  "consecutive_gate_failures": 1,
+  "deploy_ok": false,
   "dry": false,
-  "emptied": [],
-  "future_screenings": 13684,
-  "last_run_at": "2026-12-31T09:44:12Z",
+  "emptied": [
+    "sun-theatre-yarraville"
+  ],
+  "future_screenings": 13277,
+  "last_run_at": "2027-01-01T01:28:28Z",
   "missing": [],
   "new": [],
-  "ok": true,
+  "ok": false,
   "ok_empty": [],
   "partial": [],
-  "reason": "",
-  "run_screenings": 13684,
+  "reason": "emptied programme",
+  "run_screenings": 13277,
   "schema": 1,
   "shrunk": [],
   "stale": [],
-  "store_screenings": 13684,
-  "updated_at": "2026-12-31T09:44:12Z",
+  "store_screenings": 13277,
+  "updated_at": "2027-01-01T01:28:28Z",
   "venues": {
     "acmi-australia-centre-for-the-moving-image": {
       "dates": {
