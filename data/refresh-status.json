@@ -5,20 +5,20 @@
   "deploy_ok": true,
   "dry": false,
   "emptied": [],
-  "future_screenings": 11619,
-  "last_run_at": "2027-01-01T13:37:43Z",
+  "future_screenings": 11473,
+  "last_run_at": "2027-01-02T01:28:23Z",
   "missing": [],
   "new": [],
   "ok": true,
   "ok_empty": [],
   "partial": [],
   "reason": "",
-  "run_screenings": 11688,
+  "run_screenings": 11473,
   "schema": 1,
   "shrunk": [],
   "stale": [],
-  "store_screenings": 11688,
-  "updated_at": "2027-01-01T13:37:43Z",
+  "store_screenings": 11473,
+  "updated_at": "2027-01-02T01:28:23Z",
   "venues": {
     "acmi-australia-centre-for-the-moving-image": {
       "dates": {
@@ -28,11 +28,12 @@
         "2027-01-12": 4,
         "2027-01-13": 4,
         "2027-01-14": 4,
-        "2027-01-15": 3
+        "2027-01-15": 3,
+        "2027-01-16": 4
       },
-      "last_future_date": "2027-01-15",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 26,
+      "last_future_date": "2027-01-16",
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 30,
       "stale_streak": 0
     },
     "astor-theatre-st-kilda": {
@@ -62,7 +63,7 @@
         "2027-01-30": 1
       },
       "last_future_date": "2027-01-30",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 33,
       "stale_streak": 0
     },
@@ -84,12 +85,13 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 45,
       "stale_streak": 0
     },
     "cameo-cinemas": {
       "dates": {
+        "2027-01-02": 28,
         "2027-01-03": 35,
         "2027-01-04": 35,
         "2027-01-05": 35,
@@ -109,8 +111,8 @@
         "2027-01-22": 1
       },
       "last_future_date": "2027-01-22",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 151,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 179,
       "stale_streak": 0
     },
     "chinatown-cinema-melbourne": {
@@ -122,13 +124,13 @@
         "2027-01-06": 3
       },
       "last_future_date": "2027-01-06",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 15,
       "stale_streak": 0
     },
     "cinema-nova-melbourne": {
       "dates": {
-        "2027-01-02": 83,
+        "2027-01-02": 64,
         "2027-01-03": 83,
         "2027-01-04": 83,
         "2027-01-05": 83,
@@ -137,12 +139,13 @@
         "2027-01-08": 2
       },
       "last_future_date": "2027-01-08",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 418,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 399,
       "stale_streak": 0
     },
     "classic-elsternwick": {
       "dates": {
+        "2027-01-02": 37,
         "2027-01-03": 47,
         "2027-01-04": 47,
         "2027-01-05": 47,
@@ -163,8 +166,8 @@
         "2027-01-22": 1
       },
       "last_future_date": "2027-01-22",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 209,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 246,
       "stale_streak": 0
     },
     "dromana-drive-in": {
@@ -176,7 +179,7 @@
         "2027-01-06": 7
       },
       "last_future_date": "2027-01-06",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 35,
       "stale_streak": 0
     },
@@ -211,13 +214,14 @@
         "2027-02-18": 1
       },
       "last_future_date": "2027-02-18",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 88,
       "stale_streak": 0
     },
     "fomo-cinemas-east-brunswick": {
       "dates": {
-        "2027-01-02": 9,
+        "2027-01-02": 8,
+        "2027-01-03": 1,
         "2027-01-08": 1,
         "2027-01-10": 1,
         "2027-02-05": 1,
@@ -233,7 +237,7 @@
         "2027-06-11": 1
       },
       "last_future_date": "2027-06-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 22,
       "stale_streak": 0
     },
@@ -257,8 +261,8 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 69,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 66,
       "stale_streak": 0
     },
     "hoyts-chadstone": {
@@ -285,8 +289,8 @@
         "2027-01-24": 1
       },
       "last_future_date": "2027-01-24",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 220,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 210,
       "stale_streak": 0
     },
     "hoyts-docklands": {
@@ -313,8 +317,8 @@
         "2027-01-24": 1
       },
       "last_future_date": "2027-01-24",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 91,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 85,
       "stale_streak": 0
     },
     "hoyts-eastland-ringwood": {
@@ -339,8 +343,8 @@
         "2027-01-24": 1
       },
       "last_future_date": "2027-01-24",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 171,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 161,
       "stale_streak": 0
     },
     "hoyts-forest-hill": {
@@ -361,8 +365,8 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 70,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 67,
       "stale_streak": 0
     },
     "hoyts-frankston": {
@@ -385,8 +389,8 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 136,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 130,
       "stale_streak": 0
     },
     "hoyts-greensborough": {
@@ -409,8 +413,8 @@
         "2027-01-17": 1
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 79,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 74,
       "stale_streak": 0
     },
     "hoyts-highpoint-and-imax": {
@@ -433,14 +437,14 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 135,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 129,
       "stale_streak": 0
     },
     "hoyts-melbourne-central": {
       "dates": {
-        "2027-01-02": 16,
-        "2027-01-03": 17,
+        "2027-01-02": 17,
+        "2027-01-03": 19,
         "2027-01-04": 16,
         "2027-01-05": 16,
         "2027-01-06": 16,
@@ -459,8 +463,8 @@
         "2027-01-24": 1
       },
       "last_future_date": "2027-01-24",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 106,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 103,
       "stale_streak": 0
     },
     "hoyts-northland": {
@@ -483,8 +487,8 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 117,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 112,
       "stale_streak": 0
     },
     "hoyts-victoria-gardens": {
@@ -507,8 +511,8 @@
         "2027-01-17": 4
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 213,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 207,
       "stale_streak": 0
     },
     "hoyts-water-gardens": {
@@ -531,13 +535,13 @@
         "2027-01-17": 2
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 87,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 84,
       "stale_streak": 0
     },
     "imax-melbourne": {
       "dates": {
-        "2027-01-02": 5,
+        "2027-01-02": 3,
         "2027-01-03": 5,
         "2027-01-04": 6,
         "2027-01-05": 6,
@@ -555,12 +559,13 @@
         "2027-01-17": 6
       },
       "last_future_date": "2027-01-17",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 94,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 92,
       "stale_streak": 0
     },
     "lido-cinemas-hawthorn": {
       "dates": {
+        "2027-01-02": 30,
         "2027-01-03": 38,
         "2027-01-04": 38,
         "2027-01-05": 38,
@@ -581,8 +586,8 @@
         "2027-01-22": 1
       },
       "last_future_date": "2027-01-22",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 172,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 202,
       "stale_streak": 0
     },
     "metro-boronia": {
@@ -594,7 +599,7 @@
         "2027-01-06": 16
       },
       "last_future_date": "2027-01-06",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 80,
       "stale_streak": 0
     },
@@ -626,13 +631,13 @@
         "2027-01-31": 1
       },
       "last_future_date": "2027-01-31",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 24,
       "stale_streak": 0
     },
     "palace-balwyn": {
       "dates": {
-        "2027-01-02": 53,
+        "2027-01-02": 42,
         "2027-01-03": 53,
         "2027-01-04": 53,
         "2027-01-05": 53,
@@ -713,13 +718,13 @@
         "2027-08-11": 1
       },
       "last_future_date": "2027-08-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 348,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 337,
       "stale_streak": 0
     },
     "palace-brighton-bay": {
       "dates": {
-        "2027-01-02": 19,
+        "2027-01-02": 15,
         "2027-01-03": 18,
         "2027-01-04": 19,
         "2027-01-05": 19,
@@ -785,13 +790,13 @@
         "2027-08-11": 1
       },
       "last_future_date": "2027-08-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 155,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 151,
       "stale_streak": 0
     },
     "palace-church-street": {
       "dates": {
-        "2027-01-02": 33,
+        "2027-01-02": 26,
         "2027-01-03": 33,
         "2027-01-04": 33,
         "2027-01-05": 33,
@@ -802,13 +807,13 @@
         "2027-01-18": 1
       },
       "last_future_date": "2027-01-18",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 169,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 162,
       "stale_streak": 0
     },
     "palace-cinema-como": {
       "dates": {
-        "2027-01-02": 41,
+        "2027-01-02": 32,
         "2027-01-03": 40,
         "2027-01-04": 41,
         "2027-01-05": 41,
@@ -878,13 +883,13 @@
         "2027-08-11": 1
       },
       "last_future_date": "2027-08-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 270,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 261,
       "stale_streak": 0
     },
     "palace-kino-cinemas": {
       "dates": {
-        "2027-01-02": 36,
+        "2027-01-02": 29,
         "2027-01-03": 36,
         "2027-01-04": 36,
         "2027-01-05": 36,
@@ -897,13 +902,13 @@
         "2027-02-07": 1
       },
       "last_future_date": "2027-02-07",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 186,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 179,
       "stale_streak": 0
     },
     "palace-penny-lane": {
       "dates": {
-        "2027-01-02": 51,
+        "2027-01-02": 40,
         "2027-01-03": 52,
         "2027-01-04": 52,
         "2027-01-05": 51,
@@ -992,13 +997,13 @@
         "2027-08-11": 1
       },
       "last_future_date": "2027-08-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 348,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 337,
       "stale_streak": 0
     },
     "palace-westgarth": {
       "dates": {
-        "2027-01-02": 27,
+        "2027-01-02": 21,
         "2027-01-03": 27,
         "2027-01-04": 27,
         "2027-01-05": 27,
@@ -1026,8 +1031,8 @@
         "2027-02-07": 1
       },
       "last_future_date": "2027-02-07",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 160,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 154,
       "stale_streak": 0
     },
     "peninsula-cinemas-rosebud": {
@@ -1040,13 +1045,13 @@
         "2027-01-08": 1
       },
       "last_future_date": "2027-01-08",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 133,
       "stale_streak": 0
     },
     "pentridge-cinema": {
       "dates": {
-        "2027-01-02": 65,
+        "2027-01-02": 50,
         "2027-01-03": 65,
         "2027-01-04": 65,
         "2027-01-05": 64,
@@ -1063,13 +1068,13 @@
         "2027-02-07": 1
       },
       "last_future_date": "2027-02-07",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 335,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 320,
       "stale_streak": 0
     },
     "reading-burwood-brickworks": {
       "dates": {
-        "2027-01-02": 26,
+        "2027-01-02": 20,
         "2027-01-03": 26,
         "2027-01-04": 26,
         "2027-01-05": 26,
@@ -1083,13 +1088,13 @@
         "2027-01-13": 26
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 310,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 304,
       "stale_streak": 0
     },
     "reading-chirnside-park": {
       "dates": {
-        "2027-01-02": 34,
+        "2027-01-02": 26,
         "2027-01-03": 34,
         "2027-01-04": 34,
         "2027-01-05": 34,
@@ -1103,13 +1108,13 @@
         "2027-01-13": 34
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 401,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 393,
       "stale_streak": 0
     },
     "reading-dandenong": {
       "dates": {
-        "2027-01-02": 33,
+        "2027-01-02": 25,
         "2027-01-03": 33,
         "2027-01-04": 33,
         "2027-01-05": 33,
@@ -1123,13 +1128,13 @@
         "2027-01-13": 32
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 395,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 387,
       "stale_streak": 0
     },
     "reading-epping": {
       "dates": {
-        "2027-01-02": 46,
+        "2027-01-02": 34,
         "2027-01-03": 46,
         "2027-01-04": 46,
         "2027-01-05": 44,
@@ -1143,13 +1148,13 @@
         "2027-01-13": 46
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 547,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 535,
       "stale_streak": 0
     },
     "reading-melton": {
       "dates": {
-        "2027-01-02": 23,
+        "2027-01-02": 17,
         "2027-01-03": 21,
         "2027-01-04": 23,
         "2027-01-05": 23,
@@ -1163,13 +1168,13 @@
         "2027-01-13": 23
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 271,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 265,
       "stale_streak": 0
     },
     "reading-millers-junction": {
       "dates": {
-        "2027-01-02": 26,
+        "2027-01-02": 20,
         "2027-01-03": 26,
         "2027-01-04": 26,
         "2027-01-05": 24,
@@ -1183,13 +1188,13 @@
         "2027-01-13": 27
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 314,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 308,
       "stale_streak": 0
     },
     "reading-sunbury": {
       "dates": {
-        "2027-01-02": 23,
+        "2027-01-02": 18,
         "2027-01-03": 23,
         "2027-01-04": 23,
         "2027-01-05": 23,
@@ -1203,21 +1208,21 @@
         "2027-01-13": 23
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 273,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 268,
       "stale_streak": 0
     },
     "sun-theatre-yarraville": {
       "dates": {
-        "2027-01-02": 43,
+        "2027-01-02": 30,
         "2027-01-03": 43,
         "2027-01-04": 43,
         "2027-01-05": 42,
         "2027-01-06": 43
       },
       "last_future_date": "2027-01-06",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 214,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 201,
       "stale_streak": 0
     },
     "thornbury-picture-house": {
@@ -1237,13 +1242,13 @@
         "2027-01-14": 1
       },
       "last_future_date": "2027-01-14",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 38,
       "stale_streak": 0
     },
     "united-craigieburn": {
       "dates": {
-        "2027-01-02": 41,
+        "2027-01-02": 31,
         "2027-01-03": 41,
         "2027-01-04": 41,
         "2027-01-05": 41,
@@ -1257,13 +1262,13 @@
         "2027-01-13": 4
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 227,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 217,
       "stale_streak": 0
     },
     "village-airport-west": {
       "dates": {
-        "2027-01-02": 37,
+        "2027-01-02": 31,
         "2027-01-03": 37,
         "2027-01-04": 37,
         "2027-01-05": 36,
@@ -1271,8 +1276,8 @@
         "2027-01-11": 1
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 183,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 177,
       "stale_streak": 0
     },
     "village-century-city": {
@@ -1285,13 +1290,13 @@
         "2027-01-11": 2
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 224,
       "stale_streak": 0
     },
     "village-coburg-drive-in": {
       "dates": {
-        "2027-01-02": 6,
+        "2027-01-02": 5,
         "2027-01-03": 6,
         "2027-01-04": 6,
         "2027-01-05": 6,
@@ -1300,13 +1305,13 @@
         "2027-01-11": 1
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 32,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 31,
       "stale_streak": 0
     },
     "village-crown": {
       "dates": {
-        "2027-01-02": 61,
+        "2027-01-02": 56,
         "2027-01-03": 61,
         "2027-01-04": 62,
         "2027-01-05": 60,
@@ -1316,13 +1321,13 @@
         "2027-01-13": 1
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 309,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 304,
       "stale_streak": 0
     },
     "village-doncaster": {
       "dates": {
-        "2027-01-02": 46,
+        "2027-01-02": 37,
         "2027-01-03": 46,
         "2027-01-04": 46,
         "2027-01-05": 45,
@@ -1330,13 +1335,13 @@
         "2027-01-11": 2
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 230,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 221,
       "stale_streak": 0
     },
     "village-fountain-gate": {
       "dates": {
-        "2027-01-02": 65,
+        "2027-01-02": 56,
         "2027-01-03": 67,
         "2027-01-04": 67,
         "2027-01-05": 67,
@@ -1350,13 +1355,13 @@
         "2027-01-13": 2
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 347,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 338,
       "stale_streak": 0
     },
     "village-karingal": {
       "dates": {
-        "2027-01-02": 45,
+        "2027-01-02": 41,
         "2027-01-03": 41,
         "2027-01-04": 46,
         "2027-01-05": 44,
@@ -1366,13 +1371,13 @@
         "2027-01-13": 1
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 227,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 223,
       "stale_streak": 0
     },
     "village-knox": {
       "dates": {
-        "2027-01-02": 69,
+        "2027-01-02": 62,
         "2027-01-03": 70,
         "2027-01-04": 69,
         "2027-01-05": 67,
@@ -1386,13 +1391,13 @@
         "2027-01-13": 3
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 358,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 351,
       "stale_streak": 0
     },
     "village-m-city-clayton": {
       "dates": {
-        "2027-01-02": 27,
+        "2027-01-02": 26,
         "2027-01-03": 27,
         "2027-01-04": 27,
         "2027-01-05": 27,
@@ -1400,13 +1405,13 @@
         "2027-01-11": 1
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 136,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 135,
       "stale_streak": 0
     },
     "village-plenty-valley": {
       "dates": {
-        "2027-01-02": 42,
+        "2027-01-02": 36,
         "2027-01-03": 37,
         "2027-01-04": 42,
         "2027-01-05": 40,
@@ -1420,13 +1425,13 @@
         "2027-01-13": 2
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 219,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 213,
       "stale_streak": 0
     },
     "village-rivoli": {
       "dates": {
-        "2027-01-02": 36,
+        "2027-01-02": 35,
         "2027-01-03": 36,
         "2027-01-04": 37,
         "2027-01-05": 36,
@@ -1435,13 +1440,13 @@
         "2027-01-13": 1
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 182,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 181,
       "stale_streak": 0
     },
     "village-southland": {
       "dates": {
-        "2027-01-02": 71,
+        "2027-01-02": 63,
         "2027-01-03": 71,
         "2027-01-04": 71,
         "2027-01-05": 70,
@@ -1455,13 +1460,13 @@
         "2027-01-13": 3
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 428,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 420,
       "stale_streak": 0
     },
     "village-sunshine": {
       "dates": {
-        "2027-01-02": 76,
+        "2027-01-02": 67,
         "2027-01-03": 76,
         "2027-01-04": 77,
         "2027-01-05": 76,
@@ -1476,13 +1481,13 @@
         "2027-01-14": 1
       },
       "last_future_date": "2027-01-14",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 398,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 389,
       "stale_streak": 0
     },
     "village-werribee": {
       "dates": {
-        "2027-01-02": 56,
+        "2027-01-02": 46,
         "2027-01-03": 57,
         "2027-01-04": 57,
         "2027-01-05": 57,
@@ -1490,21 +1495,21 @@
         "2027-01-11": 2
       },
       "last_future_date": "2027-01-11",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 286,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 276,
       "stale_streak": 0
     },
     "waverley-cinemas": {
       "dates": {
-        "2027-01-02": 24,
+        "2027-01-02": 17,
         "2027-01-03": 20,
         "2027-01-04": 20,
         "2027-01-05": 16,
         "2027-01-06": 17
       },
       "last_future_date": "2027-01-06",
-      "last_ok_at": "2027-01-01T13:24:59Z",
-      "last_ok_count": 97,
+      "last_ok_at": "2027-01-02T01:16:33Z",
+      "last_ok_count": 90,
       "stale_streak": 0
     },
     "yarra-ranges-cinema-healesville": {
@@ -1518,7 +1523,7 @@
         "2027-01-12": 3
       },
       "last_future_date": "2027-01-12",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 15,
       "stale_streak": 0
     },
@@ -1533,7 +1538,7 @@
         "2027-01-13": 3
       },
       "last_future_date": "2027-01-13",
-      "last_ok_at": "2027-01-01T13:24:59Z",
+      "last_ok_at": "2027-01-02T01:16:33Z",
       "last_ok_count": 17,
       "stale_streak": 0
     }
